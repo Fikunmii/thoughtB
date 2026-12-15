@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import * as d3 from "d3";
-import { authFetch } from "../auth/Auth";
+import { select } from "d3-selection";
+import { zoom } from "d3-zoom";
+import {
+  forceSimulation,
+  forceLink,
+  forceManyBody,
+  forceCenter,
+  forceCollide,
+} from "d3-force";
+import { drag } from "d3-drag";
+import { authFetch } from "../auth/authService";
 import { GraphSkeleton, EmptyState } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
 

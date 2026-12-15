@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import * as d3 from "d3";
-import { authFetch } from "../auth/Auth";
+import { select } from "d3-selection";
+import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -54,7 +54,7 @@ function RadialMap({ pairs, onSelect }) {
     if (!svgRef.current || !pairs.length) return;
     const W = 380, H = 380, cx = W / 2, cy = H / 2, R = 140;
 
-    const svg = d3.select(svgRef.current);
+   const svg = select(svgRef.current);
     svg.selectAll("*").remove();
     svg.attr("viewBox", `0 0 ${W} ${H}`)
        .attr("width", W).attr("height", H)

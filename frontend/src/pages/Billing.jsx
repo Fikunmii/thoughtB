@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { authFetch } from "../auth/Auth";
+import { authFetch } from "../auth/authService";
 import { startCheckout, openBillingPortal, upgradeToProfessional } from "../components/plans";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";

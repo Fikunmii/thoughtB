@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { authFetch } from "../auth/Auth";
+import { authFetch } from "../auth/authService";
 import { Spinner, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { requestTrialPrompt } from "../components/plans";
 

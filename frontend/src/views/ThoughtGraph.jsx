@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import * as d3 from "d3";
-import { authFetch } from "../auth/Auth";
+import { select } from "d3-selection";
+import { scaleSqrt } from "d3-scale";
+import {
+  forceSimulation,
+  forceLink,
+  forceManyBody,
+  forceCenter,
+  forceCollide
+} from "d3-force";
+import { zoom } from "d3-zoom";
+import { drag } from "d3-drag";
+import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 

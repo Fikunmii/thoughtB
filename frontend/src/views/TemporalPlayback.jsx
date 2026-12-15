@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import * as d3 from "d3";
-import { authFetch } from "../auth/Auth";
+import { select } from "d3-selection";
+import { zoom } from "d3-zoom";
+import { drag } from "d3-drag";
+import {
+  forceSimulation,
+  forceLink,
+  forceManyBody,
+  forceCenter,
+  forceCollide
+} from "d3-force";
+import { authFetch } from "../auth/authService";
 import { GraphSkeleton } from "../components/ErrorBoundary";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -82,13 +91,13 @@ export default function TemporalPlayback() {
     const W = el.clientWidth  || 800;
     const H = el.clientHeight || 500;
 
-    d3.select(el).selectAll("*").remove();
-    const svg = d3.select(el).attr("width", W).attr("height", H);
+    select(el).selectAll("*").remove();
+    const svg = select(el).attr("width", W).attr("height", H);
     svg.append("defs").append("style").text(css);
 
     const g = svg.append("g");
-    d3.select(el).call(
-      d3.zoom().scaleExtent([0.2, 4]).on("zoom", e => g.attr("transform", e.transform))
+    select(el).call(
+      zoom().scaleExtent([0.2, 4]).on("zoom", e => g.attr("transform", e.transform))
     );
 
     if (nodes.length === 0) {
@@ -104,11 +113,11 @@ export default function TemporalPlayback() {
 
     if (simRef.current) simRef.current.stop();
 
-    const sim = d3.forceSimulation(nodes)
-      .force("link", d3.forceLink(edges).id(d => d.id).distance(90).strength(0.4))
-      .force("charge", d3.forceManyBody().strength(-120))
-      .force("center", d3.forceCenter(W / 2, H / 2))
-      .force("collide", d3.forceCollide(30));
+    const sim = forceSimulation(nodes)
+      .force("link", forceLink(edges).id(d => d.id).distance(90).strength(0.4))
+      .force("charge", forceManyBody().strength(-120))
+      .force("center", forceCenter(W / 2, H / 2))
+      .force("collide", forceCollide(30));
 
     simRef.current = sim;
 
@@ -120,7 +129,7 @@ export default function TemporalPlayback() {
 
     const nodeG = g.append("g").selectAll("g")
       .data(nodes).join("g")
-      .call(d3.drag()
+      .call(drag()
         .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
         .on("drag",  (e, d) => { d.fx = e.x; d.fy = e.y; })
         .on("end",   (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; })

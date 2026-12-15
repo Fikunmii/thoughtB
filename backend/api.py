@@ -54,7 +54,11 @@ from neo4j import GraphDatabase
 import anthropic
 from dotenv import load_dotenv
 
-load_dotenv()
+from pathlib import Path
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 # ── Database + AI clients ─────────────────────────────────────────────────────
 NEO4J_URI  = os.getenv("NEO4J_URI",      "bolt://localhost:7687")
