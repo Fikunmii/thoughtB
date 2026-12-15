@@ -1,284 +1,515 @@
-import { useState, useEffect, useCallback } from "react";
-import Auth, { AuthStorage, authFetch } from "./auth/Auth";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import Auth from "./auth/Auth";
+import { AuthStorage, authFetch } from "./auth/authService";
 import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
 
-// ── All views ──────────────────────────────────────────────────────────────────
-import Dashboard            from "./pages/Dashboard";
-import ThoughtBiography     from "./views/ThoughtBiography";
-import ThoughtGraph         from "./views/ThoughtGraph";
-import ContradictionWorkflow from "./views/ContradictionWorkflow";
-import ConceptDriftTimeline  from "./views/ConceptDriftTimeline";
-import BiographyDocument    from "./views/BiographyDocument";
-import Search               from "./pages/Search";
-import Export               from "./pages/Export";
-import InfluenceTrees       from "./views/InfluenceTrees";
-import TemporalPlayback     from "./views/TemporalPlayback";
-import Reminders            from "./pages/Reminders";
-import TherapistMode        from "./pages/TherapistMode";
-import DigestSettings       from "./pages/DigestSettings";
-import ImportHistory        from "./pages/ImportHistory";
-import EmailCapture       from "./pages/EmailCapture";
-import Billing              from "./pages/Billing";
-import TeamWorkspace        from "./pages/TeamWorkspace";
-import JoinTeam             from "./pages/JoinTeam";
+// ── Lazy-loaded views ─────────────────────────────────────────────────────────
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ThoughtBiography = lazy(() => import("./views/ThoughtBiography"));
+const ThoughtGraph = lazy(() => import("./views/ThoughtGraph"));
+const ContradictionWorkflow = lazy(() => import("./views/ContradictionWorkflow"));
+const ConceptDriftTimeline = lazy(() => import("./views/ConceptDriftTimeline"));
+const BiographyDocument = lazy(() => import("./views/BiographyDocument"));
+
+const Search = lazy(() => import("./pages/Search"));
+const Export = lazy(() => import("./pages/Export"));
+
+const InfluenceTrees = lazy(() => import("./views/InfluenceTrees"));
+const TemporalPlayback = lazy(() => import("./views/TemporalPlayback"));
+
+const Reminders = lazy(() => import("./pages/Reminders"));
+const TherapistMode = lazy(() => import("./pages/TherapistMode"));
+const DigestSettings = lazy(() => import("./pages/DigestSettings"));
+const ImportHistory = lazy(() => import("./pages/ImportHistory"));
+const EmailCapture = lazy(() => import("./pages/EmailCapture"));
+
+const Billing = lazy(() => import("./pages/Billing"));
+const TeamWorkspace = lazy(() => import("./pages/TeamWorkspace"));
+const JoinTeam = lazy(() => import("./pages/JoinTeam"));
+
+const ChatPage = lazy(() => import("./pages/ChatPage"));
+
 import { requestTrialPrompt } from "./components/plans";
-import ChatPage              from "./pages/ChatPage";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// ── Nav config ────────────────────────────────────────────────────────────────
+// ── Navigation config ─────────────────────────────────────────────────────────
+
 const NAV = [
-  { id: "home",          label: "Home",           icon: "⌂",  shortcut: "H", group: "main"     },
-  { id: "billing",       label: "Upgrade",        icon: "✦",  shortcut: "U", group: "settings"  },
-  { id: "journal",       label: "Journal",         icon: "✦",  shortcut: "J", group: "main"     },
-  { id: "chat",          label: "Chat",            icon: "☰",  shortcut: "K", group: "main"     },
-  { id: "graph",         label: "Graph",           icon: "◉",  shortcut: "G", group: "explore"  },
-  { id: "influence",     label: "Influence Trees", icon: "→",  shortcut: "I", group: "explore"  },
-  { id: "temporal",      label: "Time Travel",     icon: "◌",  shortcut: "T", group: "explore"  },
-  { id: "contradictions",label: "Contradictions",  icon: "⟷",  shortcut: "C", group: "reflect"  },
-  { id: "drift",         label: "Concept Drift",   icon: "~",  shortcut: "D", group: "reflect"  },
-  { id: "biography",     label: "Biography",       icon: "≡",  shortcut: "B", group: "reflect"  },
-  { id: "search",        label: "Search",          icon: "⌕",  shortcut: "S", group: "tools"    },
-  { id: "reminders",     label: "Reminders",       icon: "◑",  shortcut: "R", group: "tools"    },
-  { id: "export",        label: "Export",          icon: "↗",  shortcut: "E", group: "tools"    },
-  { id: "share",         label: "Shared Access",   icon: "⊕",  shortcut: null, group: "tools"   },
-  { id: "email",          label: "Email Capture",   icon: "@",  shortcut: null, group: "settings" },
-  { id: "team",          label: "Team Workspace",  icon: "⬡",  shortcut: null, group: "settings" },
-  { id: "digest",        label: "Weekly Digest",   icon: "✉",  shortcut: null, group: "settings" },
-  { id: "import",        label: "Import Data",     icon: "⇩",  shortcut: null, group: "settings" },
+  { id: "home", label: "Home", icon: "⌂", shortcut: "H", group: "main" },
+  { id: "billing", label: "Upgrade", icon: "✦", shortcut: "U", group: "settings" },
+  { id: "journal", label: "Journal", icon: "✦", shortcut: "J", group: "main" },
+  { id: "chat", label: "Chat", icon: "☰", shortcut: "K", group: "main" },
+  { id: "graph", label: "Graph", icon: "◉", shortcut: "G", group: "explore" },
+  { id: "influence", label: "Influence Trees", icon: "→", shortcut: "I", group: "explore" },
+  { id: "temporal", label: "Time Travel", icon: "◌", shortcut: "T", group: "explore" },
+  { id: "contradictions", label: "Contradictions", icon: "⟷", shortcut: "C", group: "reflect" },
+  { id: "drift", label: "Concept Drift", icon: "~", shortcut: "D", group: "reflect" },
+  { id: "biography", label: "Biography", icon: "≡", shortcut: "B", group: "reflect" },
+  { id: "search", label: "Search", icon: "⌕", shortcut: "S", group: "tools" },
+  { id: "reminders", label: "Reminders", icon: "◑", shortcut: "R", group: "tools" },
+  { id: "export", label: "Export", icon: "↗", shortcut: "E", group: "tools" },
+  { id: "share", label: "Shared Access", icon: "⊕", shortcut: null, group: "tools" },
+  { id: "email", label: "Email Capture", icon: "@", shortcut: null, group: "settings" },
+  { id: "team", label: "Team Workspace", icon: "⬡", shortcut: null, group: "settings" },
+  { id: "digest", label: "Weekly Digest", icon: "✉", shortcut: null, group: "settings" },
+  { id: "import", label: "Import Data", icon: "⇩", shortcut: null, group: "settings" },
 ];
 
 const GROUPS = [
-  { id: "main",     label: "Main"     },
-  { id: "explore",  label: "Explore"  },
-  { id: "reflect",  label: "Reflect"  },
-  { id: "tools",    label: "Tools"    },
+  { id: "main", label: "Main" },
+  { id: "explore", label: "Explore" },
+  { id: "reflect", label: "Reflect" },
+  { id: "tools", label: "Tools" },
   { id: "settings", label: "Settings" },
 ];
 
-// ── View router ───────────────────────────────────────────────────────────────
+// ── View router ────────────────────────────────────────────────────────────────
+
 function ViewRouter({ view, user, onNavigate }) {
   const props = { user, onNavigate };
+
   switch (view) {
-    case "home":           return <Dashboard           {...props} />;
-    case "journal":        return <ThoughtBiography    {...props} />;
-    case "chat":           return <ChatPage            {...props} />;
-    case "graph":          return <ThoughtGraph        {...props} />;
-    case "influence":      return <InfluenceTrees      {...props} />;
-    case "temporal":       return <TemporalPlayback    {...props} />;
-    case "contradictions": return <ContradictionWorkflow {...props} />;
-    case "drift":          return <ConceptDriftTimeline  {...props} />;
-    case "biography":      return <BiographyDocument   {...props} />;
-    case "search":         return <Search              {...props} />;
-    case "reminders":      return <Reminders           {...props} />;
-    case "export":         return <Export              {...props} />;
-    case "share":          return <TherapistMode       {...props} />;
-    case "digest":         return <DigestSettings      {...props} />;
-    case "import":         return <ImportHistory       {...props} />;
-    case "email":          return <EmailCapture      {...props} />;
-    case "billing":        return <Billing             {...props} />;
-    case "team":           return <TeamWorkspace       {...props} />;
-    default:               return <Dashboard           {...props} />;
+    case "home":
+      return <Dashboard {...props} />;
+
+    case "journal":
+      return <ThoughtBiography {...props} />;
+
+    case "chat":
+      return <ChatPage {...props} />;
+
+    case "graph":
+      return <ThoughtGraph {...props} />;
+
+    case "influence":
+      return <InfluenceTrees {...props} />;
+
+    case "temporal":
+      return <TemporalPlayback {...props} />;
+
+    case "contradictions":
+      return <ContradictionWorkflow {...props} />;
+
+    case "drift":
+      return <ConceptDriftTimeline {...props} />;
+
+    case "biography":
+      return <BiographyDocument {...props} />;
+
+    case "search":
+      return <Search {...props} />;
+
+    case "reminders":
+      return <Reminders {...props} />;
+
+    case "export":
+      return <Export {...props} />;
+
+    case "share":
+      return <TherapistMode {...props} />;
+
+    case "digest":
+      return <DigestSettings {...props} />;
+
+    case "import":
+      return <ImportHistory {...props} />;
+
+    case "email":
+      return <EmailCapture {...props} />;
+
+    case "billing":
+      return <Billing {...props} />;
+
+    case "team":
+      return <TeamWorkspace {...props} />;
+
+    default:
+      return <Dashboard {...props} />;
   }
 }
 
 // ── Main App ──────────────────────────────────────────────────────────────────
+
 export default function App() {
-  const [authed,      setAuthed]      = useState(AuthStorage.isLoggedIn());
-  const [user,        setUser]        = useState(AuthStorage.getUser());
-  const [activeView,  setActiveView]  = useState(() => {
+  const [authed, setAuthed] = useState(AuthStorage.isLoggedIn());
+  const [user, setUser] = useState(AuthStorage.getUser());
+
+  const [activeView, setActiveView] = useState(() => {
     const params = new URLSearchParams(window.location.search);
+
     if (params.get("subscribed") === "true") {
       window.history.replaceState({}, "", window.location.pathname);
       return "home";
     }
+
     return "home";
   });
+
   const [subBanner, setSubBanner] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get("subscribed") === "true" ? params.get("plan") : null;
+
+    return params.get("subscribed") === "true"
+      ? params.get("plan")
+      : null;
   });
-  const [sub,         setSub]         = useState(null);   // /subscription/status — null until loaded
-  const [collapsed,   setCollapsed]   = useState(false);
-  const [connected,   setConnected]   = useState(true);
-  const [stats,       setStats]       = useState({ entries: 0, concepts: 0, contradictions: 0 });
-  const [badgeCounts, setBadgeCounts] = useState({ contradictions: 0 });
+
+  const [sub, setSub] = useState(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [connected, setConnected] = useState(true);
+
+  const [stats, setStats] = useState({
+    entries: 0,
+    concepts: 0,
+    contradictions: 0,
+  });
+
+  const [badgeCounts, setBadgeCounts] = useState({
+    contradictions: 0,
+  });
+
   const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Close the mobile drawer automatically if the viewport grows back to desktop
-  useEffect(() => { if (!isMobile) setDrawerOpen(false); }, [isMobile]);
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
 
-  // ── Health check ─────────────────────────────────────────────────────────────
+  // ── Health check ────────────────────────────────────────────────────────────
+
   useEffect(() => {
     async function checkHealth() {
       try {
-        const res = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+        const res = await fetch(`${API}/health`, {
+          signal: AbortSignal.timeout(3000),
+        });
+
         setConnected(res.ok);
       } catch {
         setConnected(false);
       }
     }
+
     checkHealth();
+
     const id = setInterval(checkHealth, 30000);
+
     return () => clearInterval(id);
   }, []);
 
-  // ── Load graph stats ──────────────────────────────────────────────────────────
+  // ── Load graph stats ────────────────────────────────────────────────────────
+
   useEffect(() => {
     if (!authed) return;
-    authFetch(`${API}/dashboard`).then(r => r.json()).then(d => {
-      if (d.stats) {
-        setStats(d.stats);
-        setBadgeCounts({ contradictions: d.stats.contradictions - (d.stats.resolved || 0) });
-      }
-    }).catch(() => {});
+
+    authFetch(`${API}/dashboard`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.stats) {
+          setStats(d.stats);
+
+          setBadgeCounts({
+            contradictions:
+              d.stats.contradictions - (d.stats.resolved || 0),
+          });
+        }
+      })
+      .catch(() => {});
   }, [authed, activeView]);
 
-  // ── Subscription status (drives the "start your free trial" bar) ──────────────
+  // ── Subscription status ─────────────────────────────────────────────────────
+
   useEffect(() => {
     if (!authed) return;
-    authFetch(`${API}/subscription/status`).then(r => r.json()).then(setSub).catch(() => {});
+
+    authFetch(`${API}/subscription/status`)
+      .then((r) => r.json())
+      .then(setSub)
+      .catch(() => {});
   }, [authed, activeView]);
 
-  // ── Keyboard shortcuts ────────────────────────────────────────────────────────
+  // ── Keyboard shortcuts ──────────────────────────────────────────────────────
+
   useEffect(() => {
     function handleKey(e) {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      if (e.key === "[") { setCollapsed(c => !c); return; }
-      const nav = NAV.find(n => n.shortcut && n.shortcut === e.key.toUpperCase());
+      if (
+        e.target.tagName === "INPUT" ||
+        e.target.tagName === "TEXTAREA"
+      ) {
+        return;
+      }
+
+      if (e.key === "[") {
+        setCollapsed((c) => !c);
+        return;
+      }
+
+      const nav = NAV.find(
+        (n) => n.shortcut && n.shortcut === e.key.toUpperCase()
+      );
+
       if (nav) setActiveView(nav.id);
     }
+
     window.addEventListener("keydown", handleKey);
+
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
 
-  const navigate = useCallback((viewId) => { setActiveView(viewId); setDrawerOpen(false); }, []);
+  const navigate = useCallback((viewId) => {
+    setActiveView(viewId);
+    setDrawerOpen(false);
+  }, []);
 
-  function handleAuthenticated(u) { setUser(u); setAuthed(true); }
-  function handleLogout() { AuthStorage.clear(); setAuthed(false); setUser(null); }
+  function handleAuthenticated(u) {
+    setUser(u);
+    setAuthed(true);
+  }
+
+  function handleLogout() {
+    AuthStorage.clear();
+    setAuthed(false);
+    setUser(null);
+  }
 
   if (!authed) {
     return <Auth onAuthenticated={handleAuthenticated} />;
   }
 
-  const currentNav = NAV.find(n => n.id === activeView);
-  // On mobile the sidebar becomes a full off-canvas drawer instead of the
-  // desktop collapse-to-icons rail, so it's always "expanded" while open.
+  const currentNav = NAV.find((n) => n.id === activeView);
+
+  // On mobile the sidebar becomes a full off-canvas drawer.
   const sidebarCollapsed = isMobile ? false : collapsed;
 
   return (
-    <div style={{
-      display: "flex", height: "100dvh", width: "100vw",
-      background: "#0f0e0b", overflow: "hidden",
-      fontFamily: "'EB Garamond', Georgia, serif", color: "#e8dcc8",
-    }}>
-      {/* ── Mobile drawer backdrop ───────────────────────────────────────────── */}
+    <div
+      style={{
+        display: "flex",
+        height: "100dvh",
+        width: "100vw",
+        background: "#0f0e0b",
+        overflow: "hidden",
+        fontFamily: "'EB Garamond', Georgia, serif",
+        color: "#e8dcc8",
+      }}
+    >
+      {/* ── Mobile drawer backdrop ─────────────────────────────────────────── */}
+
       {isMobile && drawerOpen && (
-        <div onClick={() => setDrawerOpen(false)} style={{
-          position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 190,
-        }} />
+        <div
+          onClick={() => setDrawerOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.55)",
+            zIndex: 190,
+          }}
+        />
       )}
 
-      {/* ── Sidebar (static rail on desktop, off-canvas drawer on mobile) ──── */}
-      <div style={{
-        width: sidebarCollapsed ? 56 : 220, flexShrink: 0, height: "100dvh",
-        background: "rgba(12,11,9,0.98)",
-        borderRight: "1px solid rgba(180,140,80,0.18)",
-        display: "flex", flexDirection: "column",
-        transition: isMobile ? "left 0.25s ease" : "width 0.25s ease",
-        overflow: "hidden",
-        ...(isMobile ? {
-          position: "fixed", top: 0, left: drawerOpen ? 0 : -260, zIndex: 200,
-          width: 240,
-          boxShadow: drawerOpen ? "12px 0 40px rgba(0,0,0,0.55)" : "none",
-          paddingTop: "env(safe-area-inset-top, 0px)",
-        } : null),
-      }}>
-        {/* Logo */}
-        <div style={{
-          padding: sidebarCollapsed ? "18px 0" : "20px 18px",
-          borderBottom: "1px solid rgba(180,140,80,0.15)",
-          display: "flex", alignItems: "center",
-          justifyContent: sidebarCollapsed ? "center" : "space-between",
+      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
+
+      <div
+        style={{
+          width: sidebarCollapsed ? 56 : 220,
           flexShrink: 0,
-        }}>
+          height: "100dvh",
+          background: "rgba(12,11,9,0.98)",
+          borderRight: "1px solid rgba(180,140,80,0.18)",
+          display: "flex",
+          flexDirection: "column",
+          transition: isMobile ? "left 0.25s ease" : "width 0.25s ease",
+          overflow: "hidden",
+
+          ...(isMobile
+            ? {
+                position: "fixed",
+                top: 0,
+                left: drawerOpen ? 0 : -260,
+                zIndex: 200,
+                width: 240,
+                boxShadow: drawerOpen
+                  ? "12px 0 40px rgba(0,0,0,0.55)"
+                  : "none",
+                paddingTop: "env(safe-area-inset-top, 0px)",
+              }
+            : null),
+        }}
+      >
+        {/* Logo */}
+
+        <div
+          style={{
+            padding: sidebarCollapsed ? "18px 0" : "20px 18px",
+            borderBottom: "1px solid rgba(180,140,80,0.15)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: sidebarCollapsed ? "center" : "space-between",
+            flexShrink: 0,
+          }}
+        >
           {!sidebarCollapsed && (
             <div>
-              <div style={{ color: "#c8a96e", fontSize: 13, fontStyle: "italic", letterSpacing: "0.06em" }}>
+              <div
+                style={{
+                  color: "#c8a96e",
+                  fontSize: 13,
+                  fontStyle: "italic",
+                  letterSpacing: "0.06em",
+                }}
+              >
                 Thought Biography
               </div>
-              <div style={{ color: "rgba(200,169,110,0.35)", fontSize: 10, letterSpacing: "0.1em", marginTop: 2 }}>
+
+              <div
+                style={{
+                  color: "rgba(200,169,110,0.35)",
+                  fontSize: 10,
+                  letterSpacing: "0.1em",
+                  marginTop: 2,
+                }}
+              >
                 {user?.display_name}
               </div>
             </div>
           )}
+
           <button
-            onClick={() => isMobile ? setDrawerOpen(false) : setCollapsed(c => !c)}
+            onClick={() =>
+              isMobile
+                ? setDrawerOpen(false)
+                : setCollapsed((c) => !c)
+            }
             title={isMobile ? "Close menu" : "[ to toggle"}
             style={{
-              background: "none", border: "none",
-              color: "rgba(200,169,110,0.4)", fontSize: isMobile ? 20 : 14,
-              cursor: "pointer", padding: "4px 6px", borderRadius: 2,
-              minWidth: isMobile ? 44 : "auto", minHeight: isMobile ? 44 : "auto",
-            }}>
-            {isMobile ? "×" : (collapsed ? "▶" : "◀")}
+              background: "none",
+              border: "none",
+              color: "rgba(200,169,110,0.4)",
+              fontSize: isMobile ? 20 : 14,
+              cursor: "pointer",
+              padding: "4px 6px",
+              borderRadius: 2,
+              minWidth: isMobile ? 44 : "auto",
+              minHeight: isMobile ? 44 : "auto",
+            }}
+          >
+            {isMobile ? "×" : collapsed ? "▶" : "◀"}
           </button>
         </div>
 
         {/* Nav groups */}
-        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", msOverflowStyle: "none", padding: sidebarCollapsed ? "8px 0" : "8px 0" }}>
-          {GROUPS.map(group => {
-            const items = NAV.filter(n => n.group === group.id);
+
+        <div
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            padding: sidebarCollapsed ? "8px 0" : "8px 0",
+          }}
+        >
+          {GROUPS.map((group) => {
+            const items = NAV.filter((n) => n.group === group.id);
+
             return (
               <div key={group.id} style={{ marginBottom: 4 }}>
                 {!sidebarCollapsed && (
-                  <div style={{
-                    padding: "10px 18px 4px",
-                    color: "rgba(200,169,110,0.3)",
-                    fontSize: 9, letterSpacing: "0.18em", textTransform: "uppercase",
-                  }}>{group.label}</div>
+                  <div
+                    style={{
+                      padding: "10px 18px 4px",
+                      color: "rgba(200,169,110,0.3)",
+                      fontSize: 9,
+                      letterSpacing: "0.18em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {group.label}
+                  </div>
                 )}
-                {items.map(item => {
+
+                {items.map((item) => {
                   const active = activeView === item.id;
-                  const badge  = badgeCounts[item.id];
+                  const badge = badgeCounts[item.id];
+
                   return (
-                    <button key={item.id} onClick={() => navigate(item.id)}
-                      title={sidebarCollapsed ? `${item.label}${item.shortcut ? ` (${item.shortcut})` : ""}` : ""}
+                    <button
+                      key={item.id}
+                      onClick={() => navigate(item.id)}
+                      title={
+                        sidebarCollapsed
+                          ? `${item.label}${
+                              item.shortcut ? ` (${item.shortcut})` : ""
+                            }`
+                          : ""
+                      }
                       style={{
-                        display: "flex", alignItems: "center", width: "100%",
+                        display: "flex",
+                        alignItems: "center",
+                        width: "100%",
                         padding: sidebarCollapsed ? "10px 0" : "9px 18px",
                         minHeight: 44,
-                        justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                        justifyContent: sidebarCollapsed
+                          ? "center"
+                          : "flex-start",
                         gap: 10,
-                        background: active ? "rgba(180,140,80,0.12)" : "none",
+                        background: active
+                          ? "rgba(180,140,80,0.12)"
+                          : "none",
                         border: "none",
-                        borderLeft: active ? "2px solid #c8a96e" : "2px solid transparent",
-                        color: active ? "#c8a96e" : "rgba(200,169,110,0.5)",
+                        borderLeft: active
+                          ? "2px solid #c8a96e"
+                          : "2px solid transparent",
+                        color: active
+                          ? "#c8a96e"
+                          : "rgba(200,169,110,0.5)",
                         fontSize: sidebarCollapsed ? 15 : 13,
-                        cursor: "pointer", fontFamily: "inherit",
-                        transition: "all 0.15s", position: "relative",
-                      }}>
-                      <span style={{ fontSize: 14, lineHeight: 1 }}>{item.icon}</span>
+                        cursor: "pointer",
+                        fontFamily: "inherit",
+                        transition: "all 0.15s",
+                        position: "relative",
+                      }}
+                    >
+                      <span style={{ fontSize: 14, lineHeight: 1 }}>
+                        {item.icon}
+                      </span>
+
                       {!sidebarCollapsed && (
                         <>
-                          <span style={{ flex: 1, textAlign: "left" }}>{item.label}</span>
+                          <span style={{ flex: 1, textAlign: "left" }}>
+                            {item.label}
+                          </span>
+
                           {item.shortcut && (
-                            <span style={{
-                              fontSize: 9, letterSpacing: "0.1em",
-                              color: "rgba(200,169,110,0.2)",
-                              border: "1px solid rgba(180,140,80,0.15)",
-                              padding: "1px 4px", borderRadius: 2,
-                            }}>{item.shortcut}</span>
+                            <span
+                              style={{
+                                fontSize: 9,
+                                letterSpacing: "0.1em",
+                                color: "rgba(200,169,110,0.2)",
+                                border: "1px solid rgba(180,140,80,0.15)",
+                                padding: "1px 4px",
+                                borderRadius: 2,
+                              }}
+                            >
+                              {item.shortcut}
+                            </span>
                           )}
+
                           {badge > 0 && (
-                            <span style={{
-                              background: "rgba(224,112,112,0.2)",
-                              border: "1px solid rgba(224,112,112,0.35)",
-                              color: "#e07070", fontSize: 9,
-                              padding: "1px 5px", borderRadius: 8,
-                            }}>{badge}</span>
+                            <span
+                              style={{
+                                background: "rgba(224,112,112,0.2)",
+                                border: "1px solid rgba(224,112,112,0.35)",
+                                color: "#e07070",
+                                fontSize: 9,
+                                padding: "1px 5px",
+                                borderRadius: 8,
+                              }}
+                            >
+                              {badge}
+                            </span>
                           )}
                         </>
                       )}
@@ -291,131 +522,346 @@ export default function App() {
         </div>
 
         {/* Bottom: stats + connection + logout */}
-        <div style={{ borderTop: "1px solid rgba(180,140,80,0.15)", flexShrink: 0, paddingBottom: isMobile ? "env(safe-area-inset-bottom, 0px)" : 0 }}>
+
+        <div
+          style={{
+            borderTop: "1px solid rgba(180,140,80,0.15)",
+            flexShrink: 0,
+            paddingBottom: isMobile
+              ? "env(safe-area-inset-bottom, 0px)"
+              : 0,
+          }}
+        >
           {!sidebarCollapsed && (
             <div style={{ padding: "12px 18px" }}>
               <div style={{ display: "flex", gap: 16, marginBottom: 10 }}>
-                {[["entries", stats.entries], ["concepts", stats.concepts]].map(([k, v]) => (
-                  <div key={k}>
-                    <div style={{ color: "#c8a96e", fontSize: 16, fontStyle: "italic" }}>{v}</div>
-                    <div style={{ color: "rgba(200,169,110,0.4)", fontSize: 9, letterSpacing: "0.1em", textTransform: "uppercase" }}>{k}</div>
-                  </div>
-                ))}
+                {[["entries", stats.entries], ["concepts", stats.concepts]].map(
+                  ([k, v]) => (
+                    <div key={k}>
+                      <div
+                        style={{
+                          color: "#c8a96e",
+                          fontSize: 16,
+                          fontStyle: "italic",
+                        }}
+                      >
+                        {v}
+                      </div>
+
+                      <div
+                        style={{
+                          color: "rgba(200,169,110,0.4)",
+                          fontSize: 9,
+                          letterSpacing: "0.1em",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {k}
+                      </div>
+                    </div>
+                  )
+                )}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-                <div style={{
-                  width: 6, height: 6, borderRadius: "50%",
-                  background: connected ? "#6aba6a" : "#e07070",
-                }} />
-                <span style={{ color: "rgba(200,169,110,0.4)", fontSize: 10 }}>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  marginBottom: 8,
+                }}
+              >
+                <div
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: "50%",
+                    background: connected ? "#6aba6a" : "#e07070",
+                  }}
+                />
+
+                <span
+                  style={{
+                    color: "rgba(200,169,110,0.4)",
+                    fontSize: 10,
+                  }}
+                >
                   {connected ? "Connected" : "Offline"}
                 </span>
               </div>
             </div>
           )}
-          <button onClick={handleLogout} title={sidebarCollapsed ? "Sign out" : ""} style={{
-            width: "100%", padding: sidebarCollapsed ? "12px 0" : "10px 18px",
-            minHeight: 44,
-            background: "none", border: "none", borderTop: "1px solid rgba(180,140,80,0.1)",
-            color: "rgba(200,169,110,0.3)",
-            fontSize: sidebarCollapsed ? 14 : 11, letterSpacing: sidebarCollapsed ? 0 : "0.1em",
-            textAlign: sidebarCollapsed ? "center" : "left",
-            cursor: "pointer", fontFamily: "inherit",
-          }}>
+
+          <button
+            onClick={handleLogout}
+            title={sidebarCollapsed ? "Sign out" : ""}
+            style={{
+              width: "100%",
+              padding: sidebarCollapsed ? "12px 0" : "10px 18px",
+              minHeight: 44,
+              background: "none",
+              border: "none",
+              borderTop: "1px solid rgba(180,140,80,0.1)",
+              color: "rgba(200,169,110,0.3)",
+              fontSize: sidebarCollapsed ? 14 : 11,
+              letterSpacing: sidebarCollapsed ? 0 : "0.1em",
+              textAlign: sidebarCollapsed ? "center" : "left",
+              cursor: "pointer",
+              fontFamily: "inherit",
+            }}
+          >
             {sidebarCollapsed ? "⊗" : "Sign out"}
           </button>
         </div>
       </div>
 
-      {/* ── Main content area ─────────────────────────────────────────────── */}
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      {/* ── Main content area ──────────────────────────────────────────────── */}
+
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
         {/* Topbar */}
-        <div style={{
-          height: isMobile ? "calc(52px + env(safe-area-inset-top, 0px))" : 52,
-          flexShrink: 0, padding: isMobile ? "0 10px" : "0 28px",
-          paddingTop: isMobile ? "env(safe-area-inset-top, 0px)" : 0,
-          borderBottom: "1px solid rgba(180,140,80,0.15)",
-          background: "rgba(12,11,9,0.7)",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 8, minWidth: 0,
-        }}>
+
+        <div
+          style={{
+            height: isMobile
+              ? "calc(52px + env(safe-area-inset-top, 0px))"
+              : 52,
+            flexShrink: 0,
+            padding: isMobile ? "0 10px" : "0 28px",
+            paddingTop: isMobile
+              ? "env(safe-area-inset-top, 0px)"
+              : 0,
+            borderBottom: "1px solid rgba(180,140,80,0.15)",
+            background: "rgba(12,11,9,0.7)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
           {isMobile && (
-            <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" style={{
-              background: "none", border: "1px solid rgba(180,140,80,0.25)", borderRadius: 3,
-              color: "#c8a96e", fontSize: 16, cursor: "pointer",
-              width: 40, height: 40, flexShrink: 0,
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }}>☰</button>
+            <button
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open menu"
+              style={{
+                background: "none",
+                border: "1px solid rgba(180,140,80,0.25)",
+                borderRadius: 3,
+                color: "#c8a96e",
+                fontSize: 16,
+                cursor: "pointer",
+                width: 40,
+                height: 40,
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              ☰
+            </button>
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, overflow: "hidden" }}>
-            <span style={{ color: "#c8a96e", fontSize: 16, flexShrink: 0 }}>{currentNav?.icon}</span>
-            <span style={{
-              color: "#c8a96e", fontSize: 15, fontStyle: "italic",
-              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            }}>{currentNav?.label}</span>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              minWidth: 0,
+              overflow: "hidden",
+            }}
+          >
+            <span style={{ color: "#c8a96e", fontSize: 16, flexShrink: 0 }}>
+              {currentNav?.icon}
+            </span>
+
+            <span
+              style={{
+                color: "#c8a96e",
+                fontSize: 15,
+                fontStyle: "italic",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {currentNav?.label}
+            </span>
           </div>
-          {/* Quick-nav pills: only room for these on wider screens — the
-              mobile drawer covers the same items via the hamburger menu. */}
+
+          {/* Quick-nav pills */}
+
           {!isMobile && (
             <div style={{ display: "flex", gap: 16 }}>
-              {NAV.filter(n => n.group === "main").map(n => (
-                <button key={n.id} onClick={() => setActiveView(n.id)} style={{
-                  background: "none", border: "none",
-                  color: activeView === n.id ? "#c8a96e" : "rgba(200,169,110,0.3)",
-                  fontSize: 12, cursor: "pointer",
-                  fontFamily: "inherit", letterSpacing: "0.08em",
-                  borderBottom: activeView === n.id ? "1px solid #c8a96e" : "1px solid transparent",
-                  padding: "2px 0",
-                }}>{n.label}</button>
+              {NAV.filter((n) => n.group === "main").map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setActiveView(n.id)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color:
+                      activeView === n.id
+                        ? "#c8a96e"
+                        : "rgba(200,169,110,0.3)",
+                    fontSize: 12,
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    letterSpacing: "0.08em",
+                    borderBottom:
+                      activeView === n.id
+                        ? "1px solid #c8a96e"
+                        : "1px solid transparent",
+                    padding: "2px 0",
+                  }}
+                >
+                  {n.label}
+                </button>
               ))}
             </div>
           )}
         </div>
 
-        {/* No active/trialing subscription: the app is read-only until the trial starts */}
+        {/* Subscription banner */}
+
         {sub && sub.subscribed === false && (
-          <div style={{
-            flexShrink: 0, padding: "9px 16px", textAlign: "center",
-            background: "rgba(200,169,110,0.08)", borderBottom: "1px solid rgba(200,169,110,0.2)",
-            color: "#c8a96e", fontSize: 13, display: "flex", alignItems: "center",
-            justifyContent: "center", gap: 12, flexWrap: "wrap",
-          }}>
+          <div
+            style={{
+              flexShrink: 0,
+              padding: "9px 16px",
+              textAlign: "center",
+              background: "rgba(200,169,110,0.08)",
+              borderBottom: "1px solid rgba(200,169,110,0.2)",
+              color: "#c8a96e",
+              fontSize: 13,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 12,
+              flexWrap: "wrap",
+            }}
+          >
             {["past_due", "unpaid"].includes(sub.status) && sub.plan !== "free"
               ? "Your last payment didn't go through — update your card to keep using Thought Biography."
               : sub.trial_eligible === false
                 ? "Your subscription isn't active — subscribe to keep journaling."
                 : "You're in read-only mode — start your 14-day free trial to journal and use AI features."}
+
             <button
-              onClick={() => requestTrialPrompt(["past_due", "unpaid"].includes(sub.status) && sub.plan !== "free" ? "payment_failed" : "subscription_required")}
+              onClick={() =>
+                requestTrialPrompt(
+                  ["past_due", "unpaid"].includes(sub.status) &&
+                    sub.plan !== "free"
+                    ? "payment_failed"
+                    : "subscription_required"
+                )
+              }
               style={{
-                background: "rgba(200,169,110,0.15)", border: "1px solid rgba(200,169,110,0.5)",
-                borderRadius: 3, color: "#c8a96e", padding: "4px 12px", fontSize: 12,
-                cursor: "pointer", fontFamily: "inherit",
+                background: "rgba(200,169,110,0.15)",
+                border: "1px solid rgba(200,169,110,0.5)",
+                borderRadius: 3,
+                color: "#c8a96e",
+                padding: "4px 12px",
+                fontSize: 12,
+                cursor: "pointer",
+                fontFamily: "inherit",
               }}
             >
-              {["past_due", "unpaid"].includes(sub.status) && sub.plan !== "free"
-                ? "Update payment" : sub.trial_eligible === false ? "Subscribe" : "Start free trial"}
+              {["past_due", "unpaid"].includes(sub.status) &&
+              sub.plan !== "free"
+                ? "Update payment"
+                : sub.trial_eligible === false
+                  ? "Subscribe"
+                  : "Start free trial"}
             </button>
           </div>
         )}
 
         {/* View content */}
-        <div style={{ flex: 1, overflow: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", scrollbarWidth: "none", msOverflowStyle: "none" }}>
+
+        <div
+          style={{
+            flex: 1,
+            overflow: "auto",
+            overflowX: "hidden",
+            WebkitOverflowScrolling: "touch",
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+          }}
+        >
           <ErrorBoundary key={activeView}>
             {subBanner && (
-              <div style={{
-                position: "fixed", top: "env(safe-area-inset-top, 0px)", left: 0, right: 0, zIndex: 999,
-                background: "rgba(200,169,110,0.15)", borderBottom: "1px solid rgba(200,169,110,0.3)",
-                padding: "12px 16px", textAlign: "center",
-                fontFamily: "'EB Garamond', Georgia, serif", color: "#c8a96e", fontSize: 14,
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 16,
-                flexWrap: "wrap",
-              }}>
-                ✦ Welcome to {subBanner.charAt(0).toUpperCase() + subBanner.slice(1)}! Your 14-day free trial has started.
-                <button onClick={() => setSubBanner(null)} style={{ background: "transparent", border: "none", color: "#c8a96e", cursor: "pointer", fontSize: 16 }}>×</button>
+              <div
+                style={{
+                  position: "fixed",
+                  top: "env(safe-area-inset-top, 0px)",
+                  left: 0,
+                  right: 0,
+                  zIndex: 999,
+                  background: "rgba(200,169,110,0.15)",
+                  borderBottom: "1px solid rgba(200,169,110,0.3)",
+                  padding: "12px 16px",
+                  textAlign: "center",
+                  fontFamily: "'EB Garamond', Georgia, serif",
+                  color: "#c8a96e",
+                  fontSize: 14,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 16,
+                  flexWrap: "wrap",
+                }}
+              >
+                ✦ Welcome to{" "}
+                {subBanner.charAt(0).toUpperCase() + subBanner.slice(1)}! Your
+                14-day free trial has started.
+
+                <button
+                  onClick={() => setSubBanner(null)}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "#c8a96e",
+                    cursor: "pointer",
+                    fontSize: 16,
+                  }}
+                >
+                  ×
+                </button>
               </div>
             )}
-            <ViewRouter view={activeView} user={user} onNavigate={navigate} />
+
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    minHeight: "40vh",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#c8a96e",
+                    fontFamily: "'EB Garamond', Georgia, serif",
+                    fontSize: 16,
+                  }}
+                >
+                  Loading...
+                </div>
+              }
+            >
+              <ViewRouter
+                view={activeView}
+                user={user}
+                onNavigate={navigate}
+              />
+            </Suspense>
           </ErrorBoundary>
         </div>
       </div>

@@ -1,3 +1,29 @@
 backend/.env
 __pycache__/
 *.pyc
+.env
+# Environnements virtuels python
+backend/venv/
+venv/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+
+# Fichiers temporires
+.pytest_cache/
+
+# Modèle biométrique ECAPA-TDNN
+backend/.models/
+
+# Modèle biométrique ECAPA-TDNN
+backend/.models/
+
+# Modèle biométrique ECAPA-TDNN
+backend/.models/
+
+# Secret du microservice vocal
+backend/.voice-service.env
+
+# Secrets biométriques
+backend/.voice-encryption.env

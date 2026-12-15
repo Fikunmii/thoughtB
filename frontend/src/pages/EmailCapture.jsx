@@ -4,7 +4,7 @@
  * Shows the user their personal ThoughtB email address and setup instructions.
  */
 import { useState, useEffect } from "react";
-import { authFetch } from "../auth/Auth";
+import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 

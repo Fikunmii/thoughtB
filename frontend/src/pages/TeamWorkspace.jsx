@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { authFetch } from "../auth/Auth";
+import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -729,7 +729,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                           const newRole = m.role === "member" ? "admin" : "member";
                           await authFetch(`${API}/teams/${active.id}/members/${m.id}/role`, { method:"PUT", body: JSON.stringify({ role: newRole }) });
                           setActive(a => ({ ...a, members: a.members.map(x => x.id === m.id ? { ...x, role: newRole } : x) }));
-                        }} style={{ fontSize:11, color:"#c8a96e", background:"none", border:"none", cursor:"pointer", padding:"2px 8px", borderRadius:4, border:"1px solid #333" }}>
+                        }} style={{ fontSize:11, color:"#c8a96e", background:"none",  cursor:"pointer", padding:"2px 8px", borderRadius:4, border:"1px solid #333" }}>
                           Make {m.role === "member" ? "admin" : "member"}
                         </button>
                       )}
