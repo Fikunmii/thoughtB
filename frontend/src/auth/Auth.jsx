@@ -382,23 +382,24 @@ export default function Auth({
       return;
     }
 
-    // Vérifications de l'enregistrement vocal
-    if ((mode === "register" || voiceLogin) && recording) {
-      setError("Please stop your voice recording first.");
-      return;
-    }
-
-    if ((mode === "register" || voiceLogin) && converting) {
-      setError("Please wait while your recording is processed.");
-      return;
-    }
-
-    if ((mode === "register" || voiceLogin) && !voiceFile) {
+    // La voix est obligatoire uniquement pour la connexion vocale.
+    if (voiceLogin && !voiceFile) {
       setError("Please record your voice first.");
       return;
     }
 
-    if (mode === "register" && !voiceConsent) {
+    if (recording) {
+      setError("Please stop your voice recording first.");
+      return;
+    }
+
+    if (converting) {
+      setError("Please wait while your recording is processed.");
+      return;
+    }
+
+    // Consentement obligatoire uniquement si une voix est enregistrée.
+    if (mode === "register" && voiceFile && !voiceConsent) {
       setError("Please provide your consent for voice enrollment.");
       return;
     }
@@ -425,12 +426,11 @@ export default function Auth({
         };
       }
 
-      // 2. Connexion par reconnaissance vocale
+      // 2. Connexion vocale
       else if (voiceLogin) {
         endpoint = "/auth/verify-voice";
 
         const formData = new FormData();
-
         formData.append("email", form.email.trim());
         formData.append("audio", voiceFile);
 
@@ -440,7 +440,24 @@ export default function Auth({
         };
       }
 
-      // 3. Inscription avec empreinte vocale
+      // 3. Inscription classique sans voix
+      else if (mode === "register" && !voiceFile) {
+        endpoint = "/auth/register";
+
+        options = {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: form.email.trim(),
+            password: form.password,
+            display_name: form.display_name.trim(),
+          }),
+        };
+      }
+
+      // 4. Inscription avec empreinte vocale
       else {
         endpoint = "/auth/register-with-voice";
 
@@ -459,20 +476,20 @@ export default function Auth({
       }
 
       const res = await fetch(`${API}${endpoint}`, options);
-
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         const msg = Array.isArray(data.detail)
           ? data.detail.map(e => e.msg).join(", ")
-          : data.detail || "Something went wrong.";
+          : typeof data.detail === "string"
+            ? data.detail
+            : data.message || `Request failed (${res.status})`;
 
         setError(msg);
         return;
       }
 
-      // Le backend peut retourner HTTP 200
-      // même si la voix n'est pas reconnue.
+      // Vérification de la reconnaissance vocale
       if (voiceLogin && data.verified !== true) {
         setError(
           "Voice not recognized. Please try again with your registered voice."
@@ -481,16 +498,12 @@ export default function Auth({
       }
 
       // Vérification de la réponse d'authentification
-      if (
-        !data.access_token ||
-        !data.refresh_token ||
-        !data.user
-      ) {
+      if (!data.access_token || !data.refresh_token || !data.user) {
         setError("Authentication response is incomplete.");
         return;
       }
 
-      // Enregistrement de la session
+      // Sauvegarde de la session
       AuthStorage.save(
         {
           access_token: data.access_token,
@@ -499,21 +512,19 @@ export default function Auth({
         data.user
       );
 
-      // Redirection après authentification
       onAuthenticated(data.user, mode);
 
     } catch (err) {
-      console.error("Authentication error:", err);
+      console.error("[Auth] Authentication error:", err);
 
       setError(
-        "Could not reach the server. Is the backend running?"
+        err.message || "Could not reach the authentication server."
       );
 
     } finally {
       setLoading(false);
     }
   }
-
 
   const showVoicePanel =
     mode === "register" ||
