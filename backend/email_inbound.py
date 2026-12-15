@@ -31,12 +31,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/email", tags=["email"])
 
-# ── Config ────────────────────────────────────────────────────────────────────
+# Config 
 POSTMARK_TOKEN   = os.getenv("POSTMARK_SERVER_TOKEN", "")
 EMAIL_DOMAIN     = os.getenv("EMAIL_FROM_DOMAIN", "in.thoughtbio.site")
 CONFIRM_FROM     = os.getenv("POSTMARK_FROM_ADDRESS", f"journal@{EMAIL_DOMAIN}")
 
-# ── Neo4j driver (shared from api.py) ─────────────────────────────────────────
+# Neo4j driver (shared from api.py)
 # Imported at registration time to avoid circular imports
 _driver = None
 _extract_fn = None
@@ -45,8 +45,7 @@ _posthog = None
 
 
 
-# ── Address generation ────────────────────────────────────────────────────────
-
+# Address generation
 def generate_inbound_address(user_id: str, display_name: str) -> str:
     """Generate a stable personal inbound address for a user."""
     slug_base = re.sub(r"[^a-z0-9]", "", display_name.lower())[:10] or "user"
@@ -83,7 +82,7 @@ def lookup_user_by_inbound_address(inbound_email: str) -> dict | None:
         return dict(r) if r else None
 
 
-# ── Email stripping ────────────────────────────────────────────────────────────
+# Email stripping
 
 # Patterns that mark the beginning of quoted reply / forwarded content
 _QUOTE_PATTERNS = [
@@ -132,7 +131,7 @@ def strip_email_body(text: str, subject: str = "") -> tuple[str, bool]:
     return result, False
 
 
-# ── Sender classification ─────────────────────────────────────────────────────
+# Sender classification
 
 def classify_sender(from_header: str, to_headers: list[str], cc_headers: list[str],
                     user_email: str) -> dict:
@@ -173,7 +172,7 @@ def classify_sender(from_header: str, to_headers: list[str], cc_headers: list[st
     }
 
 
-# ── Person/Source node helpers ─────────────────────────────────────────────────
+# Person/Source node helpers
 
 def upsert_person_from_email(user_id: str, entry_id: str,
                              contact_name: str, contact_email: str):
@@ -235,7 +234,7 @@ def upsert_source_from_sender(user_id: str, entry_id: str,
         """, domain=domain, uid=user_id, eid=entry_id)
 
 
-# ── Confirmation email ────────────────────────────────────────────────────────
+# Confirmation email
 
 def send_confirmation(to_email: str, subject: str, entry_id: str):
     """Send a brief confirmation email via Postmark."""
@@ -266,7 +265,7 @@ def send_confirmation(to_email: str, subject: str, entry_id: str):
         logger.warning(f"[email_inbound] Confirmation email failed: {e}")
 
 
-# ── Main webhook endpoint ─────────────────────────────────────────────────────
+# Main webhook endpoint 
 
 @router.post("/inbound")
 async def handle_inbound_email(request: Request, background: BackgroundTasks):
@@ -279,7 +278,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    # ── Extract fields from Postmark's parsed format ───────────────────────────
+    # Extract fields from Postmark's parsed format
     from_header  = payload.get("From", "")
     to_headers   = [payload.get("To", "")]
     cc_headers   = [payload.get("Cc", "")] if payload.get("Cc") else []
@@ -287,7 +286,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
     text_body    = payload.get("TextBody", "") or payload.get("StrippedTextReply", "") or ""
     original_recipient = payload.get("OriginalRecipient", "").lower().strip()
 
-    # ── Find which user owns this address ──────────────────────────────────────
+    # Find which user owns this address 
     user = lookup_user_by_inbound_address(original_recipient)
     if not user:
         logger.warning(f"[email_inbound] Unknown inbound address: {original_recipient}")
@@ -296,7 +295,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
     user_id    = user["id"]
     user_email = user["email"]
 
-    # ── Classify sender ────────────────────────────────────────────────────────
+    #  Classify sender
     classification = classify_sender(from_header, to_headers, cc_headers, user_email)
 
     # Strict mode: only accept emails FROM the user themselves
@@ -305,7 +304,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
         logger.info(f"[email_inbound] Rejected: from={classification['from_email']} != {user_email}")
         return {"status": "ignored", "reason": "not_owner"}
 
-    # ── Clean the body ─────────────────────────────────────────────────────────
+    # Clean the body 
     cleaned_body, is_forward = strip_email_body(text_body, subject)
 
     # If forward, prepend subject so Claude has context
@@ -321,7 +320,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
         logger.info(f"[email_inbound] Body too short after stripping, skipping")
         return {"status": "ignored", "reason": "body_too_short"}
 
-    # ── Create the entry (background so webhook returns fast) ─────────────────
+    # (Create the entry (background so webhook returns fast)
     background.add_task(
         _process_email_entry,
         user_id=user_id,
@@ -418,7 +417,7 @@ def _process_email_entry(
         logger.error(f"[email_inbound] Pipeline failed: {e}", exc_info=True)
 
 
-# ── Settings endpoint: get/reveal the user's inbound address ─────────────────
+# Settings endpoint: get/reveal the user's inbound address
 
 @router.get("/address")
 def get_inbound_address(request: Request):
@@ -467,7 +466,7 @@ def debug_email(request: Request):
     return {"users": rows, "email_domain": EMAIL_DOMAIN}
 
 
-# ── Registration hook called from api.py ──────────────────────────────────────
+# Registration hook called from api.py
 
 def register_email_routes(app, driver, extract_fn, write_fn, posthog=None):
     global _driver, _extract_fn, _write_fn, _posthog
