@@ -1,0 +1,20 @@
+# Environnements virtuels Python
+backend/.venv/
+backend/venv/
+venv/
+
+# Configuration locale
+.env
+backend/.env
+
+# Secrets du service vocal
+backend/.voice-service.env
+backend/.voice-encryption.env
+
+# Cache Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Modèles biométriques
+backend/.models/
