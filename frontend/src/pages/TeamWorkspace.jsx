@@ -110,6 +110,70 @@ function InviteModal({ workspaceId, onClose }) {
   );
 }
 
+// ── Log Decision Modal ────────────────────────────────────────────────────────
+const DECISION_FIELDS = [
+  ["title", "What was decided?", "Move pricing to annual plans", true, 200],
+  ["rationale", "Why?", "What led to this decision", true, 4000],
+  ["alternatives", "What else was considered? (optional)", "Other options on the table", false, 4000],
+  ["outcome", "Expected outcome (optional)", "What changes because of this", false, 4000],
+];
+
+function LogDecisionModal({ workspaceId, onSaved, onClose }) {
+  const [form, setForm] = useState({ title: "", rationale: "", alternatives: "", outcome: "" });
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const ready = form.title.trim() && form.rationale.trim();
+  const field = { width:"100%", padding:"10px 14px", background:"#111", border:"1px solid #333", borderRadius:8, color:"#e8d5a3", fontSize:14, boxSizing:"border-box", fontFamily:"inherit", marginTop:6 };
+
+  async function handleSave() {
+    if (!ready || loading) return;
+    setLoading(true); setErr("");
+    try {
+      const res = await authFetch(`${API}/teams/${workspaceId}/decisions`, {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(typeof d.detail === "string" ? d.detail : "Could not save the decision");
+      }
+      await onSaved();
+    } catch (e) {
+      setErr(e.message);
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}>
+      <div style={{ background:"#1a1a1a", border:"1px solid #2a2a2a", borderRadius:12, padding:28, width:520, maxWidth:"90vw", maxHeight:"90vh", overflowY:"auto", boxSizing:"border-box" }}>
+        <h2 style={{ margin:"0 0 18px", fontSize:18, color:"#e8d5a3" }}>Log a decision</h2>
+        {DECISION_FIELDS.map(([key, label, placeholder, required, max], i) => {
+          const Input = key === "title" ? "input" : "textarea";
+          return (
+            <label key={key} style={{ display:"block", fontSize:12, color:"#888", marginBottom:14 }}>
+              {label}
+              <Input
+                value={form[key]} placeholder={placeholder} required={required} maxLength={max}
+                rows={key === "title" ? undefined : 3} autoFocus={i === 0}
+                onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                style={{ ...field, resize: key === "title" ? undefined : "vertical" }}
+              />
+            </label>
+          );
+        })}
+        {err && <div style={{ color:"#e05c5c", fontSize:13 }}>{err}</div>}
+        <div style={{ display:"flex", gap:10, marginTop:16, justifyContent:"flex-end" }}>
+          <button onClick={onClose} style={{ padding:"8px 18px", background:"none", border:"1px solid #333", borderRadius:8, color:"#888", cursor:"pointer", fontSize:13 }}>Cancel</button>
+          <button onClick={handleSave} disabled={!ready || loading} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", cursor:"pointer", fontSize:13, fontWeight:600, opacity: !ready || loading ? 0.6 : 1 }}>
+            {loading ? "Saving…" : "Save decision"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Decision Card ─────────────────────────────────────────────────────────────
 function DecisionCard({ d }) {
   const [open, setOpen] = useState(false);
@@ -119,7 +183,7 @@ function DecisionCard({ d }) {
         <div>
           <div style={{ fontSize:13, color:"#e8d5a3", fontWeight:600, marginBottom:4 }}>{d.title}</div>
           <div style={{ fontSize:11, color:"#888" }}>
-            {d.author_name || "Unknown"} · {d.source === "github_pr" ? "GitHub PR" : d.source} · {d.created_at ? new Date(d.created_at).toLocaleDateString() : ""}
+            {d.author_name || "Unknown"} · {d.source === "github_pr" ? "GitHub PR" : d.source === "manual" ? "Logged by hand" : d.source} · {d.created_at ? new Date(d.created_at).toLocaleDateString() : ""}
           </div>
         </div>
         <span style={{ color:"#555", fontSize:12 }}>{open ? "▲" : "▼"}</span>
@@ -155,6 +219,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
   const [tab, setTab]                   = useState("overview"); // overview | decisions | tensions | brief | settings
   const [showCreate, setShowCreate]     = useState(false);
   const [showInvite, setShowInvite]     = useState(false);
+  const [showDecision, setShowDecision] = useState(false);
   const [briefLoading, setBriefLoading] = useState(false);
   const [chatInput, setChatInput]       = useState("");
   const [chatHistory, setChatHistory]   = useState([]);
@@ -191,6 +256,17 @@ export default function TeamWorkspace({ user, onNavigate }) {
     setShowCreate(false);
     setActive(ws);
   }, []);
+
+  async function handleDecisionSaved() {
+    const wid = active.id;
+    setShowDecision(false);
+    const [list, detail] = await Promise.all([
+      authFetch(`${API}/teams/${wid}/decisions`).then(r => r.ok ? r.json() : null).catch(() => null),
+      authFetch(`${API}/teams/${wid}`).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    if (list) setDecisions(list);
+    if (detail) setActive(detail);
+  }
 
   async function loadAdminData(wid) {
     authFetch(`${API}/teams/${wid}/activity`).then(r => r.ok ? r.json() : []).then(setActivity);
@@ -255,7 +331,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
         <div style={{ fontSize:32, marginBottom:16 }}>◈</div>
         <h2 style={{ color:"#e8d5a3", fontSize:22, margin:"0 0 12px" }}>Team Workspaces</h2>
         <p style={{ color:"#888", fontSize:14, lineHeight:1.7, marginBottom:24 }}>
-          Create a shared workspace for your team. Publish entries to a shared graph, log decisions automatically from GitHub, and surface tensions between team members' thinking.
+          Create a shared workspace for your team. Publish entries to a shared graph, log decisions by hand or from GitHub, and surface tensions between team members' thinking.
         </p>
         <div style={{ background:"#111", border:"1px solid #2a2a2a", borderRadius:10, padding:"16px 20px", marginBottom:28, textAlign:"left" }}>
           <div style={{ fontSize:12, color:"#c8a96e", fontWeight:600, marginBottom:10 }}>Team plan — $29/seat/month · 3-seat minimum</div>
@@ -339,7 +415,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                     entry_published:      "published an entry to the team graph",
                     entry_unpublished:    "unpublished an entry",
                     github_linked:        "linked a GitHub repo",
-                    decision_created:     "logged a decision (Auto-ADR)",
+                    decision_created:     "logged a decision",
                     region_changed:       "changed the data region",
                     workspace_renamed:    "renamed the workspace",
                     ownership_transferred:"transferred ownership",
@@ -554,7 +630,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                         <div style={{ fontSize:11, color:"#888", marginTop:2 }}>{d.author_name} · {d.created_at ? new Date(d.created_at).toLocaleDateString() : ""}</div>
                       </div>
                     ))}
-                    {decisions.length === 0 && <div style={{ fontSize:13, color:"#555", marginTop:8 }}>No decisions logged yet. Link a GitHub repo in Settings to auto-log from PRs.</div>}
+                    {decisions.length === 0 && <div style={{ fontSize:13, color:"#555", marginTop:8 }}>No decisions logged yet. Add one from the Decisions tab.</div>}
                     {decisions.length > 3 && <button onClick={() => setTab("decisions")} style={{ marginTop:10, background:"none", border:"none", color:"#c8a96e", cursor:"pointer", fontSize:12 }}>View all →</button>}
                   </div>
                 </div>
@@ -583,10 +659,13 @@ export default function TeamWorkspace({ user, onNavigate }) {
             {tab === "decisions" && (
               <div>
                 <div style={{ fontSize:13, color:"#888", marginBottom:20, lineHeight:1.7 }}>
-                  Architecture Decision Records are automatically generated when a GitHub PR is merged into a linked repo. Each decision captures the reasoning, alternatives considered, and outcome.
+                  Record what your team decided, why, and what else was considered. Teams on GitHub also get decisions logged automatically from merged PRs.
                 </div>
+                <button onClick={() => setShowDecision(true)} style={{ marginBottom:20, padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                  Log a decision
+                </button>
                 {decisions.length === 0
-                  ? <div style={{ color:"#555", fontSize:14 }}>No decisions yet. Link a GitHub repo in Settings → the next merged PR will create the first decision automatically.</div>
+                  ? <div style={{ color:"#555", fontSize:14 }}>No decisions yet. Log your first one above, or link a GitHub repo in Settings.</div>
                   : decisions.map(d => <DecisionCard key={d.id} d={d} />)
                 }
               </div>
@@ -808,7 +887,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                     entry_published:      "published an entry to the team graph",
                     entry_unpublished:    "unpublished an entry",
                     github_linked:        "linked a GitHub repo",
-                    decision_created:     "logged a decision (Auto-ADR)",
+                    decision_created:     "logged a decision",
                     region_changed:       "changed the data region",
                     workspace_renamed:    "renamed the workspace",
                     ownership_transferred:"transferred ownership",
@@ -950,6 +1029,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
 
       {showCreate && <CreateWorkspaceModal onCreated={handleCreated} onClose={() => setShowCreate(false)} />}
       {showInvite && active && <InviteModal workspaceId={active.id} onClose={() => setShowInvite(false)} />}
+      {showDecision && active && <LogDecisionModal workspaceId={active.id} onSaved={handleDecisionSaved} onClose={() => setShowDecision(false)} />}
     </div>
   );
 }

@@ -112,6 +112,13 @@ class ChangeRoleRequest(BaseModel):
     role: str  # "member" | "admin"
 
 
+class DecisionRequest(BaseModel):
+    title: str
+    rationale: str
+    alternatives: str = ""
+    outcome: str = ""
+
+
 # ── workspace CRUD ────────────────────────────────────────────────────────────
 
 @router.post("/teams")
@@ -522,6 +529,49 @@ def team_decisions(workspace_id: str, current_user: dict = Depends(get_current_u
         r["created_at"] = serialize_dt(r.get("created_at"))
 
     return rows
+
+
+@router.post("/teams/{workspace_id}/decisions")
+def create_decision(
+    workspace_id: str,
+    req: DecisionRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Any member can log a decision by hand (for teams that do not use GitHub)."""
+    user_id = current_user["user_id"]
+    _require_member(workspace_id, user_id)
+
+    title = req.title.strip()
+    rationale = req.rationale.strip()
+    if not title or not rationale:
+        raise HTTPException(422, "Add what was decided and why")
+    if len(title) > 200 or any(len(v) > 4000 for v in (req.rationale, req.alternatives, req.outcome)):
+        raise HTTPException(422, "Keep the title under 200 characters and other fields under 4000")
+
+    did = str(uuid.uuid4())
+    with driver.session() as s:
+        s.run("""
+            MATCH (w:Workspace {id: $wid})
+            MATCH (u:User {id: $uid})
+            CREATE (d:Decision {
+                id:                      $did,
+                workspace_id:            $wid,
+                title:                   $title,
+                rationale:               $rationale,
+                alternatives_considered: $alts,
+                outcome:                 $outcome,
+                source:                  'manual',
+                source_url:              '',
+                author_name:             coalesce(u.display_name, $email),
+                created_at:              datetime()
+            })
+            CREATE (w)-[:HAS_DECISION {created_at: datetime()}]->(d)
+        """, wid=workspace_id, uid=user_id, did=did, email=current_user["email"],
+             title=title, rationale=rationale,
+             alts=req.alternatives.strip(), outcome=req.outcome.strip())
+
+    _log_admin_event(workspace_id, "decision_created", user_id)
+    return {"ok": True, "decision_id": did}
 
 
 # ── GitHub webhook → Auto-ADR ─────────────────────────────────────────────────
