@@ -141,6 +141,10 @@ async def extract_embedding(
 
         audio_info = sf.info(temp_path)
 
+        print(f"DURÉE AUDIO REÇUE : {audio_info.duration} secondes")
+        print(f"FORMAT AUDIO : {audio_info.format}")
+        print(f"FRÉQUENCE : {audio_info.samplerate}")
+
         if audio_info.format != "WAV":
             raise HTTPException(
                 status_code=400,

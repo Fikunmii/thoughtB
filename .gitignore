@@ -27,3 +27,9 @@ backend/.voice-service.env
 
 # Secrets biométriques
 backend/.voice-encryption.env
+
+# Environnement virtuel Python du backend
+backend/.venv/
+
+# Sauvegardes temporaires
+backend/*.backup-google

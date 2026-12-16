@@ -2,6 +2,47 @@ import { useState, useEffect, useRef } from "react";
 import { AuthStorage } from "./authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+const GOOGLE_SCRIPT =
+  "https://accounts.google.com/gsi/client";
+
+
+function loadGoogleScript() {
+  return new Promise((resolve, reject) => {
+    if (window.google?.accounts?.id) {
+      resolve();
+      return;
+    }
+
+    let script = document.querySelector(
+      `script[src="${GOOGLE_SCRIPT}"]`
+    );
+
+    if (script) {
+      script.addEventListener("load", resolve, { once: true });
+      script.addEventListener(
+        "error",
+        () => reject(new Error("Unable to load Google authentication.")),
+        { once: true }
+      );
+      return;
+    }
+
+    script = document.createElement("script");
+    script.src = GOOGLE_SCRIPT;
+    script.async = true;
+    script.defer = true;
+
+    script.onload = resolve;
+
+    script.onerror = () => {
+      reject(new Error("Unable to load Google authentication."));
+    };
+
+    document.head.appendChild(script);
+  });
+}
 
 
 function encodeWav(samples, sampleRate = 16000) {
@@ -141,18 +182,156 @@ export default function Auth({
   const recordingStartRef = useRef(null);
   const recordingFailedRef = useRef(false);
 
+  const googleButtonRef = useRef(null);
+  const onAuthenticatedRef = useRef(onAuthenticated);
 
+  useEffect(() => {
+    onAuthenticatedRef.current = onAuthenticated;
+  }, [onAuthenticated]);
+
+
+  // Animation
   useEffect(() => {
     const timeout = setTimeout(() => {
       setFadeIn(true);
     }, 50);
 
-    return () => {
-      clearTimeout(timeout);
-    };
+    return () => clearTimeout(timeout);
   }, []);
 
 
+  // Google Identity Services
+  useEffect(() => {
+    if (
+      mode !== "login" ||
+      loginMethod !== "password" ||
+      !GOOGLE_CLIENT_ID
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function initializeGoogle() {
+      try {
+        await loadGoogleScript();
+
+        if (cancelled || !googleButtonRef.current) {
+          return;
+        }
+
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+
+          callback: async (response) => {
+            if (!response?.credential) {
+              setError("Google authentication failed.");
+              return;
+            }
+
+            setError("");
+            setLoading(true);
+
+            try {
+              const res = await fetch(`${API}/auth/google`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  credential: response.credential,
+                }),
+              });
+
+              const data = await res.json().catch(() => ({}));
+
+              if (!res.ok) {
+                const message = Array.isArray(data.detail)
+                  ? data.detail.map(item => item.msg).join(", ")
+                  : typeof data.detail === "string"
+                    ? data.detail
+                    : data.message || `Google authentication failed (${res.status}).`;
+
+                throw new Error(message);
+              }
+
+              if (
+                !data.access_token ||
+                !data.refresh_token ||
+                !data.user
+              ) {
+                throw new Error(
+                  "Google authentication response is incomplete."
+                );
+              }
+
+              AuthStorage.save(
+                {
+                  access_token: data.access_token,
+                  refresh_token: data.refresh_token,
+                },
+                data.user
+              );
+
+              onAuthenticatedRef.current?.(data.user, "login");
+
+            } catch (err) {
+              console.error("[Auth] Google authentication error:", err);
+
+              setError(
+                err.message ||
+                "Could not authenticate with Google."
+              );
+
+            } finally {
+              setLoading(false);
+            }
+          },
+
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+
+        if (cancelled || !googleButtonRef.current) {
+          return;
+        }
+
+        googleButtonRef.current.innerHTML = "";
+
+        window.google.accounts.id.renderButton(
+          googleButtonRef.current,
+          {
+            theme: "filled_black",
+            size: "large",
+            shape: "rectangular",
+            text: "continue_with",
+            width: Math.min(
+              360,
+              googleButtonRef.current.clientWidth || 360
+            ),
+            logo_alignment: "center",
+          }
+        );
+
+      } catch (err) {
+        console.error("[Auth] Google initialization error:", err);
+
+        if (!cancelled) {
+          setError(err.message);
+        }
+      }
+    }
+
+    initializeGoogle();
+
+    return () => {
+      cancelled = true;
+    };
+
+  }, [mode, loginMethod]);
+
+
+  // Nettoyage de l'enregistrement vocal
   useEffect(() => {
     return () => {
       clearInterval(recordingTimerRef.current);
@@ -361,7 +540,6 @@ export default function Auth({
     const voiceLogin =
       mode === "login" && loginMethod === "voice";
 
-    // Vérification des champs obligatoires
     if (!form.email.trim()) {
       setError("Email is required.");
       return;
@@ -382,7 +560,6 @@ export default function Auth({
       return;
     }
 
-    // La voix est obligatoire uniquement pour la connexion vocale.
     if (voiceLogin && !voiceFile) {
       setError("Please record your voice first.");
       return;
@@ -398,7 +575,6 @@ export default function Auth({
       return;
     }
 
-    // Consentement obligatoire uniquement si une voix est enregistrée.
     if (mode === "register" && voiceFile && !voiceConsent) {
       setError("Please provide your consent for voice enrollment.");
       return;
@@ -410,7 +586,7 @@ export default function Auth({
       let endpoint;
       let options;
 
-      // 1. Connexion classique
+      // Connexion classique
       if (mode === "login" && !voiceLogin) {
         endpoint = "/auth/login";
 
@@ -426,7 +602,7 @@ export default function Auth({
         };
       }
 
-      // 2. Connexion vocale
+      // Connexion vocale
       else if (voiceLogin) {
         endpoint = "/auth/verify-voice";
 
@@ -440,7 +616,7 @@ export default function Auth({
         };
       }
 
-      // 3. Inscription classique sans voix
+      // Inscription classique
       else if (mode === "register" && !voiceFile) {
         endpoint = "/auth/register";
 
@@ -457,7 +633,7 @@ export default function Auth({
         };
       }
 
-      // 4. Inscription avec empreinte vocale
+      // Inscription avec empreinte vocale
       else {
         endpoint = "/auth/register-with-voice";
 
@@ -489,7 +665,6 @@ export default function Auth({
         return;
       }
 
-      // Vérification de la reconnaissance vocale
       if (voiceLogin && data.verified !== true) {
         setError(
           "Voice not recognized. Please try again with your registered voice."
@@ -497,13 +672,11 @@ export default function Auth({
         return;
       }
 
-      // Vérification de la réponse d'authentification
       if (!data.access_token || !data.refresh_token || !data.user) {
         setError("Authentication response is incomplete.");
         return;
       }
 
-      // Sauvegarde de la session
       AuthStorage.save(
         {
           access_token: data.access_token,
@@ -525,6 +698,7 @@ export default function Auth({
       setLoading(false);
     }
   }
+
 
   const showVoicePanel =
     mode === "register" ||
@@ -663,7 +837,7 @@ export default function Auth({
         </div>
 
 
-        {/* Choix de la méthode de connexion */}
+        {/* Méthodes de connexion */}
         {mode === "login" && (
           <div style={{
             display: "flex",
@@ -706,6 +880,63 @@ export default function Auth({
                 {method.label}
               </button>
             ))}
+
+          </div>
+        )}
+
+
+        {/* Connexion Google */}
+        {mode === "login" && loginMethod === "password" && (
+          <div style={{
+            marginBottom: 24,
+          }}>
+
+            {!GOOGLE_CLIENT_ID ? (
+              <div style={{
+                color: "#e07070",
+                fontSize: 12,
+                textAlign: "center",
+                padding: 10,
+              }}>
+                Google authentication is not configured.
+              </div>
+            ) : (
+              <>
+                <div
+                  ref={googleButtonRef}
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    minHeight: 42,
+                    width: "100%",
+                  }}
+                />
+
+                <div style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  marginTop: 20,
+                  color: "rgba(200,169,110,0.35)",
+                  fontSize: 11,
+                  letterSpacing: "0.12em",
+                }}>
+                  <div style={{
+                    flex: 1,
+                    height: 1,
+                    background: "rgba(180,140,80,0.2)",
+                  }} />
+
+                  OR CONTINUE WITH EMAIL
+
+                  <div style={{
+                    flex: 1,
+                    height: 1,
+                    background: "rgba(180,140,80,0.2)",
+                  }} />
+                </div>
+              </>
+            )}
 
           </div>
         )}
@@ -840,7 +1071,6 @@ export default function Auth({
               </button>
 
 
-              {/* Consentement demandé uniquement à l'inscription */}
               {mode === "register" && (
                 <label style={{
                   display: "flex",
@@ -1000,5 +1230,4 @@ function Field({
       />
 
     </div>
-  );
-}
+  )};

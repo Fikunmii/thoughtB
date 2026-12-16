@@ -17,6 +17,7 @@ openai>=1.30.0                # Whisper transcription only
 python-jose[cryptography]>=3.3.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
+google-auth>=2.29.0
 
 # ── Data validation ───────────────────────────────────────────────────────────
 pydantic[email]>=2.7.0        # EmailStr requires email-validator

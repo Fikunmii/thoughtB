@@ -5,8 +5,8 @@ import base64
 import hashlib
 import re
 import math
-
 import json
+
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -36,25 +36,27 @@ from jose import JWTError, jwt
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from google.oauth2 import id_token
+from google.auth.transport.requests import Request
 
 
+# ============================================================
+# ENVIRONMENT CONFIGURATION
+# ============================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = Path(__file__).resolve().parent
 
-
 load_dotenv(BASE_DIR / ".env")
-
-
 load_dotenv(BACKEND_DIR / ".voice-service.env")
 load_dotenv(BACKEND_DIR / ".voice-encryption.env")
-
 
 
 NEO4J_URI = os.getenv("NEO4J_URI")
 NEO4J_USER = os.getenv("NEO4J_USER")
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
 
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 
 
 SECRET_KEY = os.getenv(
@@ -68,6 +70,9 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 REFRESH_TOKEN_EXPIRE_DAYS = 30
 
 
+# ============================================================
+# VOICE CONFIGURATION
+# ============================================================
 
 VOICE_SERVICE_URL = os.getenv(
     "VOICE_SERVICE_URL",
@@ -87,7 +92,9 @@ VOICE_MODEL_NAME = "ECAPA-TDNN"
 VOICE_SERVICE_TIMEOUT = 60.0
 
 
-
+# ============================================================
+# AUTHENTICATION CONFIGURATION
+# ============================================================
 
 pwd_context = CryptContext(
     schemes=["bcrypt"],
@@ -107,6 +114,9 @@ router = APIRouter(
 )
 
 
+# ============================================================
+# PYDANTIC MODELS
+# ============================================================
 
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -117,6 +127,10 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
 
 
 class TokenResponse(BaseModel):
@@ -130,7 +144,9 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
-
+# ============================================================
+# VOICE ENCRYPTION
+# ============================================================
 
 def get_voice_encryption_key() -> bytes:
     """
@@ -198,7 +214,7 @@ def encrypt_voice_embedding(
     nonce = os.urandom(12)
 
     plaintext = base64.b64encode(
-        __import__("json").dumps(
+        json.dumps(
             embedding,
             separators=(",", ":")
         ).encode("utf-8")
@@ -236,8 +252,6 @@ def decrypt_voice_embedding(
     de vérification biométrique.
     """
 
-    import json
-
     key = get_voice_encryption_key()
 
     aesgcm = AESGCM(key)
@@ -273,7 +287,9 @@ def decrypt_voice_embedding(
         )
 
 
-
+# ============================================================
+# VOICE SERVICE - EXTRACT EMBEDDING
+# ============================================================
 
 async def extract_voice_embedding(
     audio_bytes: bytes,
@@ -337,6 +353,12 @@ async def extract_voice_embedding(
             detail="Unable to communicate with voice recognition service."
         )
 
+    if not isinstance(result, dict):
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid voice service response."
+        )
+
     embedding = result.get("embedding")
 
     if not result.get("success"):
@@ -380,8 +402,9 @@ async def extract_voice_embedding(
     return embedding
 
 
-
-
+# ============================================================
+# VOICE SERVICE - VERIFY EMBEDDING
+# ============================================================
 
 async def verify_voice_embedding(
     audio_bytes: bytes,
@@ -418,16 +441,20 @@ async def verify_voice_embedding(
         async with httpx.AsyncClient(
             timeout=VOICE_SERVICE_TIMEOUT
         ) as client:
+
             response = await client.post(
                 f"{VOICE_SERVICE_URL}/voice/verify",
+
                 headers={
                     "X-Voice-Service-Token": VOICE_SERVICE_TOKEN
                 },
+
                 data={
                     "reference_embedding": json.dumps(
                         reference_embedding
                     )
                 },
+
                 files={
                     "audio": (
                         filename or "voice.wav",
@@ -438,9 +465,11 @@ async def verify_voice_embedding(
             )
 
             response.raise_for_status()
+
             result = response.json()
 
     except httpx.HTTPStatusError as exc:
+
         if exc.response.status_code == 422:
             raise HTTPException(
                 status_code=422,
@@ -453,6 +482,7 @@ async def verify_voice_embedding(
         )
 
     except (httpx.RequestError, ValueError):
+
         raise HTTPException(
             status_code=503,
             detail="Unable to communicate with voice recognition service."
@@ -496,6 +526,9 @@ async def verify_voice_embedding(
     }
 
 
+# ============================================================
+# PASSWORD MANAGEMENT
+# ============================================================
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
@@ -508,7 +541,9 @@ def verify_password(
     return pwd_context.verify(plain, hashed)
 
 
-
+# ============================================================
+# JWT MANAGEMENT
+# ============================================================
 
 def create_access_token(
     user_id: str,
@@ -593,7 +628,9 @@ def get_current_user(
     }
 
 
-
+# ============================================================
+# SUBSCRIPTION MANAGEMENT
+# ============================================================
 
 _PAID_PLANS = (
     "personal",
@@ -743,22 +780,26 @@ def require_team(
     )
 
 
-
+# ============================================================
+# NEO4J USER MANAGEMENT
+# ============================================================
 
 def create_user_node(
     user_id: str,
     email: str,
     display_name: str,
-    hashed_pw: str,
+    hashed_pw: str = None,
     voice_embedding_encrypted: str = None,
     voice_embedding_nonce: str = None,
     voice_model: str = None,
-    voice_consent_at: str = None
+    voice_consent_at: str = None,
+    google_sub: str = None
 ):
     """
     Creates a User node in Neo4j.
 
     Voice properties are optional.
+    Google authentication is optional.
     Existing email/password registration remains compatible.
     """
 
@@ -797,12 +838,13 @@ def create_user_node(
                 voice_embedding_encrypted: $voice_embedding_encrypted,
                 voice_embedding_nonce: $voice_embedding_nonce,
                 voice_model: $voice_model,
-                voice_consent_at: $voice_consent_at
+                voice_consent_at: $voice_consent_at,
+                google_sub: $google_sub
             })
             """,
 
             id=user_id,
-            email=email,
+            email=str(email).lower().strip(),
             display_name=display_name,
             pw=hashed_pw,
             key_hint="",
@@ -811,7 +853,8 @@ def create_user_node(
             voice_embedding_encrypted=voice_embedding_encrypted,
             voice_embedding_nonce=voice_embedding_nonce,
             voice_model=voice_model,
-            voice_consent_at=voice_consent_at
+            voice_consent_at=voice_consent_at,
+            google_sub=google_sub
         )
 
 
@@ -821,10 +864,31 @@ def get_user_by_email(email: str) -> dict | None:
 
         result = session.run(
             """
-            MATCH (u:User {email: $email})
+            MATCH (u:User)
+            WHERE toLower(u.email) = toLower($email)
             RETURN u
             """,
-            email=email
+            email=str(email).strip()
+        )
+
+        record = result.single()
+
+        return dict(record["u"]) if record else None
+
+
+def get_user_by_google_sub(google_sub: str) -> dict | None:
+    """
+    Recherche un utilisateur à partir de son identifiant Google.
+    """
+
+    with driver.session() as session:
+
+        result = session.run(
+            """
+            MATCH (u:User {google_sub: $google_sub})
+            RETURN u
+            """,
+            google_sub=google_sub
         )
 
         record = result.single()
@@ -849,6 +913,10 @@ def get_user_by_id(user_id: str) -> dict | None:
         return dict(record["u"]) if record else None
 
 
+# ============================================================
+# NEO4J INDEXES AND CONSTRAINTS
+# ============================================================
+
 def setup_user_indexes():
 
     """Run once at startup."""
@@ -863,6 +931,15 @@ def setup_user_indexes():
                 IF NOT EXISTS
                 FOR (u:User)
                 REQUIRE u.email IS UNIQUE
+                """
+            )
+
+            session.run(
+                """
+                CREATE CONSTRAINT user_google_sub_unique
+                IF NOT EXISTS
+                FOR (u:User)
+                REQUIRE u.google_sub IS UNIQUE
                 """
             )
 
@@ -883,7 +960,9 @@ def setup_user_indexes():
         )
 
 
-
+# ============================================================
+# CLASSIC REGISTRATION
+# ============================================================
 
 @router.post(
     "/register",
@@ -924,23 +1003,27 @@ def register(req: RegisterRequest):
 
     user_public = {
         "id": user_id,
-        "email": req.email,
+        "email": str(req.email).lower(),
         "display_name": req.display_name
     }
 
     return TokenResponse(
         access_token=create_access_token(
             user_id,
-            req.email
+            str(req.email).lower()
         ),
+
         refresh_token=create_refresh_token(
             user_id
         ),
+
         user=user_public
     )
 
 
-
+# ============================================================
+# REGISTRATION WITH VOICE BIOMETRICS
+# ============================================================
 
 @router.post(
     "/register-with-voice",
@@ -950,9 +1033,7 @@ async def register_with_voice(
     email: EmailStr = Form(...),
     password: str = Form(...),
     display_name: str = Form(...),
-
     voice_consent: bool = Form(...),
-
     audio: UploadFile = File(...)
 ):
     """
@@ -964,16 +1045,12 @@ async def register_with_voice(
     Only the AES-GCM encrypted embedding is stored.
     """
 
-
-
     if voice_consent is not True:
 
         raise HTTPException(
             status_code=400,
             detail="Explicit voice biometric consent is required."
         )
-
-
 
     if len(password) < 8:
 
@@ -989,8 +1066,6 @@ async def register_with_voice(
             detail="Display name is required."
         )
 
-
-
     existing = get_user_by_email(
         email
     )
@@ -1002,8 +1077,6 @@ async def register_with_voice(
             detail="Email already registered."
         )
 
-
-
     get_voice_encryption_key()
 
     if not VOICE_SERVICE_TOKEN:
@@ -1013,8 +1086,6 @@ async def register_with_voice(
             detail="Voice recognition service is not configured."
         )
 
-
-
     try:
 
         audio_bytes = await audio.read(
@@ -1035,36 +1106,34 @@ async def register_with_voice(
                 detail="Audio file exceeds the 10 MB limit."
             )
 
-
+        if (
+            not audio.filename
+            or not audio.filename.lower().endswith(".wav")
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="A WAV audio file is required."
+            )
 
         embedding = await extract_voice_embedding(
             audio_bytes,
-            audio.filename or "voice.wav"
+            audio.filename
         )
 
     finally:
 
         await audio.close()
 
-
-
-
     user_id = str(uuid.uuid4())
-
-
 
     encrypted_voice = encrypt_voice_embedding(
         embedding,
         user_id
     )
 
-
-
     hashed_pw = hash_password(
         password
     )
-
-
 
     consent_timestamp = datetime.now(
         timezone.utc
@@ -1072,28 +1141,26 @@ async def register_with_voice(
 
     create_user_node(
         user_id=user_id,
-        email=email,
+        email=str(email).lower(),
         display_name=display_name,
         hashed_pw=hashed_pw,
 
         voice_embedding_encrypted=encrypted_voice["ciphertext"],
         voice_embedding_nonce=encrypted_voice["nonce"],
         voice_model=encrypted_voice["model"],
-        voice_consent_at=consent_timestamp
+        voice_consent_at=consent_timestamp,
     )
-
-
 
     user_public = {
         "id": user_id,
-        "email": email,
+        "email": str(email).lower(),
         "display_name": display_name
     }
 
     return TokenResponse(
         access_token=create_access_token(
             user_id,
-            email
+            str(email).lower()
         ),
 
         refresh_token=create_refresh_token(
@@ -1103,6 +1170,11 @@ async def register_with_voice(
         user=user_public
     )
 
+
+# ============================================================
+# VOICE AUTHENTICATION
+# ============================================================
+
 @router.post("/verify-voice")
 async def verify_voice(
     email: EmailStr = Form(...),
@@ -1111,74 +1183,93 @@ async def verify_voice(
     """
     Vérifie l'identité vocale d'un utilisateur existant.
 
-    Vérifie l'identité vocale d'un utilisateur existant.
-
-Les JWT sont générés uniquement si la vérification vocale réussit.
+    Les JWT sont générés uniquement si la vérification
+    vocale réussit.
     """
 
     # 1. Vérifier la configuration du service vocal
+
     if not VOICE_SERVICE_TOKEN:
+
         raise HTTPException(
             status_code=503,
             detail="Voice recognition service is not configured."
         )
 
     # 2. Récupérer l'utilisateur dans Neo4j
-    user = get_user_by_email(str(email))
+
+    user = get_user_by_email(
+        str(email)
+    )
 
     if not user:
+
         raise HTTPException(
             status_code=401,
             detail="Voice verification failed."
         )
 
     # 3. Vérifier la présence du profil biométrique
+
     ciphertext = user.get("voice_embedding_encrypted")
     nonce = user.get("voice_embedding_nonce")
     user_id = user.get("id")
     voice_model = user.get("voice_model")
 
     if not all([ciphertext, nonce, user_id]):
+
         raise HTTPException(
             status_code=401,
             detail="Voice verification failed."
         )
 
     if voice_model != VOICE_MODEL_NAME:
+
         raise HTTPException(
             status_code=409,
             detail="Voice biometric model is incompatible."
         )
 
     # 4. Lire et contrôler l'enregistrement
+
     try:
+
         audio_bytes = await audio.read(
             VOICE_MAX_FILE_SIZE + 1
         )
 
         if not audio_bytes:
+
             raise HTTPException(
                 status_code=400,
                 detail="Audio recording is empty."
             )
 
         if len(audio_bytes) > VOICE_MAX_FILE_SIZE:
+
             raise HTTPException(
                 status_code=413,
                 detail="Audio file exceeds the 10 MB limit."
             )
 
-        if not audio.filename or not audio.filename.lower().endswith(".wav"):
+        if (
+            not audio.filename
+            or not audio.filename.lower().endswith(".wav")
+        ):
+
             raise HTTPException(
                 status_code=400,
                 detail="A WAV audio file is required."
             )
 
     finally:
+
         await audio.close()
 
     # 5. Déchiffrer temporairement l'empreinte de référence
+
     try:
+
         reference_embedding = decrypt_voice_embedding(
             ciphertext,
             nonce,
@@ -1186,21 +1277,24 @@ Les JWT sont générés uniquement si la vérification vocale réussit.
         )
 
     except ValueError:
+
         raise HTTPException(
             status_code=500,
             detail="Unable to retrieve biometric reference."
         )
 
     # 6. Comparer avec le nouvel enregistrement
+
     result = await verify_voice_embedding(
         audio_bytes,
         audio.filename,
         reference_embedding
     )
 
-    # 7. Retourner le résultat sans générer de JWT
-        # 7. Vérifier le résultat biométrique
+    # 7. Vérifier le résultat biométrique
+
     if not result["verified"]:
+
         return {
             "success": True,
             "verified": False,
@@ -1210,14 +1304,16 @@ Les JWT sont générés uniquement si la vérification vocale réussit.
             "model": VOICE_MODEL_NAME
         }
 
-    # 8. Préparer les informations publiques de l'utilisateur
+    # 8. Préparer les informations publiques
+
     user_public = {
         "id": user["id"],
         "email": user["email"],
         "display_name": user["display_name"]
     }
 
-    # 9. Générer les JWT uniquement après validation vocale
+    # 9. Générer les JWT uniquement après validation
+
     return {
         "success": True,
         "verified": True,
@@ -1240,6 +1336,139 @@ Les JWT sont générés uniquement si la vérification vocale réussit.
     }
 
 
+# ============================================================
+# GOOGLE AUTHENTICATION
+# ============================================================
+
+@router.post(
+    "/google",
+    response_model=TokenResponse
+)
+def google_auth(req: GoogleAuthRequest):
+    """
+    Authentifie un utilisateur avec Google.
+
+    Vérifie le credential transmis par Google Identity Services.
+    Crée un compte si l'utilisateur n'existe pas.
+    """
+
+    if not GOOGLE_CLIENT_ID:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Google authentication is not configured."
+        )
+
+    # 1. Vérifier le credential Google
+
+    try:
+
+        idinfo = id_token.verify_oauth2_token(
+            req.credential,
+            Request(),
+            GOOGLE_CLIENT_ID
+        )
+
+    except ValueError:
+
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Google credential."
+        )
+
+    # 2. Récupérer les informations Google
+
+    google_sub = idinfo.get("sub")
+    email = idinfo.get("email")
+    email_verified = idinfo.get("email_verified")
+
+    display_name = (
+        idinfo.get("name")
+        or (email.split("@")[0] if email else "Google User")
+    ).strip()
+
+    if (
+        not google_sub
+        or not email
+        or email_verified is not True
+    ):
+
+        raise HTTPException(
+            status_code=401,
+            detail="Google account email is not verified."
+        )
+
+    email = email.lower().strip()
+
+    # 3. Rechercher un compte Google existant
+
+    user = get_user_by_google_sub(
+        google_sub
+    )
+
+    # 4. Créer un compte si nécessaire
+
+    if not user:
+
+        existing = get_user_by_email(
+            email
+        )
+
+        # Ne pas associer automatiquement un compte existant.
+        # Cela évite une association non autorisée des identités.
+
+        if existing:
+
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "An account with this email already exists. "
+                    "Sign in using your existing method."
+                )
+            )
+
+        user_id = str(uuid.uuid4())
+
+        create_user_node(
+            user_id=user_id,
+            email=email,
+            display_name=display_name,
+            hashed_pw=None,
+            google_sub=google_sub
+        )
+
+        user = {
+            "id": user_id,
+            "email": email,
+            "display_name": display_name
+        }
+
+    # 5. Générer les JWT
+
+    user_public = {
+        "id": user["id"],
+        "email": user["email"],
+        "display_name": user["display_name"]
+    }
+
+    return TokenResponse(
+        access_token=create_access_token(
+            user["id"],
+            user["email"]
+        ),
+
+        refresh_token=create_refresh_token(
+            user["id"]
+        ),
+
+        user=user_public
+    )
+
+
+# ============================================================
+# CLASSIC LOGIN
+# ============================================================
+
 @router.post(
     "/login",
     response_model=TokenResponse
@@ -1250,9 +1479,15 @@ def login(req: LoginRequest):
         req.email
     )
 
-    if not user or not verify_password(
-        req.password,
-        user["password_hash"]
+    # Les comptes Google seuls ne possèdent pas de mot de passe.
+
+    if (
+        not user
+        or not user.get("password_hash")
+        or not verify_password(
+            req.password,
+            user["password_hash"]
+        )
     ):
 
         raise HTTPException(
@@ -1280,7 +1515,9 @@ def login(req: LoginRequest):
     )
 
 
-
+# ============================================================
+# REFRESH TOKEN
+# ============================================================
 
 @router.post(
     "/refresh",
@@ -1330,7 +1567,9 @@ def refresh(req: RefreshRequest):
     )
 
 
-
+# ============================================================
+# CURRENT USER PROFILE
+# ============================================================
 
 @router.get("/me")
 def me(
@@ -1358,22 +1597,26 @@ def me(
     }
 
 
+# ============================================================
+# LOGOUT
+# ============================================================
 
 @router.post("/logout")
 def logout(
     current_user: dict = Depends(get_current_user)
 ):
 
-
     return {
         "message": "Logged out successfully"
     }
 
 
+# ============================================================
+# REGISTER AUTH ROUTES
+# ============================================================
 
 def register_auth_routes(app):
 
     setup_user_indexes()
 
     app.include_router(router)
-
