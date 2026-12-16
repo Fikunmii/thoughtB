@@ -98,7 +98,7 @@ function InviteModal({ workspaceId, onClose }) {
             <p style={{ color:"#8bc89e", fontSize:14, margin:"0 0 12px" }}>✓ Invite sent to {email}</p>
             <p style={{ color:"#888", fontSize:12, margin:"0 0 16px" }}>They'll receive an email with a join link. You can also share this link directly:</p>
             <div style={{ background:"#111", border:"1px solid #2a2a2a", borderRadius:8, padding:"10px 14px", fontSize:11, color:"#c8a96e", wordBreak:"break-all", userSelect:"all" }}>
-              {`${window.location.origin}/join-team?token=${result.invite_token}`}
+              {`${window.location.origin}/join-team?token=${result.invite_token}&workspace_id=${workspaceId}`}
             </div>
             <div style={{ marginTop:20, textAlign:"right" }}>
               <button onClick={onClose} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", cursor:"pointer", fontSize:13, fontWeight:600 }}>Done</button>
@@ -596,6 +596,12 @@ export default function TeamWorkspace({ user, onNavigate }) {
                 </button>
               )}
             </div>
+
+            {active.locked && (
+              <div role="alert" style={{ marginBottom:20, padding:"12px 16px", border:"1px solid #5a2a2a", borderRadius:8, color:"#e05c5c", fontSize:13 }}>
+                {active.locked}
+              </div>
+            )}
 
             {/* Tabs */}
             <div style={{ display:"flex", gap:6, marginBottom:24, background:"#111", padding:"4px 6px", borderRadius:24, width:"fit-content" }}>

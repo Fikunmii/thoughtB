@@ -611,6 +611,84 @@ _ACCESS_TTL = 15
 _access_cache: dict = {}
 
 
+_MIN_TEAM_SEATS = 3
+
+
+def _read_plan(user_id: str) -> dict:
+    with driver.session() as session:
+        r = session.run(
+            """
+            MATCH (u:User {id: $uid})
+            RETURN coalesce(u.plan, 'free') AS plan,
+                   coalesce(u.subscription_status, 'active') AS status,
+                   u.team_seats AS seats,
+                   u.subscription_id AS sub_id
+            """,
+            uid=user_id
+        ).single()
+    if not r:
+        return {"plan": "free", "status": "active", "seats": None, "sub_id": None}
+    return dict(r)
+
+
+def team_owner_status(owner_id: str):
+    """The owner's status if their Team plan is active or trialing, else None."""
+    p = _read_plan(owner_id)
+    if p["plan"] == "team" and p["status"] in _ACTIVE_STATUSES:
+        return p["status"]
+    return None
+
+
+def team_seats(owner_id: str) -> int:
+    """Paid seats, owner included. Backfills from Stripe for older subscriptions."""
+    p = _read_plan(owner_id)
+    if p["seats"]:
+        return int(p["seats"])
+    try:
+        import stripe
+        stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
+        seats = int(stripe.Subscription.retrieve(p["sub_id"])["items"]["data"][0]["quantity"])
+    except Exception as e:
+        print(f"[team] could not read seat count: {e}")
+        return _MIN_TEAM_SEATS
+    with driver.session() as session:
+        session.run("MATCH (u:User {id: $uid}) SET u.team_seats = $n", uid=owner_id, n=seats)
+    return seats
+
+
+def team_member_ids(owner_id: str) -> list:
+    """Everyone using a seat (owner excluded), across the owner's workspaces, oldest first."""
+    with driver.session() as session:
+        rows = session.run(
+            """
+            MATCH (w:Workspace {owner_id: $oid})-[m:HAS_MEMBER]->(u:User)
+            WHERE u.id <> $oid
+            WITH u.id AS id, min(m.joined_at) AS joined
+            RETURN id ORDER BY joined, id
+            """,
+            oid=owner_id
+        ).data()
+    return [r["id"] for r in rows]
+
+
+def _sponsor_status(user_id: str):
+    """Status of a team owner whose paid seats cover this user, else None."""
+    with driver.session() as session:
+        owners = session.run(
+            """
+            MATCH (w:Workspace)-[:HAS_MEMBER]->(u:User {id: $uid})
+            WHERE w.owner_id <> $uid
+            RETURN DISTINCT w.owner_id AS id
+            """,
+            uid=user_id
+        ).data()
+    for o in owners:
+        status = team_owner_status(o["id"])
+        if status and user_id in team_member_ids(o["id"])[:team_seats(o["id"]) - 1]:
+            return status
+    return None
+
+
 def get_access(user_id: str) -> dict:
 
     now = time.time()
@@ -620,30 +698,22 @@ def get_access(user_id: str) -> dict:
     if hit and hit[0] > now:
         return hit[1]
 
-    with driver.session() as session:
-
-        r = session.run(
-            """
-            MATCH (u:User {id: $uid})
-            RETURN
-                coalesce(u.plan, 'free') AS plan,
-                coalesce(u.subscription_status, 'active') AS status
-            """,
-            uid=user_id
-        ).single()
-
-    plan = r["plan"] if r else "free"
-
-    sub_status = r["status"] if r else "active"
+    own = _read_plan(user_id)
+    own_has = own["plan"] in _PAID_PLANS and own["status"] in _ACTIVE_STATUSES
 
     access = {
-        "plan": plan,
-        "status": sub_status,
-        "has_access": (
-            plan in _PAID_PLANS
-            and sub_status in _ACTIVE_STATUSES
-        )
+        "plan": own["plan"],
+        "status": own["status"],
+        "has_access": own_has,
+        "own_plan": own["plan"],
+        "own_has_access": own_has,
+        "inherited": False,
     }
+
+    if not own_has:
+        status = _sponsor_status(user_id)
+        if status:
+            access.update(plan="team", status=status, has_access=True, inherited=True)
 
     _access_cache[user_id] = (
         now + _ACCESS_TTL,
@@ -723,11 +793,12 @@ def require_team(
     current_user: dict = Depends(require_subscription)
 ) -> dict:
 
-    plan = get_access(
+    access = get_access(
         current_user["user_id"]
-    )["plan"]
+    )
 
-    if plan == "team":
+    # Only the person paying for Team can create workspaces.
+    if access["plan"] == "team" and not access["inherited"]:
         return current_user
 
     raise HTTPException(

@@ -27,7 +27,6 @@ const EmailCapture = lazy(() => import("./pages/EmailCapture"));
 
 const Billing = lazy(() => import("./pages/Billing"));
 const TeamWorkspace = lazy(() => import("./pages/TeamWorkspace"));
-const JoinTeam = lazy(() => import("./pages/JoinTeam"));
 
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 

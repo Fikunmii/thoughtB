@@ -72,8 +72,10 @@ export default function Billing({ user, onNavigate }) {
     try { await openBillingPortal(); } catch (e) { setError(e.message); }
   };
 
-  const subscribed = !!status?.subscribed;
-  const currentPlan = status?.plan || "free";
+  // Access that comes from a team seat is not this user's own subscription.
+  const inherited = !!status?.inherited;
+  const subscribed = !!status?.subscribed && !inherited;
+  const currentPlan = inherited ? "free" : status?.plan || "free";
   const subStatus = status?.status;
   const paymentFailed = currentPlan !== "free" && (subStatus === "past_due" || subStatus === "unpaid");
   const trialEligible = status?.trial_eligible !== false;   // one trial per account
@@ -97,6 +99,11 @@ export default function Billing({ user, onNavigate }) {
             }}>
               Update payment method →
             </button>
+          </div>
+        )}
+        {inherited && (
+          <div style={{ border: `1px solid ${C.border}`, borderRadius: 4, padding: "14px 18px", marginBottom: 28, color: C.gold, fontSize: 13 }}>
+            Your access is covered by your team's plan. You don't need to buy one.
           </div>
         )}
         <div style={{ textAlign: "center", marginBottom: 48 }}>

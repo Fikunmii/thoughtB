@@ -25,6 +25,9 @@ const Onboarding = lazy(() => import("./onboarding/Onboarding"));
 // Quick capture
 const CapturePage = lazy(() => import("./views/CapturePage"));
 
+// Team invites
+const JoinTeam = lazy(() => import("./pages/JoinTeam"));
+
 // ── Loading fallback ─────────────────────────────────────────────────────────
 
 function LoadingFallback() {
@@ -106,6 +109,16 @@ export default function Root() {
     // A share link is a public page.
     // Therapists/coaches never see the marketing site or a login.
     if (shareTokenFromUrl()) return "shared";
+
+    // Team invite: keep the token so it survives registration or sign-in.
+    if (isJoinTeamRoute()) {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get("token")) {
+        sessionStorage.setItem("tb_join_token", p.get("token"));
+        sessionStorage.setItem("tb_join_workspace", p.get("workspace_id") || "");
+      }
+      return AuthStorage.isLoggedIn() ? "join" : "auth";
+    }
 
     // Determine initial scene from stored state.
     if (AuthStorage.isLoggedIn()) {
@@ -194,6 +207,13 @@ export default function Root() {
       return;
     }
 
+    // Invited members join first and skip plan selection.
+    if (sessionStorage.getItem("tb_join_token")) {
+      setPendingPlan(null);
+      setScene("join");
+      return;
+    }
+
     // If the user selected a plan before registration,
     // start Stripe Checkout.
     if (pendingPlan) {
@@ -257,6 +277,17 @@ export default function Root() {
         onOpenApp={() => {
           window.history.pushState({}, "", "/");
           setScene(nextScene());
+        }}
+      />
+    );
+
+  } else if (scene === "join") {
+    content = (
+      <JoinTeam
+        onDone={() => {
+          window.history.replaceState({}, "", "/");
+          localStorage.setItem("tb_onboarded", "1");
+          setScene("app");
         }}
       />
     );

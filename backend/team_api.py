@@ -48,7 +48,10 @@ import anthropic
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request, Header
 from pydantic import BaseModel
 
-from auth import get_current_user, require_subscription, require_team, driver
+from auth import (
+    get_current_user, require_subscription, require_team, driver,
+    get_access, invalidate_access, team_owner_status, team_seats, team_member_ids,
+)
 from api import serialize_dt
 
 router = APIRouter()
@@ -58,7 +61,44 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "https://tbfrontend.netlify.app")
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-def _require_member(workspace_id: str, user_id: str, min_role: str = "member") -> dict:
+def _lock_reason(owner_id: str, user_id: str):
+    if not team_owner_status(owner_id):
+        return "This workspace's Team plan isn't active. The owner needs to renew it."
+    if not get_access(user_id)["has_access"]:
+        return "All paid seats are taken. Ask the owner to add a seat."
+    return None
+
+
+def _check_seat(owner_id: str, user_id: str = None, email: str = None):
+    """402 if adding this person would go over the paid seats. Pass email when inviting."""
+    if not team_owner_status(owner_id):
+        raise HTTPException(402, "This workspace's Team plan isn't active.")
+    used = set(team_member_ids(owner_id))
+    if user_id and (user_id in used or user_id == owner_id):
+        return
+    pending = set()
+    if email:
+        with driver.session() as s:
+            member_emails = {r["email"].lower() for r in s.run("""
+                MATCH (w:Workspace {owner_id: $oid})-[:HAS_MEMBER]->(u:User)
+                RETURN u.email AS email
+            """, oid=owner_id).data() if r["email"]}
+            if email.lower() in member_emails:
+                return
+            pending = {r["email"].lower() for r in s.run("""
+                MATCH (w:Workspace {owner_id: $oid})
+                MATCH (i:TeamInvite {workspace_id: w.id})
+                WHERE i.expires_at > $now
+                RETURN i.email AS email
+            """, oid=owner_id, now=datetime.now(timezone.utc).timestamp()).data()}
+        pending -= member_emails | {email.lower()}
+    seats = team_seats(owner_id)
+    if 1 + len(used) + len(pending) >= seats:
+        raise HTTPException(402, f"All {seats} paid seats are in use. Add seats in Billing or remove a member.")
+
+
+def _require_member(workspace_id: str, user_id: str, min_role: str = "member",
+                    allow_lapsed: bool = False) -> dict:
     """Return membership record or raise 403. min_role: member < admin < owner."""
     rank = {"member": 0, "admin": 1, "owner": 2}
     with driver.session() as s:
@@ -71,13 +111,17 @@ def _require_member(workspace_id: str, user_id: str, min_role: str = "member") -
         raise HTTPException(403, "Not a member of this workspace")
     if rank.get(r["role"], 0) < rank.get(min_role, 0):
         raise HTTPException(403, f"Requires {min_role} role")
+    if not allow_lapsed:
+        reason = _lock_reason(r["owner_id"], user_id)
+        if reason:
+            raise HTTPException(402, reason)
     return dict(r)
 
 
-def _send_invite_email(to_email: str, inviter_name: str, workspace_name: str, token: str):
+def _send_invite_email(to_email: str, inviter_name: str, workspace_name: str, token: str, workspace_id: str):
     """Fire-and-forget invite email. Fails silently if SMTP not configured."""
     try:
-        link = f"{FRONTEND_URL}/join-team?token={token}"
+        link = f"{FRONTEND_URL}/join-team?token={token}&workspace_id={workspace_id}"
         body = (
             f"Hi,\n\n"
             f"{inviter_name} has invited you to join the '{workspace_name}' "
@@ -171,7 +215,7 @@ def list_my_workspaces(current_user: dict = Depends(get_current_user)):
 @router.get("/teams/{workspace_id}")
 def get_workspace(workspace_id: str, current_user: dict = Depends(get_current_user)):
     user_id = current_user["user_id"]
-    mem = _require_member(workspace_id, user_id)
+    mem = _require_member(workspace_id, user_id, allow_lapsed=True)
 
     with driver.session() as s:
         members = s.run("""
@@ -197,6 +241,7 @@ def get_workspace(workspace_id: str, current_user: dict = Depends(get_current_us
         "id": workspace_id,
         "name": mem["name"],
         "role": mem["role"],
+        "locked": _lock_reason(mem["owner_id"], user_id),
         "members": members,
         "stats": dict(stats) if stats else {},
     }
@@ -205,7 +250,7 @@ def get_workspace(workspace_id: str, current_user: dict = Depends(get_current_us
 @router.delete("/teams/{workspace_id}")
 def delete_workspace(workspace_id: str, current_user: dict = Depends(get_current_user)):
     user_id = current_user["user_id"]
-    _require_member(workspace_id, user_id, min_role="owner")
+    _require_member(workspace_id, user_id, min_role="owner", allow_lapsed=True)
     with driver.session() as s:
         s.run("""
             MATCH (w:Workspace {id: $wid})
@@ -226,6 +271,8 @@ def invite_member(
 ):
     user_id = current_user["user_id"]
     mem = _require_member(workspace_id, user_id, min_role="admin")
+
+    _check_seat(mem["owner_id"], email=req.email)
 
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
@@ -250,7 +297,7 @@ def invite_member(
              exp=expires_at, uid=user_id)
 
     background_tasks.add_task(
-        _send_invite_email, req.email, inviter_name, mem["name"], token
+        _send_invite_email, req.email, inviter_name, mem["name"], token, workspace_id
     )
     return {"ok": True, "invite_token": token, "expires_in_days": 7}
 
@@ -273,7 +320,7 @@ def join_workspace(workspace_id: str, token: str, current_user: dict = Depends(g
 
         # Check user email matches invite
         user = s.run("MATCH (u:User {id: $uid}) RETURN u.email AS email", uid=user_id).single()
-        if not user or user["email"] != invite["email"]:
+        if not user or (user["email"] or "").lower() != invite["email"].lower():
             raise HTTPException(403, "This invite was sent to a different email address")
 
         # Already a member?
@@ -284,6 +331,10 @@ def join_workspace(workspace_id: str, token: str, current_user: dict = Depends(g
         if existing:
             return {"ok": True, "message": "Already a member"}
 
+        owner = s.run("MATCH (w:Workspace {id: $wid}) RETURN w.owner_id AS id",
+                      wid=workspace_id).single()
+        _check_seat(owner["id"], user_id=user_id)
+
         s.run("""
             MATCH (w:Workspace {id: $wid}), (u:User {id: $uid})
             CREATE (w)-[:HAS_MEMBER {role: 'member', joined_at: datetime()}]->(u)
@@ -293,6 +344,7 @@ def join_workspace(workspace_id: str, token: str, current_user: dict = Depends(g
         s.run("MATCH (i:TeamInvite {workspace_id: $wid, token_hash: $hash}) DELETE i",
               wid=workspace_id, hash=token_hash)
 
+    invalidate_access(user_id)
     _log_admin_event(workspace_id, "member_joined", user_id)
     return {"ok": True, "workspace_id": workspace_id}
 
@@ -306,7 +358,7 @@ def remove_member(
     current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
-    mem = _require_member(workspace_id, user_id, min_role="admin")
+    mem = _require_member(workspace_id, user_id, min_role="admin", allow_lapsed=True)
 
     # Owners can't be removed except by themselves
     if target_user_id != user_id and mem["owner_id"] == target_user_id:
@@ -336,6 +388,7 @@ def remove_member(
             CREATE (w)-[:HAS_ADMIN_EVENT]->(e)
         """, wid=workspace_id, by=user_id, uid=target_user_id)
 
+    invalidate_access(target_user_id)
     return {"ok": True, "note": "Member removed. Their published contributions remain in the org graph."}
 
 
@@ -395,10 +448,10 @@ def publish_entry(
 def unpublish_entry(
     entry_id: str,
     workspace_id: str,
-    current_user: dict = Depends(require_subscription),
+    current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
-    _require_member(workspace_id, user_id)
+    _require_member(workspace_id, user_id, allow_lapsed=True)
 
     with driver.session() as s:
         s.run("""
@@ -616,12 +669,15 @@ async def github_webhook(
     # Find workspace linked to this repo
     with driver.session() as s:
         ws = s.run("""
-            MATCH (w:Workspace {github_repo: $repo}) RETURN w.id AS id, w.name AS name
+            MATCH (w:Workspace {github_repo: $repo}) RETURN w.id AS id, w.name AS name, w.owner_id AS owner_id
         """, repo=repo_name).single()
 
     if not ws:
         # No workspace linked — skip silently
         return {"ok": True, "skipped": True, "reason": "no workspace linked to repo"}
+
+    if not team_owner_status(ws["owner_id"]):
+        return {"ok": True, "skipped": True, "reason": "team plan inactive"}
 
     workspace_id = ws["id"]
 
@@ -1222,6 +1278,9 @@ def transfer_ownership(
 
         if not new_owner:
             raise HTTPException(400, "New owner must be an existing member of this workspace")
+
+        if not team_owner_status(req.new_owner_id):
+            raise HTTPException(400, "The new owner needs their own active Team plan first")
 
         # Demote current owner to admin, promote new owner
         s.run("""

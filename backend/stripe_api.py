@@ -91,13 +91,21 @@ def trial_eligible(customer_id: str | None) -> bool:
     return len(s.Subscription.list(customer=customer_id, status="all", limit=1).data) == 0
 
 
-def set_user_plan(uid: str, plan: str, sub_id: str = None, status: str = "active"):
+def _quantity(sub):
+    try:
+        return int(sub["items"]["data"][0]["quantity"])
+    except Exception:
+        return None
+
+
+def set_user_plan(uid: str, plan: str, sub_id: str = None, status: str = "active", seats: int = None):
     driver = get_neo4j_driver()
     with driver.session() as sess:
         sess.run("""
             MATCH (u:User {id:$uid})
-            SET u.plan=$plan, u.subscription_id=$sub_id, u.subscription_status=$status
-        """, uid=uid, plan=plan, sub_id=sub_id, status=status)
+            SET u.plan=$plan, u.subscription_id=$sub_id, u.subscription_status=$status,
+                u.team_seats = CASE WHEN $plan = 'team' THEN coalesce($seats, u.team_seats) ELSE null END
+        """, uid=uid, plan=plan, sub_id=sub_id, status=status, seats=seats)
     invalidate_access(uid)
 
 
@@ -130,7 +138,7 @@ def subscription_status(current_user: dict = Depends(get_current_user)):
     access = get_access(uid)
     info   = get_user_plan(uid)
     eligible = False
-    if not access["has_access"]:
+    if not access["own_has_access"]:
         try:
             eligible = trial_eligible(info["cid"])
         except Exception as e:
@@ -140,6 +148,7 @@ def subscription_status(current_user: dict = Depends(get_current_user)):
         "plan":           access["plan"],
         "status":         access["status"],
         "subscribed":     access["has_access"],
+        "inherited":      access["inherited"],
         "trial_eligible": eligible,
         "plans":  {k: {"name": v["name"], "amount": v["amount"], "trial_days": v["trial_days"]} for k, v in PLANS.items()},
     }
@@ -151,7 +160,7 @@ def create_checkout(body: dict, current_user: dict = Depends(get_current_user)):
     if plan_key not in PLANS:
         raise HTTPException(400, "Invalid plan")
 
-    if get_access(current_user["user_id"])["has_access"]:
+    if get_access(current_user["user_id"])["own_has_access"]:
         raise HTTPException(400, "You already have an active subscription — manage it from Billing.")
 
     s           = get_stripe()
@@ -210,9 +219,11 @@ def confirm_checkout(body: dict, current_user: dict = Depends(get_current_user))
     plan_key   = meta.get("plan", "personal")
     sub_id     = session.get("subscription")
     sub_status = "active"
+    seats      = None
     if sub_id:
-        sub_status = s.Subscription.retrieve(sub_id).status
-    set_user_plan(current_user["user_id"], plan_key, sub_id, sub_status)
+        sub = s.Subscription.retrieve(sub_id)
+        sub_status, seats = sub.status, _quantity(sub)
+    set_user_plan(current_user["user_id"], plan_key, sub_id, sub_status, seats)
     return {"plan": plan_key, "status": sub_status, "subscribed": sub_status in ("trialing", "active")}
 
 
@@ -229,7 +240,7 @@ def upgrade_plan(body: dict, current_user: dict = Depends(get_current_user)):
 
     uid    = current_user["user_id"]
     access = get_access(uid)
-    if not access["has_access"]:
+    if not access["own_has_access"]:
         raise HTTPException(400, "Start a subscription first.")
     if access["plan"] == target_plan:
         return {"plan": target_plan, "status": access["status"]}
@@ -244,12 +255,13 @@ def upgrade_plan(body: dict, current_user: dict = Depends(get_current_user)):
     new_price = PLANS[target_plan]["price_id"]
     if not new_price:
         raise HTTPException(400, f"{target_plan} plan price ID not configured")
+    seats    = max(3, int(body.get("seats", 3))) if target_plan == "team" else 1
     updated  = s.Subscription.modify(
         sub_id,
-        items=[{"id": item_id, "price": new_price}],
+        items=[{"id": item_id, "price": new_price, "quantity": seats}],
         proration_behavior="create_prorations",
     )
-    set_user_plan(uid, target_plan, sub_id, updated.status)
+    set_user_plan(uid, target_plan, sub_id, updated.status, seats)
     return {"plan": target_plan, "status": updated.status}
 
 
@@ -290,12 +302,14 @@ async def stripe_webhook(request: Request):
             # Pull the real status (usually "trialing" since checkout sets a 14-day trial)
             # instead of hardcoding "active" — matters for showing an accurate trial state.
             sub_status = "active"
+            seats      = None
             if sub_id:
                 try:
-                    sub_status = s.Subscription.retrieve(sub_id).status
+                    sub = s.Subscription.retrieve(sub_id)
+                    sub_status, seats = sub.status, _quantity(sub)
                 except Exception:
                     pass
-            set_user_plan(uid, plan_key, sub_id, sub_status)
+            set_user_plan(uid, plan_key, sub_id, sub_status, seats)
             _ph = get_posthog()
             if _ph:
                 try:
@@ -324,7 +338,7 @@ async def stripe_webhook(request: Request):
                     pass
                 if status == "canceled":
                     plan = "free"
-                set_user_plan(r["uid"], plan, sub_id, status)
+                set_user_plan(r["uid"], plan, sub_id, status, _quantity(data))
 
     elif et == "customer.subscription.deleted":
         sub_id = data["id"]
