@@ -674,7 +674,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
           )}
         </div>
       </div>
-      )}
+      ))}
 
       {/* ── Writing area (right) ──────────────────────────────────── */}
       >
