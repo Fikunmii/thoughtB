@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SplitPane from "../components/SplitPane";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -564,10 +565,10 @@ export default function ThoughtBiography({ user, onNavigate }) {
     }}>
 
       {/* ── Entry list (left) ─────────────────────────────────────── */}
-      {(!isMobile || mobileShowList) && (
+      <SplitPane id="journal" disabled={isMobile} defaultSize={300} minSize={220} maxSize={480}
+        left={(!isMobile || mobileShowList) && (
       <div style={{
-        width: isMobile ? "100%" : 280, flexShrink: 0,
-        borderRight: `1px solid ${C.border}`,
+        width: "100%", height: "100%", flexShrink: 0,
         display: "flex", flexDirection: "column",
         background: "rgba(14,13,10,0.6)",
       }}>
@@ -676,6 +677,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
       )}
 
       {/* ── Writing area (right) ──────────────────────────────────── */}
+        )}>
       {(!isMobile || !mobileShowList) && (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
@@ -894,6 +896,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
         )}
       </div>
       )}
+      </SplitPane>
     </div>
   );
 }
