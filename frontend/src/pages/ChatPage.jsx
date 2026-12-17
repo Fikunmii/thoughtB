@@ -22,6 +22,28 @@ const css = `
   .chat-session:hover { background: rgba(180,140,80,0.06) !important; }
   .chat-composer textarea::placeholder { color: rgba(232,220,200,0.3); }
   .chat-cursor { animation: chat-blink 1s step-end infinite; }
+  .chat-layout { width:100%; min-width:0; min-height:0; overflow:hidden; }
+  .chat-sidebar { min-width:0; }
+  .chat-main { min-height:0; }
+  .chat-messages { min-height:0; overscroll-behavior:contain; }
+  .chat-message { max-width:min(70%, 760px); overflow-wrap:anywhere; }
+  .chat-composer { align-items:flex-end; }
+  .chat-layout button:focus-visible,
+  .chat-layout textarea:focus-visible {
+    outline:2px solid #c8a96e;
+    outline-offset:2px;
+  }
+  .chat-session { transition:background 0.15s ease; }
+  @media (max-width:768px) {
+    .chat-messages { padding:20px 16px !important; }
+    .chat-message { max-width:88% !important; }
+    .chat-composer { gap:8px !important; padding:12px 14px !important; }
+    .chat-composer textarea { min-width:0; min-height:44px; }
+    .chat-composer button { min-height:44px; padding-left:14px !important; padding-right:14px !important; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .chat-bubble,.chat-session,.chat-cursor { animation:none !important; transition:none !important; }
+  }
 `;
 
 function injectStyles() {
@@ -168,10 +190,10 @@ export default function ChatPage({ user, onNavigate }) {
   }
 
   return (
-    <div style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif" }}>
       {/* ── Session list ─────────────────────────────────────────────────── */}
       {(!isMobile || mobileShowList) && (
-      <aside style={{
+      <aside className="chat-sidebar" style={{
         width: isMobile ? "100%" : 240, flexShrink: 0, height: "100%", overflowY: "auto",
         borderRight: `1px solid ${C.border}`, background: C.surface,
       }}>
@@ -219,7 +241,7 @@ export default function ChatPage({ user, onNavigate }) {
 
       {/* ── Conversation ─────────────────────────────────────────────────── */}
       {(!isMobile || !mobileShowList) && (
-      <main style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
         {isMobile && (
           <div style={{ padding: "8px 12px", borderBottom: `1px solid ${C.border}` }}>
             <button onClick={() => setMobileShowList(true)} style={{
@@ -255,7 +277,7 @@ export default function ChatPage({ user, onNavigate }) {
           </div>
         )}
 
-        <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
+        <div className="chat-messages" style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
           {messages.length === 0 && !loading && (
             <div style={{ maxWidth: 480, margin: "40px auto", textAlign: "center" }}>
               <h2 style={{ color: C.gold, fontStyle: "italic", fontWeight: 400, fontSize: 20, marginBottom: 10 }}>
@@ -270,11 +292,11 @@ export default function ChatPage({ user, onNavigate }) {
           )}
 
           {messages.map((m, i) => (
-            <div key={i} className="chat-bubble" style={{
+            <div key={i} className="chat-bubble chat-message-row" style={{
               display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start",
               marginBottom: 14,
             }}>
-              <div style={{
+              <div className="chat-message" style={{
                 maxWidth: "70%", padding: "10px 16px", borderRadius: 6,
                 background: m.role === "user" ? C.goldFaint : "rgba(232,220,200,0.04)",
                 border: `1px solid ${m.role === "user" ? C.border : "rgba(232,220,200,0.08)"}`,
