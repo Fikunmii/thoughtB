@@ -407,7 +407,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
   // ── no workspaces yet ──
   if (workspaces !== null && workspaces.length === 0 && !active) {
     return (
-      <div style={{ padding:40, maxWidth:600, margin:"0 auto", textAlign:"center" }}>
+      <div style={{ padding:isMobile ? 20 : 40, width:"100%", maxWidth:600, margin:"0 auto", textAlign:"center", boxSizing:"border-box" }}>
         <div style={{ fontSize:32, marginBottom:16 }}>◈</div>
         <h2 style={{ color:"#e8d5a3", fontSize:22, margin:"0 0 12px" }}>Team Workspaces</h2>
         <p style={{ color:"#888", fontSize:14, lineHeight:1.7, marginBottom:24 }}>
@@ -419,12 +419,12 @@ export default function TeamWorkspace({ user, onNavigate }) {
             <div key={f} style={{ fontSize:12, color:"#888", padding:"4px 0", borderBottom:"1px solid #1a1a1a" }}>✦ {f}</div>
           ))}
         </div>
-        <div style={{ display:"flex", gap:12, justifyContent:"center" }}>
-          <button onClick={() => setShowCreate(true)} style={{ padding:"12px 28px", background:"#c8a96e", border:"none", borderRadius:10, color:"#000", fontSize:14, fontWeight:700, cursor:"pointer" }}>
+        <div style={{ display:"flex", flexDirection:isMobile ? "column" : "row", gap:12, justifyContent:"center" }}>
+          <button onClick={() => setShowCreate(true)} style={{ width:isMobile ? "100%" : "auto", padding:"12px 28px", background:"#c8a96e", border:"none", borderRadius:10, color:"#000", fontSize:14, fontWeight:700, cursor:"pointer" }}>
             Create your first workspace
           </button>
           {onNavigate && (
-            <button onClick={() => onNavigate("billing")} style={{ padding:"12px 24px", background:"none", border:"1px solid #333", borderRadius:10, color:"#888", fontSize:13, cursor:"pointer" }}>
+            <button onClick={() => onNavigate("billing")} style={{ width:isMobile ? "100%" : "auto", padding:"12px 24px", background:"none", border:"1px solid #333", borderRadius:10, color:"#888", fontSize:13, cursor:"pointer" }}>
               View pricing →
             </button>
           )}
