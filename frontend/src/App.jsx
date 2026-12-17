@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import Auth from "./auth/Auth";
 import { AuthStorage, authFetch } from "./auth/authService";
 import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
+import SplitPane from "./components/SplitPane";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
 
@@ -157,6 +158,13 @@ export default function App() {
 
   const [sub, setSub] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
+  const sidebarRef = useRef(null);
+  const toggleSidebar = () => {
+    const panel = sidebarRef.current;
+    if (!panel) return;
+    if (panel.isCollapsed()) panel.expand();
+    else panel.collapse();
+  };
   const [connected, setConnected] = useState(true);
 
   const [stats, setStats] = useState({
@@ -242,7 +250,7 @@ export default function App() {
       }
 
       if (e.key === "[") {
-        setCollapsed((c) => !c);
+        toggleSidebar();
         return;
       }
 
@@ -316,16 +324,27 @@ export default function App() {
 
       {/* ── Sidebar ────────────────────────────────────────────────────────── */}
 
+      <SplitPane
+        id="app"
+        disabled={isMobile}
+        defaultSize={220}
+        minSize={180}
+        maxSize={360}
+        collapsedSize={56}
+        panelRef={sidebarRef}
+        onCollapsedChange={setCollapsed}
+        left={
+
       <div
         style={{
-          width: sidebarCollapsed ? 56 : 220,
+          width: "100%",
           flexShrink: 0,
-          height: "100dvh",
+          height: "100%",
           background: "rgba(12,11,9,0.98)",
           borderRight: "1px solid rgba(180,140,80,0.18)",
           display: "flex",
           flexDirection: "column",
-          transition: isMobile ? "left 0.25s ease" : "width 0.25s ease",
+          transition: isMobile ? "left 0.25s ease" : "none",
           overflow: "hidden",
 
           ...(isMobile
@@ -385,7 +404,7 @@ export default function App() {
             onClick={() =>
               isMobile
                 ? setDrawerOpen(false)
-                : setCollapsed((c) => !c)
+                : toggleSidebar()
             }
             title={isMobile ? "Close menu" : "[ to toggle"}
             style={{
@@ -620,6 +639,8 @@ export default function App() {
         </div>
       </div>
 
+        }
+      >
       {/* ── Main content area ──────────────────────────────────────────────── */}
 
       <div
@@ -870,6 +891,8 @@ export default function App() {
           </ErrorBoundary>
         </div>
       </div>
+
+      </SplitPane>
 
       <ConnectionBanner connected={connected} />
     </div>

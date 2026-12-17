@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { select } from "d3-selection";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SplitPane from "../components/SplitPane";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -342,11 +343,10 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif", color: C.text }}>
 
-      {/* Left — map + list */}
-      {(!isMobile || !selected) && (
+      <SplitPane id="contradictions" disabled={isMobile} defaultSize={480} minSize={320} maxSize={720}
+        left={(!isMobile || !selected) && (
       <div style={{
-        width: isMobile ? "100%" : 480, flexShrink: 0,
-        borderRight: `1px solid ${C.border}`,
+        width: "100%", height: "100%", flexShrink: 0,
         display: "flex", flexDirection: "column",
       }}>
         {/* Header */}
@@ -406,7 +406,7 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
           </div>
         )}
       </div>
-      )}
+      )}>
 
       {/* Right — detail */}
       {(!isMobile || selected) && (
@@ -417,6 +417,7 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
         onResolved={p => { setPairs(prev => prev.filter(x => !(x.concept_a === p.concept_a && x.concept_b === p.concept_b))); setSelected(null); }}
       />
       )}
+      </SplitPane>
     </div>
   );
 }

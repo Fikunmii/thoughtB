@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../auth/authService";
+import SplitPane from "../components/SplitPane";
+import { useIsMobile } from "../hooks/useIsMobile";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -287,6 +289,7 @@ function Label({ children }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function TeamWorkspace({ user, onNavigate }) {
+  const isMobile = useIsMobile();
   const [workspaces, setWorkspaces]     = useState(null);
   const [active, setActive]             = useState(null); // selected workspace detail
   const [decisions, setDecisions]       = useState([]);
@@ -639,8 +642,9 @@ export default function TeamWorkspace({ user, onNavigate }) {
   // ── workspace list sidebar + detail ──
   return (
     <div style={{ display:"flex", height:"100%", overflow:"hidden" }}>
-      {/* Sidebar — workspace list */}
-      <div style={{ width:220, borderRight:"1px solid #1e1e1e", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
+      <SplitPane id="team" disabled={isMobile} defaultSize={220} minSize={180} maxSize={400}
+        left={
+      <div style={{ width:"100%", height:"100%", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
         <div style={{ padding:"0 16px 12px", fontSize:10, color:"#555", letterSpacing:"0.12em", textTransform:"uppercase" }}>Workspaces</div>
         {(workspaces || []).map(ws => (
           <button key={ws.id} onClick={() => { setActive(ws); setTab("overview"); }}
@@ -654,6 +658,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
         </button>
       </div>
 
+        }>
       {/* Main content */}
       <div style={{ flex:1, overflowY:"auto", padding:32 }}>
         {!active ? (
@@ -1110,6 +1115,8 @@ export default function TeamWorkspace({ user, onNavigate }) {
                 )}
               </div>
             )}
+
+      </SplitPane>
 
       {showCreate && <CreateWorkspaceModal onCreated={handleCreated} onClose={() => setShowCreate(false)} />}
       {showInvite && active && <InviteModal workspaceId={active.id} onClose={() => setShowInvite(false)} />}
