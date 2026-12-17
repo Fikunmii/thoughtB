@@ -659,7 +659,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
         </button>
       </div>
         )}
-        }>
+      >
       {/* Main content */}
       {(!isMobile || !mobileShowList) && (
       <div style={{ flex:1, minWidth:0, width:"100%", boxSizing:"border-box", overflowY:"auto", padding:isMobile ? 16 : 32 }}>
