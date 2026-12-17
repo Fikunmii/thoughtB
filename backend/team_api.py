@@ -50,7 +50,7 @@ from pydantic import BaseModel
 
 from auth import (
     get_current_user, require_subscription, require_team, driver,
-    get_access, invalidate_access, team_owner_status, team_seats, team_member_ids,
+    get_access, invalidate_access, team_owner_status, team_seats, team_member_ids, has_seat,
 )
 from api import serialize_dt
 
@@ -64,7 +64,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "https://tbfrontend.netlify.app")
 def _lock_reason(owner_id: str, user_id: str):
     if not team_owner_status(owner_id):
         return "This workspace's Team plan isn't active. The owner needs to renew it."
-    if not get_access(user_id)["has_access"]:
+    if not (has_seat(owner_id, user_id) or get_access(user_id)["has_access"]):
         return "All paid seats are taken. Ask the owner to add a seat."
     return None
 
@@ -417,11 +417,67 @@ def change_member_role(
 
 # ── publish / unpublish entries ───────────────────────────────────────────────
 
+class TeamEntryRequest(BaseModel):
+    content: str
+
+
+@router.get("/teams/{workspace_id}/entries")
+def list_team_entries(workspace_id: str, current_user: dict = Depends(get_current_user)):
+    """Entries members have shared with this workspace, newest first."""
+    user_id = current_user["user_id"]
+    _require_member(workspace_id, user_id)
+
+    with driver.session() as s:
+        rows = s.run("""
+            MATCH (e:Entry)-[r:PUBLISHED_TO_TEAM]->(:Workspace {id: $wid})
+            MATCH (u:User {id: e.user_id})
+            RETURN e.id AS id, e.content AS content, r.at AS shared_at,
+                   u.id AS author_id, coalesce(u.display_name, u.email) AS author
+            ORDER BY r.at DESC
+            LIMIT 50
+        """, wid=workspace_id).data()
+
+    return [{
+        "id": r["id"], "content": r["content"], "author": r["author"],
+        "shared_at": serialize_dt(r["shared_at"]), "mine": r["author_id"] == user_id,
+    } for r in rows]
+
+
+@router.post("/teams/{workspace_id}/entries")
+def write_team_entry(
+    workspace_id: str,
+    req: TeamEntryRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Write straight into a workspace. No personal subscription needed."""
+    user_id = current_user["user_id"]
+    _require_member(workspace_id, user_id)
+
+    content = req.content.strip()
+    if not content:
+        raise HTTPException(422, "Write something first")
+    if len(content) > 10000:
+        raise HTTPException(422, "Keep it under 10,000 characters")
+
+    from api import create_entry, CreateEntryRequest
+    entry_id = create_entry(CreateEntryRequest(content=content), current_user)["id"]
+
+    with driver.session() as s:
+        s.run("""
+            MATCH (e:Entry {id: $eid}), (w:Workspace {id: $wid})
+            MERGE (e)-[r:PUBLISHED_TO_TEAM]->(w)
+            SET r.at = datetime()
+        """, eid=entry_id, wid=workspace_id)
+
+    _log_admin_event(workspace_id, "entry_published", user_id, entry_id)
+    return {"ok": True, "entry_id": entry_id}
+
+
 @router.post("/entries/{entry_id}/publish")
 def publish_entry(
     entry_id: str,
     workspace_id: str,
-    current_user: dict = Depends(require_subscription),
+    current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
     _require_member(workspace_id, user_id)
@@ -1039,7 +1095,7 @@ class TeamChatIn(BaseModel):
 def team_chat(
     workspace_id: str,
     body: TeamChatIn,
-    current_user: dict = Depends(require_subscription),
+    current_user: dict = Depends(get_current_user),
 ):
     """Stream a response grounded in the team's published entries and decisions."""
     user_id = current_user["user_id"]

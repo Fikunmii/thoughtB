@@ -671,8 +671,13 @@ def team_member_ids(owner_id: str) -> list:
     return [r["id"] for r in rows]
 
 
-def _sponsor_status(user_id: str):
-    """Status of a team owner whose paid seats cover this user, else None."""
+def has_seat(owner_id: str, user_id: str) -> bool:
+    """True if one of this owner's paid seats covers the user."""
+    return user_id == owner_id or user_id in team_member_ids(owner_id)[:team_seats(owner_id) - 1]
+
+
+def is_team_member(user_id: str) -> bool:
+    """True if the user holds a seat in any active team. Grants workspace access only."""
     with driver.session() as session:
         owners = session.run(
             """
@@ -682,14 +687,11 @@ def _sponsor_status(user_id: str):
             """,
             uid=user_id
         ).data()
-    for o in owners:
-        status = team_owner_status(o["id"])
-        if status and user_id in team_member_ids(o["id"])[:team_seats(o["id"]) - 1]:
-            return status
-    return None
+    return any(team_owner_status(o["id"]) and has_seat(o["id"], user_id) for o in owners)
 
 
 def get_access(user_id: str) -> dict:
+    """The user's OWN subscription. A team seat never unlocks personal features."""
 
     now = time.time()
 
@@ -699,21 +701,12 @@ def get_access(user_id: str) -> dict:
         return hit[1]
 
     own = _read_plan(user_id)
-    own_has = own["plan"] in _PAID_PLANS and own["status"] in _ACTIVE_STATUSES
 
     access = {
         "plan": own["plan"],
         "status": own["status"],
-        "has_access": own_has,
-        "own_plan": own["plan"],
-        "own_has_access": own_has,
-        "inherited": False,
+        "has_access": own["plan"] in _PAID_PLANS and own["status"] in _ACTIVE_STATUSES,
     }
-
-    if not own_has:
-        status = _sponsor_status(user_id)
-        if status:
-            access.update(plan="team", status=status, has_access=True, inherited=True)
 
     _access_cache[user_id] = (
         now + _ACCESS_TTL,
@@ -797,8 +790,7 @@ def require_team(
         current_user["user_id"]
     )
 
-    # Only the person paying for Team can create workspaces.
-    if access["plan"] == "team" and not access["inherited"]:
+    if access["plan"] == "team":
         return current_user
 
     raise HTTPException(

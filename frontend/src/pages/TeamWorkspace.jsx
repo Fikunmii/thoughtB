@@ -110,6 +110,82 @@ function InviteModal({ workspaceId, onClose }) {
   );
 }
 
+// ── Shared Entries ────────────────────────────────────────────────────────────
+function TeamEntries({ workspaceId, locked }) {
+  const [entries, setEntries] = useState(null);
+  const [draft, setDraft]     = useState("");
+  const [busy, setBusy]       = useState(false);
+  const [err, setErr]         = useState("");
+  const url = `${API}/teams/${workspaceId}/entries`;
+
+  async function readError(res, fallback) {
+    const d = await res.json().catch(() => ({}));
+    return typeof d.detail === "string" ? d.detail : d.detail?.message || fallback;
+  }
+
+  async function load() {
+    try {
+      const res = await authFetch(url);
+      if (!res.ok) throw new Error(await readError(res, "Could not load shared entries"));
+      setEntries(await res.json());
+    } catch (e) { setEntries([]); setErr(e.message); }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function share() {
+    if (!draft.trim() || busy) return;
+    setBusy(true); setErr("");
+    try {
+      const res = await authFetch(url, { method: "POST", body: JSON.stringify({ content: draft }) });
+      if (!res.ok) throw new Error(await readError(res, "Could not share your entry"));
+      setDraft("");
+      await load();
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  }
+
+  async function withdraw(id) {
+    setErr("");
+    const res = await authFetch(`${API}/entries/${id}/publish?workspace_id=${workspaceId}`, { method: "DELETE" });
+    if (res.ok) await load();
+    else setErr(await readError(res, "Could not remove the entry"));
+  }
+
+  const box = { background:"#111", border:"1px solid #222", borderRadius:10, padding:16, marginBottom:12 };
+
+  return (
+    <div>
+      {!locked && (
+        <div style={box}>
+          <textarea
+            value={draft} onChange={e => setDraft(e.target.value)} rows={4} maxLength={10000}
+            placeholder="Write something for this workspace. Everyone in it can read it."
+            style={{ width:"100%", boxSizing:"border-box", background:"transparent", border:"none", outline:"none", resize:"vertical", color:"#e8d5a3", fontSize:14, fontFamily:"inherit" }}
+          />
+          <div style={{ display:"flex", justifyContent:"flex-end" }}>
+            <button onClick={share} disabled={busy || !draft.trim()} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", fontSize:12, fontWeight:600, cursor:"pointer", opacity: busy || !draft.trim() ? 0.6 : 1 }}>
+              {busy ? "Sharing…" : "Share with workspace"}
+            </button>
+          </div>
+        </div>
+      )}
+      {err && <div role="alert" style={{ color:"#e05c5c", fontSize:13, marginBottom:12 }}>{err}</div>}
+      {entries === null && <div style={{ color:"#888", fontSize:13 }}>Loading…</div>}
+      {entries?.length === 0 && !err && <div style={{ color:"#888", fontSize:13 }}>Nothing shared yet.</div>}
+      {entries?.map(e => (
+        <div key={e.id} style={box}>
+          <div style={{ display:"flex", justifyContent:"space-between", gap:12, fontSize:12, color:"#888", marginBottom:8 }}>
+            <span>{e.author}{e.shared_at ? ` · ${new Date(e.shared_at).toLocaleDateString()}` : ""}</span>
+            {e.mine && <button onClick={() => withdraw(e.id)} style={{ background:"none", border:"none", color:"#888", cursor:"pointer", fontSize:12 }}>Remove from workspace</button>}
+          </div>
+          <div style={{ color:"#e8d5a3", fontSize:14, lineHeight:1.6, whiteSpace:"pre-wrap" }}>{e.content}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Log Decision Modal ────────────────────────────────────────────────────────
 const DECISION_FIELDS = [
   ["title", "What was decided?", "Move pricing to annual plans", true, 200],
@@ -604,11 +680,13 @@ export default function TeamWorkspace({ user, onNavigate }) {
             )}
 
             {/* Tabs */}
-            <div style={{ display:"flex", gap:6, marginBottom:24, background:"#111", padding:"4px 6px", borderRadius:24, width:"fit-content" }}>
-              {[["overview","Overview"],["decisions",`Decisions (${decisions.length})`],["tensions",`Tensions (${tensions.length})`],["brief","Onboarding Brief"],["chat","Ask the Org"]].map(([id,label]) => tabBtn(id,label,switchTab))}
+            <div style={{ display:"flex", gap:6, marginBottom:24, background:"#111", padding:"4px 6px", borderRadius:24, width:"fit-content", maxWidth:"100%", flexWrap:"wrap" }}>
+              {[["overview","Overview"],["entries","Shared Entries"],["decisions",`Decisions (${decisions.length})`],["tensions",`Tensions (${tensions.length})`],["brief","Onboarding Brief"],["chat","Ask the Org"]].map(([id,label]) => tabBtn(id,label,switchTab))}
               {(active.role === "admin" || active.role === "owner") && tabBtn("settings", "Settings", switchTab)}
               {(active.role === "admin" || active.role === "owner") && tabBtn("admin", "Admin", switchTab)}
             </div>
+
+            {tab === "entries" && <TeamEntries key={active.id} workspaceId={active.id} locked={!!active.locked} />}
 
             {/* Overview */}
             {tab === "overview" && (

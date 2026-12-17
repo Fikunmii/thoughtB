@@ -278,7 +278,12 @@ export default function App() {
     return <Auth onAuthenticated={handleAuthenticated} />;
   }
 
-  const currentNav = NAV.find((n) => n.id === activeView);
+  // Invited members with no plan of their own only see the team workspace.
+  // Past subscribers (trial_eligible false) keep read access to their journal.
+  const teamOnly = !!(sub?.team_member && !sub.subscribed && sub.trial_eligible !== false);
+  const allowed = (id) => !teamOnly || id === "team" || id === "billing";
+  const view = allowed(activeView) ? activeView : "team";
+  const currentNav = NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
   const sidebarCollapsed = isMobile ? false : collapsed;
@@ -411,7 +416,8 @@ export default function App() {
           }}
         >
           {GROUPS.map((group) => {
-            const items = NAV.filter((n) => n.group === group.id);
+            const items = NAV.filter((n) => n.group === group.id && allowed(n.id));
+            if (!items.length) return null;
 
             return (
               <div key={group.id} style={{ marginBottom: 4 }}>
@@ -430,7 +436,7 @@ export default function App() {
                 )}
 
                 {items.map((item) => {
-                  const active = activeView === item.id;
+                  const active = view === item.id;
                   const badge = badgeCounts[item.id];
 
                   return (
@@ -700,7 +706,7 @@ export default function App() {
 
           {!isMobile && (
             <div style={{ display: "flex", gap: 16 }}>
-              {NAV.filter((n) => n.group === "main").map((n) => (
+              {NAV.filter((n) => n.group === "main" && allowed(n.id)).map((n) => (
                 <button
                   key={n.id}
                   onClick={() => setActiveView(n.id)}
@@ -708,7 +714,7 @@ export default function App() {
                     background: "none",
                     border: "none",
                     color:
-                      activeView === n.id
+                      view === n.id
                         ? "#c8a96e"
                         : "rgba(200,169,110,0.3)",
                     fontSize: 12,
@@ -716,7 +722,7 @@ export default function App() {
                     fontFamily: "inherit",
                     letterSpacing: "0.08em",
                     borderBottom:
-                      activeView === n.id
+                      view === n.id
                         ? "1px solid #c8a96e"
                         : "1px solid transparent",
                     padding: "2px 0",
@@ -731,7 +737,7 @@ export default function App() {
 
         {/* Subscription banner */}
 
-        {sub && sub.subscribed === false && (
+        {sub && sub.subscribed === false && !teamOnly && (
           <div
             style={{
               flexShrink: 0,
@@ -796,7 +802,7 @@ export default function App() {
             msOverflowStyle: "none",
           }}
         >
-          <ErrorBoundary key={activeView}>
+          <ErrorBoundary key={view}>
             {subBanner && (
               <div
                 style={{
@@ -856,7 +862,7 @@ export default function App() {
               }
             >
               <ViewRouter
-                view={activeView}
+                view={view}
                 user={user}
                 onNavigate={navigate}
               />

@@ -14,7 +14,7 @@ auth.require_subscription, which every write/AI endpoint depends on.
 """
 import os, stripe
 from fastapi import APIRouter, Depends, Request, HTTPException
-from auth import get_current_user, get_access, invalidate_access
+from auth import get_current_user, get_access, invalidate_access, is_team_member
 
 STRIPE_SECRET_KEY   = os.getenv("STRIPE_SECRET_KEY", "")
 WEBHOOK_SECRET      = os.getenv("STRIPE_WEBHOOK_SECRET", "")
@@ -138,7 +138,7 @@ def subscription_status(current_user: dict = Depends(get_current_user)):
     access = get_access(uid)
     info   = get_user_plan(uid)
     eligible = False
-    if not access["own_has_access"]:
+    if not access["has_access"]:
         try:
             eligible = trial_eligible(info["cid"])
         except Exception as e:
@@ -148,7 +148,7 @@ def subscription_status(current_user: dict = Depends(get_current_user)):
         "plan":           access["plan"],
         "status":         access["status"],
         "subscribed":     access["has_access"],
-        "inherited":      access["inherited"],
+        "team_member":    is_team_member(uid),
         "trial_eligible": eligible,
         "plans":  {k: {"name": v["name"], "amount": v["amount"], "trial_days": v["trial_days"]} for k, v in PLANS.items()},
     }
@@ -160,7 +160,7 @@ def create_checkout(body: dict, current_user: dict = Depends(get_current_user)):
     if plan_key not in PLANS:
         raise HTTPException(400, "Invalid plan")
 
-    if get_access(current_user["user_id"])["own_has_access"]:
+    if get_access(current_user["user_id"])["has_access"]:
         raise HTTPException(400, "You already have an active subscription — manage it from Billing.")
 
     s           = get_stripe()
@@ -240,7 +240,7 @@ def upgrade_plan(body: dict, current_user: dict = Depends(get_current_user)):
 
     uid    = current_user["user_id"]
     access = get_access(uid)
-    if not access["own_has_access"]:
+    if not access["has_access"]:
         raise HTTPException(400, "Start a subscription first.")
     if access["plan"] == target_plan:
         return {"plan": target_plan, "status": access["status"]}
