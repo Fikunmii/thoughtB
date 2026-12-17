@@ -915,7 +915,6 @@ export default function TeamWorkspace({ user, onNavigate }) {
             )}
           </>
         )}
-      </div>
 
 
             {/* Admin Panel */}
@@ -1112,7 +1111,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                         <button onClick={async () => {
                           if (!window.confirm(`Delete "${active.name}" permanently? This cannot be undone.`)) return;
                           const res = await authFetch(`${API}/teams/${active.id}`, { method:"DELETE" });
-                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); }
+                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); setMobileShowList(true); }
                         }} style={{ padding:"8px 18px", background:"#1a0a0a", border:"1px solid #4a1a1a", borderRadius:8, color:"#e05c5c", fontSize:12, cursor:"pointer" }}>
                           Delete workspace
                         </button>
@@ -1122,6 +1121,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                 )}
               </div>
             )}
+      </div>
       )}
 
       </SplitPane>
