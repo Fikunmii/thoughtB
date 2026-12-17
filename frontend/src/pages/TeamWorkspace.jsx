@@ -660,8 +660,8 @@ export default function TeamWorkspace({ user, onNavigate }) {
       </div>
         )}
         }>
-      {(!isMobile || !mobileShowList) && (
       {/* Main content */}
+      {(!isMobile || !mobileShowList) && (
       <div style={{ flex:1, minWidth:0, width:"100%", boxSizing:"border-box", overflowY:"auto", padding:isMobile ? 16 : 32 }}>
         {isMobile && (
           <button onClick={() => setMobileShowList(true)} style={{ display:"inline-flex", alignItems:"center", gap:8, marginBottom:16, padding:"8px 12px", background:"transparent", border:"1px solid #333", borderRadius:8, color:"#c8a96e", fontSize:12, cursor:"pointer" }}>
