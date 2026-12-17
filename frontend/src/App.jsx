@@ -341,7 +341,6 @@ export default function App() {
           flexShrink: 0,
           height: "100%",
           background: "rgba(12,11,9,0.98)",
-          borderRight: "1px solid rgba(180,140,80,0.18)",
           display: "flex",
           flexDirection: "column",
           transition: isMobile ? "left 0.25s ease" : "none",
