@@ -35,6 +35,51 @@ import { requestTrialPrompt } from "./components/plans";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+const APP_SHELL_STYLES = `
+  .tb-sidebar-shell {
+    border-right: 1px solid rgba(180,140,80,0.12);
+    box-shadow: 8px 0 28px rgba(0,0,0,0.12);
+    isolation: isolate;
+  }
+  .tb-nav-item {
+    border-radius: 0 7px 7px 0 !important;
+    margin-right: 8px;
+    width: calc(100% - 8px) !important;
+    outline: none;
+  }
+  .tb-nav-item:hover:not([data-active="true"]) {
+    background: rgba(200,169,110,0.065) !important;
+    color: rgba(232,220,200,0.88) !important;
+  }
+  .tb-nav-item:focus-visible,
+  .tb-shell-control:focus-visible,
+  .tb-quick-link:focus-visible {
+    outline: 2px solid rgba(200,169,110,0.75);
+    outline-offset: -2px;
+  }
+  .tb-topbar-shell {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .tb-shell-control {
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .tb-shell-control:hover {
+    background: rgba(200,169,110,0.08) !important;
+    border-color: rgba(200,169,110,0.48) !important;
+  }
+  .tb-quick-link { transition: color 160ms ease, border-color 160ms ease; }
+  .tb-quick-link:hover { color: #e8dcc8 !important; border-bottom-color: rgba(200,169,110,0.55) !important; }
+  .tb-drawer-backdrop { animation: tb-drawer-fade 180ms ease both; }
+  @keyframes tb-drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 768px) {
+    .tb-sidebar-shell { border-right: 1px solid rgba(200,169,110,0.22); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tb-nav-item, .tb-shell-control, .tb-quick-link, .tb-drawer-backdrop { transition: none !important; animation: none !important; }
+  }
+`;
+
 // ── Navigation config ─────────────────────────────────────────────────────────
 
 const NAV = [
@@ -180,6 +225,14 @@ export default function App() {
   const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  useEffect(() => {
+    if (document.getElementById("tb-app-shell-styles")) return;
+    const style = document.createElement("style");
+    style.id = "tb-app-shell-styles";
+    style.textContent = APP_SHELL_STYLES;
+    document.head.appendChild(style);
+  }, []);
+
   // Close the mobile drawer automatically if the viewport grows back to desktop
   useEffect(() => {
     if (!isMobile) setDrawerOpen(false);
@@ -312,6 +365,7 @@ export default function App() {
 
       {isMobile && drawerOpen && (
         <div
+          className="tb-drawer-backdrop"
           onClick={() => setDrawerOpen(false)}
           style={{
             position: "fixed",
@@ -336,6 +390,7 @@ export default function App() {
         left={
 
       <div
+        className="tb-sidebar-shell"
         style={{
           width: "100%",
           flexShrink: 0,
@@ -459,6 +514,9 @@ export default function App() {
 
                   return (
                     <button
+                      className="tb-nav-item"
+                      data-active={active ? "true" : "false"}
+                      aria-current={active ? "page" : undefined}
                       key={item.id}
                       onClick={() => navigate(item.id)}
                       title={
@@ -654,6 +712,7 @@ export default function App() {
         {/* Topbar */}
 
         <div
+          className="tb-topbar-shell"
           style={{
             height: isMobile
               ? "calc(52px + env(safe-area-inset-top, 0px))"
@@ -674,8 +733,10 @@ export default function App() {
         >
           {isMobile && (
             <button
+              className="tb-shell-control"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
+              aria-expanded={drawerOpen}
               style={{
                 background: "none",
                 border: "1px solid rgba(180,140,80,0.25)",
@@ -728,6 +789,8 @@ export default function App() {
             <div style={{ display: "flex", gap: 16 }}>
               {NAV.filter((n) => n.group === "main" && allowed(n.id)).map((n) => (
                 <button
+                  className="tb-quick-link"
+                  aria-current={view === n.id ? "page" : undefined}
                   key={n.id}
                   onClick={() => setActiveView(n.id)}
                   style={{
