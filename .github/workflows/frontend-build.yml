@@ -9,6 +9,7 @@ on:
     branches:
       - feat/premium-dropdown-polish
       - feat/dropdown-ui-refinement
+      - feat/premium-dropdown-final-pass
 
 jobs:
   build:
