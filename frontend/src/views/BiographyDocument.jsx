@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { authFetch, AuthStorage } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 
@@ -239,8 +239,8 @@ function ExportBar({ fullText, onSave, saveStatus }) {
 }
 
 function HistoryItem({ bio, onClick }) {
-  const d = new Date(bio.generated_at || Date.now());
-  const label = isNaN(d) ? "Unknown date" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const d = bio.generated_at ? new Date(bio.generated_at) : null;
+  const label = !d || isNaN(d) ? "Unknown date" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   return (
     <div className="bd-hist-item" onClick={onClick} style={{
       padding: "10px 14px",
@@ -255,7 +255,7 @@ function HistoryItem({ bio, onClick }) {
   );
 }
 
-export default function BiographyDocument({ user, onNavigate }) {
+export default function BiographyDocument({ user }) {
   inject();
   const isMobile = useIsMobile();
 

@@ -217,7 +217,7 @@ function ConceptItem({ concept, isActive, onClick }) {
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
-export default function ConceptDriftTimeline({ user, onNavigate }) {
+export default function ConceptDriftTimeline() {
   inject();
   const isMobile = useIsMobile();
   const [mobileShowList, setMobileShowList] = useState(true);

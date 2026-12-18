@@ -19,7 +19,15 @@ initializeTelemetry();
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
+      .register(
+        `/sw.js?api=${encodeURIComponent(
+          import.meta.env.VITE_API_URL ||
+            (window.location.hostname === "localhost"
+              ? "http://localhost:8000"
+              : "https://thoughtb-production.up.railway.app")
+        )}`,
+        { scope: "/" }
+      )
       .then((registration) => {
         console.log(
           "[PWA] Service worker registered:",

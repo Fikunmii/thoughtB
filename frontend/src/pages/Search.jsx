@@ -126,7 +126,7 @@ export default function Search() {
       setResults(data.results || []);
     } catch {
       // Use mock for development
-      setResults(mockSearch(q, m));
+      setResults(mockSearch(q));
     } finally {
       setLoading(false);
     }
@@ -266,7 +266,7 @@ export default function Search() {
 }
 
 // ── Mock search results ───────────────────────────────────────────────────────
-function mockSearch(q, mode) {
+function mockSearch(q) {
   const entries = [
     { id: "1", created_at: "2024-03-15", emotional_tone: "searching",  concepts: ["Freedom", "Belonging"], excerpt: "I keep wondering if freedom is something you move toward or away from. The word carries so much weight when I write it now." },
     { id: "2", created_at: "2024-01-22", emotional_tone: "resolved",   concepts: ["Ambition", "Success"], excerpt: "Success used to mean being seen. Now I'm not sure it means anything I can point to." },

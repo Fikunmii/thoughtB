@@ -47,7 +47,7 @@ export default function TemporalPlayback() {
   const [allData,     setAllData]     = useState(null);
   const [loading,     setLoading]     = useState(true);
   const [sliderVal,   setSliderVal]   = useState(100);  // 0–100 pct of timeline
-  const [currentDate, setCurrentDate] = useState(null);
+  const [currentDate] = useState(null);
   const [playing,     setPlaying]     = useState(false);
   const [speed,       setSpeed]       = useState(1);    // 1x, 2x, 5x
   const playRef = useRef(null);

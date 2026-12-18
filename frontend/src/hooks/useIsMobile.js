@@ -1,30 +1,33 @@
-import { useState, useEffect } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
-// Mirrors the --tb-bp-md breakpoint in index.css (768px) so CSS and JS
-// branch at the same width. Uses matchMedia (not window.resize polling) so
-// it's cheap and updates correctly on orientation change / window resize.
-export function useMediaQuery(query) {
-  const getMatch = () =>
-    typeof window !== "undefined" && window.matchMedia
-      ? window.matchMedia(query).matches
-      : false;
+// Mirrors the CSS breakpoints in index.css.
+function useMediaQuery(query) {
+  const subscribe = useCallback((onStoreChange) => {
+    if (typeof window === "undefined" || !window.matchMedia) {
+      return () => {};
+    }
 
-  const [matches, setMatches] = useState(getMatch);
+    const mediaQuery = window.matchMedia(query);
+    mediaQuery.addEventListener
+      ? mediaQuery.addEventListener("change", onStoreChange)
+      : mediaQuery.addListener(onStoreChange);
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mql = window.matchMedia(query);
-    const handler = (e) => setMatches(e.matches);
-    setMatches(mql.matches);
-    if (mql.addEventListener) mql.addEventListener("change", handler);
-    else mql.addListener(handler); // Safari < 14 fallback
     return () => {
-      if (mql.removeEventListener) mql.removeEventListener("change", handler);
-      else mql.removeListener(handler);
+      mediaQuery.removeEventListener
+        ? mediaQuery.removeEventListener("change", onStoreChange)
+        : mediaQuery.removeListener(onStoreChange);
     };
   }, [query]);
 
-  return matches;
+  const getSnapshot = useCallback(() => {
+    return typeof window !== "undefined" && window.matchMedia
+      ? window.matchMedia(query).matches
+      : false;
+  }, [query]);
+
+  const getServerSnapshot = useCallback(() => false, []);
+
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 export function useIsMobile() {

@@ -93,7 +93,7 @@ export default function CapturePage({ onOpenApp }) {
 
       setStatus("saved");
       setTimeout(() => { setText(""); setCharCount(0); setStatus("idle"); textareaRef.current?.focus(); }, 1200);
-    } catch (err) {
+    } catch {
       setStatus("error");
       setTimeout(() => setStatus("idle"), 2500);
     }

@@ -1,4 +1,4 @@
-import { Component, useState, useEffect } from "react";
+import { Component } from "react";
 
 // ── Shared styles ─────────────────────────────────────────────────────────────
 const parchment = {

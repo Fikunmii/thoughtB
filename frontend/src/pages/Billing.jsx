@@ -30,16 +30,14 @@ const PLANS = [
   },
 ];
 
-export default function Billing({ user, onNavigate }) {
-  const [status,    setStatus]    = useState(null);
-  const [loading,   setLoading]   = useState(true);
+export default function Billing() {
+  const [status, setStatus] = useState(null);
   const [upgrading, setUpgrading] = useState(null);
 
   useEffect(() => {
     authFetch(`${API}/subscription/status`)
       .then(r => r.json())
-      .then(setStatus)
-      .finally(() => setLoading(false));
+      .then(setStatus);
   }, []);
 
   const [error, setError] = useState("");

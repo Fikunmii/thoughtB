@@ -168,11 +168,15 @@ function ActiveJobCard({ job, onDone }) {
 
   useEffect(() => {
     if (job.status === "processing") {
-      poll();
+      const initialPoll = setTimeout(poll, 0);
       pollRef.current = setInterval(poll, 2500);
+      return () => {
+        clearTimeout(initialPoll);
+        clearInterval(pollRef.current);
+      };
     }
     return () => clearInterval(pollRef.current);
-  }, [job.job_id, poll]);
+  }, [job.job_id, job.status, poll]);
 
   const pct = status.progress_pct ?? (status.total > 0 ? Math.round((status.processed / status.total) * 100) : 0);
 
@@ -267,7 +271,7 @@ function HistoryRow({ imp, onDelete }) {
   );
 }
 
-export default function ImportHistory({ user, onNavigate }) {
+export default function ImportHistory({ onNavigate }) {
   inject();
 
   const [activeJob,  setActiveJob]  = useState(null);
@@ -316,7 +320,7 @@ export default function ImportHistory({ user, onNavigate }) {
         return;
       }
       setActiveJob(d);
-    } catch (e) {
+    } catch {
       setUploadErr("Upload failed — check your connection.");
     } finally {
       setUploading(false);

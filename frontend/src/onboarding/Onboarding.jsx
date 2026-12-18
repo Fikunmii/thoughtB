@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -271,23 +271,28 @@ function StepProcessing({ text, onNext }) {
 
   // Run real API call + animate pipeline in parallel
   useEffect(() => {
+    let isCurrent = true;
+    const timers = [];
+
     // Start API call
     authFetch(`${API}/entries`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: text, source: "onboarding" }),
     }).then(r => r.json()).then(d => {
-      setResult(d);
+      if (isCurrent) setResult(d);
     }).catch(() => {
+      if (!isCurrent) return;
+
       // Mock result for development
       setResult({
         significance_score: 0.78,
         emotional_tone: "searching",
         concepts: [
-          { label: "Freedom",     weight: 0.9 },
-          { label: "Ambition",    weight: 0.75 },
+          { label: "Freedom", weight: 0.9 },
+          { label: "Ambition", weight: 0.75 },
           { label: "Uncertainty", weight: 0.65 },
-          { label: "Identity",    weight: 0.7 },
+          { label: "Identity", weight: 0.7 },
         ],
         open_question: "What would it look like to be truly free of the expectations I've inherited?",
       });
@@ -296,24 +301,37 @@ function StepProcessing({ text, onNext }) {
     // Animate pipeline steps sequentially
     let total = 0;
     PIPELINE_STEPS.forEach((step, i) => {
-      setTimeout(() => {
-        setCurrentStep(i);
-      }, total);
+      timers.push(setTimeout(() => {
+        if (isCurrent) setCurrentStep(i);
+      }, total));
+
       total += step.duration;
-      setTimeout(() => {
+
+      timers.push(setTimeout(() => {
+        if (!isCurrent) return;
+
         setCompletedSteps(cs => [...cs, step.id]);
+
         if (i === PIPELINE_STEPS.length - 1) {
-          setTimeout(() => setDone(true), 600);
+          timers.push(setTimeout(() => {
+            if (isCurrent) setDone(true);
+          }, 600));
         }
-      }, total - 100);
+      }, total - 100));
     });
-  }, []);
+
+    return () => {
+      isCurrent = false;
+      timers.forEach(clearTimeout);
+    };
+  }, [text]);
 
   useEffect(() => {
     if (done && result) {
-      setTimeout(() => onNext(result), 800);
+      const timeout = setTimeout(() => onNext(result), 800);
+      return () => clearTimeout(timeout);
     }
-  }, [done, result]);
+  }, [done, result, onNext]);
 
   return (
     <div style={{
@@ -628,10 +646,10 @@ export default function Onboarding({ user, onComplete }) {
     setStep(2);
   }
 
-  function handleProcessingNext(r) {
+  const handleProcessingNext = useCallback((r) => {
     setResult(r);
     setStep(3);
-  }
+  }, []);
 
   return (
     <div style={{

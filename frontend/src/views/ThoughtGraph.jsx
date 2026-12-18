@@ -66,11 +66,22 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
+    let isCurrent = true;
+
     authFetch(`${API}/concepts/${encodeURIComponent(concept.label)}`)
       .then(r => r.json())
-      .then(d => { setDetail(d); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(d => {
+        if (!isCurrent) return;
+        setDetail(d);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (isCurrent) setLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [concept.label]);
 
   return (
@@ -194,7 +205,7 @@ function Legend() {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function ThoughtGraph({ user, onNavigate }) {
+export default function ThoughtGraph({ onNavigate }) {
   injectStyles();
 
   const svgRef     = useRef(null);
@@ -214,7 +225,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
         setGraphData(d);
         setStats(d.stats || { concepts: d.nodes?.length || 0, entries: 0, contradictions: 0 });
       }
-    } catch (e) {
+    } catch {
       // Use mock data for development
       setGraphData(MOCK_GRAPH);
       setStats({ concepts: 12, entries: 34, contradictions: 4 });
@@ -404,6 +415,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
       {/* Concept panel */}
       {selected && (
         <ConceptPanel
+          key={selected.label}
           concept={selected}
           onClose={() => setSelected(null)}
           onNavigate={onNavigate}
