@@ -68,8 +68,6 @@ function Highlight({ text, query }) {
           ? <mark key={index}>{part.value}</mark>
           : <span key={index}>{part.value}</span>
       )}
-          : <span key={index}>{part}</span>
-      )}
     </span>
   );
 }
