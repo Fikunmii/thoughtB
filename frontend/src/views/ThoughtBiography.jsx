@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
-import SplitPane from "../components/SplitPane";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MoreHorizontal, Pencil, Trash2, ChevronDown, Plus, Folder, Pin, Share2, Copy, Lock, Archive } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Pin, Archive, RotateCcw, Search, ChevronDown, Plus } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -31,6 +30,45 @@ const css = `
   .tb-save:hover  { background: rgba(200,169,110,0.18) !important; }
   textarea.tb-area:focus { outline: none; border-color: rgba(180,140,80,0.4) !important; }
   .tb-journal-list { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
+  .tb-journal-title-trigger {
+    display:flex; align-items:center; gap:9px;
+    max-width:min(520px,70vw); padding:8px 11px;
+    border:1px solid transparent; border-radius:9px;
+    background:transparent; color:#e8dcc8;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .tb-journal-title-trigger:hover,
+  .tb-journal-title-trigger[data-state="open"] {
+    background:rgba(232,220,200,.055);
+    border-color:rgba(180,140,80,.2);
+  }
+  .tb-journal-title-trigger span {
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .tb-journal-title-trigger svg { flex-shrink:0; color:rgba(232,220,200,.55); }
+  .tb-journal-title-menu {
+    width:min(340px,calc(100vw - 24px));
+    max-height:min(440px,70vh); overflow-y:auto; padding:7px;
+    border:1px solid rgba(180,140,80,.22); border-radius:13px;
+    background:rgba(25,23,17,.98); color:#e8dcc8;
+    box-shadow:0 18px 55px rgba(0,0,0,.48);
+    backdrop-filter:blur(18px);
+  }
+  .tb-journal-title-menu [role="menuitem"] {
+    min-height:38px; gap:10px; border-radius:7px;
+    color:#e8dcc8; cursor:pointer;
+  }
+  .tb-journal-title-menu [role="menuitem"]:focus {
+    background:rgba(200,169,110,.12); color:#f1e5d1;
+  }
+  .tb-journal-recent-title {
+    display:block; padding:9px 9px 5px;
+    color:rgba(232,220,200,.42); font-size:11px;
+    letter-spacing:.07em; text-transform:uppercase;
+  }
+  .tb-journal-recent-name {
+    min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
   .tb-journal-editor {
     min-width: 0;
     min-height: 0;
@@ -322,7 +360,42 @@ function fmtDate(raw, opts) {
   if (!d) return "—";
   return d.toLocaleDateString("en-US", opts || { month: "short", day: "numeric", year: "numeric" });
 }
-function EntryItem({ entry, isActive, onClick, onRename, onDelete }) {
+function groupJournalEntries(entries) {
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysAgo = (date, days) => {
+    const cutoff = new Date(startToday);
+    cutoff.setDate(cutoff.getDate() - days);
+    return date >= cutoff;
+  };
+
+  const pinned = entries.filter(e => e.pinned);
+  const ordinary = entries.filter(e => !e.pinned);
+  const groups = [];
+
+  if (pinned.length) groups.push({ title: "Pinned", entries: pinned });
+
+  const buckets = new Map();
+  for (const entry of ordinary) {
+    const date = parseDate(entry.created_at);
+    let title = "Older";
+
+    if (date && date >= startToday) title = "Today";
+    else if (date && daysAgo(date, 7)) title = "Previous 7 days";
+    else if (date && daysAgo(date, 30)) title = "Previous 30 days";
+    else if (date) title = date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+    if (!buckets.has(title)) buckets.set(title, []);
+    buckets.get(title).push(entry);
+  }
+
+  for (const [title, grouped] of buckets) {
+    groups.push({ title, entries: grouped });
+  }
+  return groups;
+}
+
+function EntryItem({ entry, isActive, onClick, onRename, onDelete, onTogglePin, onArchive, archivedView, onRestore }) {
   const label = fmtDate(entry.created_at);
   const excerpt = entry.excerpt || entry.content?.slice(0, 100) || "";
 
@@ -366,12 +439,36 @@ function EntryItem({ entry, isActive, onClick, onRename, onDelete }) {
                 className="w-44 border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
-                  onSelect={onRename}
-                >
-                  <Pencil size={15} /> Rename
-                </DropdownMenuItem>
+                {!archivedView && (
+                  <>
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                      onSelect={onTogglePin}
+                    >
+                      <Pin size={15} /> {entry.pinned ? "Unpin" : "Pin"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                      onSelect={onRename}
+                    >
+                      <Pencil size={15} /> Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                      onSelect={onArchive}
+                    >
+                      <Archive size={15} /> Archive
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {archivedView && (
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                    onSelect={onRestore}
+                  >
+                    <RotateCcw size={15} /> Restore
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator className="bg-[#393328]" />
                 <DropdownMenuItem
                   className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
@@ -537,6 +634,7 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
 export default function ThoughtBiography() {
   injectStyles();
   const isMobile = useIsMobile();
+  const [showBrowsePanel, setShowBrowsePanel] = useState(false);
 
   const [entries,      setEntries]      = useState([]);
   const [activeId,     setActiveId]     = useState(null);
@@ -561,6 +659,10 @@ export default function ThoughtBiography() {
   const [folderLoading,  setFolderLoading]  = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName,  setNewFolderName]  = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [archiveView, setArchiveView] = useState(false);
+  const [archivedEntries, setArchivedEntries] = useState([]);
+  const [archiveLoading, setArchiveLoading] = useState(false);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -677,6 +779,56 @@ export default function ThoughtBiography() {
 
   useEffect(() => { loadEntries(); }, [loadEntries]);
 
+  const loadArchivedEntries = useCallback(async () => {
+    setArchiveLoading(true);
+    try {
+      const res = await authFetch(`${API}/entries/archived?limit=100`);
+      if (res.ok) {
+        const data = await res.json();
+        setArchivedEntries(data.entries || []);
+      }
+    } catch {
+      // Keep the existing archive results if temporarily offline.
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, []);
+
+  async function updateEntryFlag(entry, field, value) {
+    const response = await authFetch(`${API}/entries/${entry.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: value }),
+    });
+    if (!response.ok) return false;
+
+    const update = item => item.id === entry.id ? { ...item, [field]: value } : item;
+    setEntries(prev => prev.map(update));
+    setFolderEntries(prev => prev.map(update));
+    setArchivedEntries(prev => prev.map(update));
+    return true;
+  }
+
+  async function toggleEntryPin(entry) {
+    await updateEntryFlag(entry, "pinned", !entry.pinned);
+  }
+
+  async function archiveEntry(entry) {
+    if (await updateEntryFlag(entry, "archived", true)) {
+      setEntries(prev => prev.filter(item => item.id !== entry.id));
+      setFolderEntries(prev => prev.filter(item => item.id !== entry.id));
+      if (activeId === entry.id) startNew();
+      await loadFolders();
+    }
+  }
+
+  async function restoreEntry(entry) {
+    if (await updateEntryFlag(entry, "archived", false)) {
+      setArchivedEntries(prev => prev.filter(item => item.id !== entry.id));
+      await loadEntries();
+    }
+  }
+
   // Word count
   useEffect(() => {
     setWordCount(draft.trim().split(/\s+/).filter(Boolean).length);
@@ -692,6 +844,7 @@ export default function ThoughtBiography() {
     setActiveId(null);
     setDraft("");
     setSaveResult(null);
+    setShowBrowsePanel(false);
   }
 
   const [openEntryLoading, setOpenEntryLoading] = useState(false);
@@ -704,6 +857,8 @@ export default function ThoughtBiography() {
     setMode("view");
     setActiveId(entry.id);
     setSaveResult(null);
+    setShowBrowsePanel(false);
+    setMobileShowList(false);
     setShowPublish(false);
     setPublishStatus("");
     // Lazy-load workspaces for the publish dropdown
@@ -837,7 +992,54 @@ export default function ThoughtBiography() {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") saveEntry();
   }
 
-  const visibleEntries = activeFolderId === null ? entries : folderEntries;
+  useEffect(() => {
+    function handleJournalShortcut(event) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+        target.closest('[role="dialog"]')
+      )) return;
+
+      const key = event.key.toLowerCase();
+      const selected = archiveView
+        ? archivedEntries.find(item => item.id === activeId)
+        : (activeFolderId === null ? entries : folderEntries).find(item => item.id === activeId);
+
+      if (!selected) return;
+      if (key === "p" && !archiveView) {
+        event.preventDefault();
+        toggleEntryPin(selected);
+      } else if (key === "a" && !archiveView) {
+        event.preventDefault();
+        archiveEntry(selected);
+      } else if (key === "r" && !archiveView) {
+        event.preventDefault();
+        setRenameTarget(selected);
+        setRenameTitle(selected.title || "");
+        setRenameError("");
+      }
+    }
+
+    window.addEventListener("keydown", handleJournalShortcut);
+    return () => window.removeEventListener("keydown", handleJournalShortcut);
+  }, [archiveView, archivedEntries, activeId, activeFolderId, entries, folderEntries]);
+
+  const visibleEntries = archiveView
+    ? archivedEntries
+    : (activeFolderId === null ? entries : folderEntries);
+
+  const searchedEntries = visibleEntries.filter(entry => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [entry.title, entry.excerpt, entry.content, ...(entry.concepts || [])]
+      .filter(Boolean).join(" ").toLowerCase().includes(q);
+  });
+
+  const displayGroups = archiveView
+    ? [{ title: "Archived", entries: searchedEntries }]
+    : groupJournalEntries(searchedEntries);
   const activeEntry = visibleEntries.find(e => e.id === activeId) || entries.find(e => e.id === activeId);
 
   return (
@@ -847,20 +1049,194 @@ export default function ThoughtBiography() {
       color: C.text,
     }}>
 
-      {/* ── Entry list (left) ─────────────────────────────────────── */}
-      <SplitPane id="journal" disabled left={null}>
-
       {/* ── Writing area (right) ──────────────────────────────────── */}
       <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
+        {/* Journal title navigation */}
+        <header style={{
+          display: "flex", alignItems: "center",
+          minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
+          borderBottom: `1px solid ${C.border}`, flexShrink: 0,
+        }}>
+          <div style={{ position: "relative" }}>
+            <button type="button" className="tb-journal-title-trigger"
+              aria-label="Open journal navigation"
+              aria-expanded={showBrowsePanel}
+              onClick={() => setShowBrowsePanel(value => !value)}>
+              <span>{archiveView ? "Archived entries" : activeEntry?.title || "New entry"}</span>
+              <ChevronDown size={16} />
+            </button>
+            {showBrowsePanel && (
+              <div className="tb-journal-title-menu" role="dialog" aria-label="Browse journal entries"
+                style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, zIndex: 1000, width: "min(440px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)", padding: 0 }}>
+              <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, color: C.goldMuted, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                Browse your journal
+              </div>
+              <div className="tb-journal-list" style={{
+        width: "min(420px, calc(100vw - 32px))", height: "min(70vh, 680px)", maxHeight: "70vh", flexShrink: 0,
+        display: "flex", flexDirection: "column",
+        background: "rgba(14,13,10,0.6)",
+      }}>
+        {/* Header */}
+        <div style={{
+          padding: "14px 16px",
+          borderBottom: `1px solid ${C.border}`,
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+        }}>
+          <span style={{ color: C.goldMuted, fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+            {archiveView ? `${archivedEntries.length} archived` : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            onClick={async () => {
+              const next = !archiveView;
+              setArchiveView(next);
+              setSearchQuery("");
+              if (next) await loadArchivedEntries();
+              else if (activeFolderId !== null) await selectFolder(activeFolderId);
+            }}
+            style={{
+              padding: "4px 8px", background: archiveView ? C.goldFaint : "none",
+              border: `1px solid ${C.border}`, borderRadius: 3,
+              color: archiveView ? C.gold : C.goldMuted, fontSize: 11, cursor: "pointer",
+            }}
+          >{archiveView ? "← Entries" : "Archive"}</button>
+          <button
+            className="tb-btn"
+            onClick={startNew}
+            style={{
+              padding: "4px 10px", background: "none",
+              border: `1px solid ${C.border}`, borderRadius: 3,
+              color: C.goldMuted, fontSize: 11, cursor: "pointer",
+              fontFamily: "inherit", letterSpacing: "0.08em",
+              transition: "all 0.2s",
+            }}
+          >+ New</button>
+          </div>
+        </div>
 
-        {creatingFolder && <form onSubmit={(e) => { e.preventDefault(); createFolder(); }} style={{ display: "flex", gap: 8, padding: "10px 24px", borderBottom: "1px solid " + C.border }}>
-          <input autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="Folder name" aria-label="Folder name" style={{ flex: 1, minWidth: 0, padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 5, background: "#100f0c", color: C.text, font: "inherit" }} />
-          <button type="submit" disabled={!newFolderName.trim()} className="tb-btn" style={{ padding: "6px 12px", border: "1px solid " + C.border, borderRadius: 5, background: C.goldFaint, color: C.gold, cursor: "pointer" }}>Create</button>
-          <button type="button" onClick={() => { setCreatingFolder(false); setNewFolderName(""); }} className="tb-btn" style={{ padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 5, background: "transparent", color: C.textMuted, cursor: "pointer" }}>Cancel</button>
-        </form>}
 
-        <SuggestionStrip suggestions={suggestions} onAccept={acceptSuggestion} onDismiss={dismissSuggestion} />
+        {/* Folder rail */}
+        <div style={{
+          borderBottom: `1px solid ${C.border}`,
+          padding: "10px 12px",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <span style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              Folders
+            </span>
+            <span
+              onClick={() => setCreatingFolder(v => !v)}
+              style={{ color: C.goldMuted, fontSize: 14, cursor: "pointer" }}
+              title="New folder"
+            >+</span>
+          </div>
+          {creatingFolder && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <input
+                value={newFolderName}
+                onChange={e => setNewFolderName(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && createFolder()}
+                autoFocus
+                placeholder="Folder name…"
+                style={{
+                  flex: 1, padding: "4px 8px",
+                  background: "rgba(255,255,255,0.03)",
+                  border: `1px solid ${C.border}`, borderRadius: 3,
+                  color: C.text, fontSize: 12, fontFamily: "inherit", outline: "none",
+                }}
+              />
+            </div>
+          )}
+          <FolderPill
+            label="All Entries"
+            count={null}
+            active={activeFolderId === null}
+            onClick={() => selectFolder(null)}
+          />
+          {folders.map(f => (
+            <FolderPill
+              key={f.id}
+              label={f.name}
+              count={f.entry_count}
+              active={activeFolderId === f.id}
+              editable
+              onClick={() => selectFolder(f.id)}
+              onRename={name => renameFolder(f.id, name)}
+              onDelete={() => deleteFolderHandler(f.id)}
+            />
+          ))}
+        </div>
+
+        <SuggestionStrip
+          suggestions={suggestions}
+          onAccept={acceptSuggestion}
+          onDismiss={dismissSuggestion}
+        />
+
+        <div style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}`, position: "relative" }}>
+          <Search size={15} style={{ position: "absolute", left: 22, top: 21, color: C.textMuted }} />
+          <input
+            value={searchQuery}
+            onChange={event => setSearchQuery(event.target.value)}
+            placeholder="Search your journal…"
+            aria-label="Search journal entries"
+            style={{
+              width: "100%", boxSizing: "border-box", padding: "9px 10px 9px 32px",
+              border: `1px solid ${C.border}`, borderRadius: 5,
+              background: "rgba(255,255,255,0.025)", color: C.text,
+              fontSize: 12, outline: "none",
+            }}
+          />
+        </div>
+
+        {/* List */}
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          {(archiveView ? archiveLoading : (loading || folderLoading)) ? (
+            <div style={{ padding: "24px 16px", color: C.textMuted, fontSize: 13, textAlign: "center" }}>
+              Loading…
+            </div>
+          ) : searchedEntries.length === 0 ? (
+            <div style={{ padding: "24px 16px", color: C.textMuted, fontSize: 13, textAlign: "center", lineHeight: 1.6 }}>
+              {searchQuery ? "No matching entries." : archiveView ? "Your archive is empty." : activeFolderId === null ? <>No entries yet.<br />Write your first one.</> : "No entries in this folder yet."}
+            </div>
+          ) : (
+            displayGroups.map(group => (
+              <section key={group.title}>
+                <div style={{
+                  padding: "12px 16px 6px", color: C.textMuted,
+                  fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase",
+                }}>{group.title}</div>
+                {group.entries.map(entry => (
+                  <EntryItem
+                    key={entry.id}
+                    entry={entry}
+                    isActive={entry.id === activeId}
+                    archivedView={archiveView}
+                    onClick={() => openEntry(entry)}
+                    onRename={() => {
+                      setRenameTarget(entry);
+                      setRenameTitle(entry.title || "");
+                      setRenameError("");
+                    }}
+                    onDelete={() => deleteEntry(entry.id)}
+                    onTogglePin={() => toggleEntryPin(entry)}
+                    onArchive={() => archiveEntry(entry)}
+                    onRestore={() => restoreEntry(entry)}
+                  />
+                ))}
+              </section>
+            ))
+          )}
+        </div>
+      </div>
+
+              </div>
+            )}
+          </div>
+        </header>
+
 
         {/* Toolbar */}
         <div className="tb-journal-toolbar" style={{
@@ -869,37 +1245,6 @@ export default function ThoughtBiography() {
           display: "flex", alignItems: "center", gap: 10,
           background: "rgba(14,13,10,0.4)",
         }}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Journal entry options" style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "min(68vw, 520px)", padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mode === "view" && activeEntry ? (activeEntry.title || fmtDate(activeEntry.created_at)) : "New journal entry"}</span>
-                <ChevronDown size={15} color={C.textMuted} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="w-80 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={startNew}><Plus size={15} /> New journal entry</DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setCreatingFolder(true)}><Folder size={15} /> New folder</DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#393328]" />
-              <DropdownMenuItem className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === null ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(null)}>All entries</DropdownMenuItem>
-              {folders.map((folder) => <DropdownMenuItem key={folder.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === folder.id ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(folder.id)}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
-              {visibleEntries.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
-              {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (entry.id === activeId ? "text-[#c8a96e]" : "")} onSelect={() => openEntry(entry)}><span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>{entry.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
-              {activeEntry && <>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin</DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { setRenameTarget(activeEntry); setRenameTitle(activeEntry.title || ""); setRenameError(""); }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
-                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setShowPublish(true)}><Share2 size={15} /> Share</DropdownMenuItem>}
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <div className="px-2 py-1 text-xs uppercase tracking-wider text-[#8f8677]">Move to folder</div>
-                {folders.map((folder) => <DropdownMenuItem key={folder.id} className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={async () => { const response = await authFetch(`${API}/folders/${folder.id}/entries/${activeEntry.id}`, { method: "POST" }); if (response.ok) { await loadFolders(); if (activeFolderId !== null) await selectFolder(activeFolderId); } }}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => deleteEntry(activeEntry.id)}><Trash2 size={15} /> Delete</DropdownMenuItem>
-              </>}
-            </DropdownMenuContent>
-          </DropdownMenu>
           {mode === "view" && activeEntry ? (
             <>
               <span style={{ color: C.goldMuted, fontSize: 12, flex: 1 }}>
@@ -917,8 +1262,47 @@ export default function ThoughtBiography() {
               >
                 Edit
               </button>
-
-
+              <select
+                onChange={async e => {
+                  const fid = e.target.value === "__none__" || !e.target.value ? null : e.target.value;
+                  const response = await authFetch(`${API}/folders/entries/${activeEntry.id}/move`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ target_folder_id: fid }),
+                  });
+                  if (response.ok) {
+                    await loadFolders();
+                    if (activeFolderId !== null) await selectFolder(activeFolderId);
+                    await loadEntries();
+                  }
+                  e.target.value = "";
+                }}
+                defaultValue=""
+                style={{
+                  padding: "5px 10px", background: "rgba(14,13,10,0.8)",
+                  border: `1px solid ${C.border}`, borderRadius: 3,
+                  color: C.goldMuted, fontSize: 11, cursor: "pointer",
+                  fontFamily: "inherit",
+                }}
+              >
+                <option value="" disabled>Move to folder…</option>
+                <option value="__unfiled__" disabled> </option>
+                <option value="__none__">Unfiled</option>
+                {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              <button
+                className="tb-btn"
+                onClick={() => deleteEntry(activeEntry.id)}
+                disabled={deleting}
+                style={{
+                  padding: "5px 12px", background: "none",
+                  border: `1px solid ${C.border}`, borderRadius: 3,
+                  color: "rgba(192,57,43,0.6)", fontSize: 11, cursor: "pointer",
+                  fontFamily: "inherit", transition: "all 0.2s",
+                }}
+              >
+                {deleting ? "Deleting…" : "Delete"}
+              </button>
               {/* Publish to team */}
               {workspaces && workspaces.length > 0 && (
                 <div style={{ position: "relative" }}>
@@ -1063,7 +1447,6 @@ export default function ThoughtBiography() {
           </div>
         )}
       </div>
-      </SplitPane>
 
       <Dialog
         open={!!renameTarget}
