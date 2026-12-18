@@ -25,6 +25,50 @@ const C = {
 
 const css = `
   @keyframes tb-fade  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .tb-title-trigger {
+    display:inline-flex; align-items:center; gap:8px; min-width:0; max-width:min(68vw,520px);
+    padding:8px 10px; border:1px solid transparent; border-radius:10px;
+    background:transparent; color:${C.text}; font:inherit; font-size:14px;
+    font-weight:600; cursor:pointer; transition:background .16s ease,border-color .16s ease,color .16s ease;
+  }
+  .tb-title-trigger:hover,.tb-title-trigger[aria-expanded="true"] {
+    background:rgba(232,220,200,.055); border-color:rgba(180,140,80,.16);
+  }
+  .tb-title-trigger svg { flex-shrink:0; opacity:.58; transition:transform .18s ease,opacity .18s ease; }
+  .tb-title-trigger[aria-expanded="true"] svg { transform:rotate(180deg); opacity:.9; }
+  .tb-title-menu {
+    width:340px; max-width:calc(100vw - 24px); padding:6px;
+    border:1px solid rgba(190,160,112,.2); border-radius:14px;
+    background:rgba(27,25,20,.97); color:#e8dcc8;
+    box-shadow:0 18px 55px rgba(0,0,0,.48),0 2px 8px rgba(0,0,0,.22);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    transform-origin:var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .tb-title-menu[data-state="open"] { animation:tb-title-menu-in .17s cubic-bezier(.2,.8,.2,1) both; }
+  .tb-title-menu[data-state="closed"] { animation:tb-title-menu-out .12s ease both; }
+  @keyframes tb-title-menu-in { from { opacity:0; transform:translateY(-5px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+  @keyframes tb-title-menu-out { from { opacity:1; transform:translateY(0) scale(1); } to { opacity:0; transform:translateY(-3px) scale(.99); } }
+  .tb-title-menu-item {
+    min-height:36px; padding:8px 10px !important; gap:10px !important;
+    border-radius:8px !important; color:rgba(232,220,200,.88);
+    font-size:13px !important; line-height:1.25;
+    transition:background .12s ease,color .12s ease;
+  }
+  .tb-title-menu-item svg { width:15px; height:15px; color:rgba(232,220,200,.52); }
+  .tb-title-menu-item[data-highlighted] { background:rgba(232,220,200,.075) !important; color:#f5ecdf !important; }
+  .tb-title-menu-item[data-highlighted] svg { color:#d6bd91; }
+  .tb-title-menu-item[data-disabled] { opacity:.38; }
+  .tb-title-menu-label {
+    padding:9px 10px 5px; color:rgba(232,220,200,.38);
+    font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase;
+  }
+  .tb-title-menu-separator { height:1px; margin:5px 4px; background:rgba(190,160,112,.13); }
+  .tb-title-menu-scroll { max-height:190px; overflow-y:auto; overscroll-behavior:contain; }
+  .tb-title-menu-scroll::-webkit-scrollbar { width:5px; }
+  .tb-title-menu-scroll::-webkit-scrollbar-thumb { background:rgba(200,169,110,.2); border-radius:99px; }
+  @media (prefers-reduced-motion:reduce) {
+    .tb-title-menu[data-state="open"],.tb-title-menu[data-state="closed"],.tb-title-trigger,.tb-title-trigger svg { animation:none !important; transition:none !important; }
+  }
   @keyframes tb-pulse { 0%,100% { opacity:0.4; } 50% { opacity:1; } }
   .tb-entry:hover { background: rgba(180,140,80,0.05) !important; }
   .tb-btn:hover   { border-color: rgba(200,169,110,0.6) !important; color: #c8a96e !important; }
@@ -871,32 +915,44 @@ export default function ThoughtBiography() {
         }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Journal entry options" style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "min(68vw, 520px)", padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mode === "view" && activeEntry ? (activeEntry.title || fmtDate(activeEntry.created_at)) : "New journal entry"}</span>
-                <ChevronDown size={15} color={C.textMuted} />
+              <button type="button" aria-label="Journal entry options" className="tb-title-trigger">
+                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{mode === "view" && activeEntry ? (activeEntry.title || fmtDate(activeEntry.created_at)) : "New journal entry"}</span>
+                <ChevronDown size={15} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="w-80 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={startNew}><Plus size={15} /> New journal entry</DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setCreatingFolder(true)}><Folder size={15} /> New folder</DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#393328]" />
-              <DropdownMenuItem className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === null ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(null)}>All entries</DropdownMenuItem>
-              {folders.map((folder) => <DropdownMenuItem key={folder.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === folder.id ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(folder.id)}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
-              {visibleEntries.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
-              {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (entry.id === activeId ? "text-[#c8a96e]" : "")} onSelect={() => openEntry(entry)}><span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>{entry.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
+            <DropdownMenuContent align="start" sideOffset={7} collisionPadding={12} className="tb-title-menu">
+              <DropdownMenuItem className="tb-title-menu-item" onSelect={startNew}><Plus /> <span>New journal entry</span><span className="ml-auto text-xs text-[#8f8677]">N</span></DropdownMenuItem>
+              <DropdownMenuItem className="tb-title-menu-item" onSelect={() => setCreatingFolder(true)}><Folder /> New folder</DropdownMenuItem>
+              <DropdownMenuSeparator className="tb-title-menu-separator" />
+              <div className="tb-title-menu-label">Browse journal</div>
+              <DropdownMenuItem className={`tb-title-menu-item ${activeFolderId === null ? "text-[#d9bd8b]" : ""}`} onSelect={() => selectFolder(null)}><span className="flex-1">All entries</span>{activeFolderId === null ? <span className="text-[#c8a96e]">✓</span> : null}</DropdownMenuItem>
+              {folders.length > 0 && <div className="tb-title-menu-scroll">
+                {folders.map((folder) => <DropdownMenuItem key={folder.id} className={`tb-title-menu-item ${activeFolderId === folder.id ? "text-[#d9bd8b]" : ""}`} onSelect={() => selectFolder(folder.id)}><Folder /><span className="min-w-0 flex-1 truncate">{folder.name}</span>{activeFolderId === folder.id ? <span className="text-[#c8a96e]">✓</span> : null}</DropdownMenuItem>)}
+              </div>}
+              {visibleEntries.length > 0 && <>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <div className="tb-title-menu-label">{activeFolderId === null ? "Recent entries" : "Entries in folder"}</div>
+                <div className="tb-title-menu-scroll">
+                  {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={`tb-title-menu-item ${entry.id === activeId ? "text-[#d9bd8b]" : ""}`} onSelect={() => openEntry(entry)}>
+                    <span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>
+                    {entry.id === activeId ? <span className="text-[#c8a96e]" aria-label="Current entry">✓</span> : null}
+                  </DropdownMenuItem>)}
+                </div>
+              </>}
               {activeEntry && <>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin</DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { setRenameTarget(activeEntry); setRenameTitle(activeEntry.title || ""); setRenameError(""); }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
-                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setShowPublish(true)}><Share2 size={15} /> Share</DropdownMenuItem>}
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <div className="px-2 py-1 text-xs uppercase tracking-wider text-[#8f8677]">Move to folder</div>
-                {folders.map((folder) => <DropdownMenuItem key={folder.id} className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={async () => { const response = await authFetch(`${API}/folders/${folder.id}/entries/${activeEntry.id}`, { method: "POST" }); if (response.ok) { await loadFolders(); if (activeFolderId !== null) await selectFolder(activeFolderId); } }}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => deleteEntry(activeEntry.id)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <div className="tb-title-menu-label">Entry actions</div>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Pin /> Pin</DropdownMenuItem>
+                <DropdownMenuItem className="tb-title-menu-item" onSelect={() => { setRenameTarget(activeEntry); setRenameTitle(activeEntry.title || ""); setRenameError(""); }}><Pencil /> Rename</DropdownMenuItem>
+                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="tb-title-menu-item" onSelect={() => setShowPublish(true)}><Share2 /> Share</DropdownMenuItem>}
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Copy /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Lock /> Lock</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <div className="tb-title-menu-label">Move to folder</div>
+                {folders.map((folder) => <DropdownMenuItem key={folder.id} className="tb-title-menu-item" onSelect={async () => { const response = await authFetch(`${API}/folders/${folder.id}/entries/${activeEntry.id}`, { method: "POST" }); if (response.ok) { await loadFolders(); if (activeFolderId !== null) await selectFolder(activeFolderId); } }}><Folder /><span className="min-w-0 flex-1 truncate">{folder.name}</span></DropdownMenuItem>)}
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Archive /> Archive</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <DropdownMenuItem className="tb-title-menu-item text-red-400 data-[highlighted]:bg-red-950/35 data-[highlighted]:text-red-300" onSelect={() => deleteEntry(activeEntry.id)}><Trash2 /> Delete entry</DropdownMenuItem>
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
