@@ -224,7 +224,7 @@ function LogDecisionModal({ workspaceId, onSaved, onClose }) {
 
   return (
     <div className="tb-workspace-modal-overlay" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}>
-      <div style={{ background:"#1a1a1a", border:"1px solid #2a2a2a", borderRadius:12, padding:28, width:520, maxWidth:"90vw", maxHeight:"90vh", overflowY:"auto", boxSizing:"border-box" }}>
+      <div className="tb-workspace-modal tb-workspace-modal-wide" style={{ background:"#1a1a1a", border:"1px solid #2a2a2a", borderRadius:12, padding:28, width:520, maxWidth:"90vw", maxHeight:"90vh", overflowY:"auto", boxSizing:"border-box" }}>
         <h2 style={{ margin:"0 0 18px", fontSize:18, color:"#e8d5a3" }}>Log a decision</h2>
         {DECISION_FIELDS.map(([key, label, placeholder, required, max], i) => {
           const Input = key === "title" ? "input" : "textarea";
