@@ -33,10 +33,10 @@ function Item({ icon, label, hint, active, danger, onClick }) {
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 10,
+        gap: 12,
         width: "100%",
-        minHeight: 40,
-        padding: "8px 16px",
+        minHeight: 44,
+        padding: "10px 16px",
         background: active ? "rgba(180,140,80,0.12)" : "none",
         border: "none",
         borderLeft: active ? `2px solid ${GOLD}` : "2px solid transparent",
@@ -83,8 +83,13 @@ export default function AccountMenu({
   onCreateWorkspace,
   onLogout,
 }) {
-  const [open, setOpen] = useState(false);
+  const [menuState, setMenuState] = useState("closed");
   const [pos, setPos] = useState(null);
+  const closeTimerRef = useRef(null);
+  const open = menuState === "open";
+  const mounted = menuState !== "closed";
+  const openMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("open"); };
+  const closeMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("closing"); closeTimerRef.current = window.setTimeout(() => setMenuState("closed"), 160); };
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -99,20 +104,30 @@ export default function AccountMenu({
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const r = triggerRef.current.getBoundingClientRect();
-    const width = 268;
-    const left = collapsed ? r.right + 8 : Math.max(8, Math.min(r.left + 8, window.innerWidth - width - 8));
-    setPos({ left, bottom: Math.max(8, window.innerHeight - r.bottom), width });
+    const width = Math.min(304, window.innerWidth - 16);
+    const preferredLeft = collapsed ? r.right + 8 : r.left + 8;
+    const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
+    const availableAbove = r.top - 24;
+    const availableBelow = window.innerHeight - r.bottom - 24;
+    const openAbove = availableAbove >= 240 || availableAbove >= availableBelow;
+    const maxHeight = Math.max(120, Math.min(window.innerHeight - 24, openAbove ? availableAbove : availableBelow));
+    const verticalPosition = openAbove
+      ? { bottom: window.innerHeight - r.top + 8, top: undefined }
+      : { top: r.bottom + 8, bottom: undefined };
+    setPos({ left, width, maxHeight, ...verticalPosition });
   }, [open, collapsed]);
+
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => {
       if (menuRef.current?.contains(e.target) || triggerRef.current?.contains(e.target)) return;
-      setOpen(false);
+      closeMenu();
     };
     const onKey = (e) => {
       if (e.key === "Escape") {
-        setOpen(false);
+        closeMenu();
         triggerRef.current?.focus();
       }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -137,7 +152,7 @@ export default function AccountMenu({
   }, [open, pos]);
 
   const act = (fn) => () => {
-    setOpen(false);
+    closeMenu();
     fn();
   };
 
@@ -164,7 +179,7 @@ export default function AccountMenu({
       <button
         ref={triggerRef}
         className="tb-account-trigger"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? closeMenu() : openMenu())}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
@@ -227,26 +242,36 @@ export default function AccountMenu({
         )}
       </button>
 
-      {open &&
+      {mounted &&
         createPortal(
           <div
             ref={menuRef}
             role="menu"
             aria-label="Account"
+            aria-hidden={!open}
+            inert={!open}
+            data-state={menuState}
             style={{
               position: "fixed",
               left: pos?.left ?? 8,
-              bottom: pos?.bottom ?? 8,
-              width: pos?.width ?? 268,
-              maxHeight: "calc(100dvh - 24px)",
+              top: pos?.top,
+              bottom: pos?.bottom,
+              width: pos?.width ?? "min(304px, calc(100vw - 16px))",
+              maxWidth: "calc(100vw - 16px)",
+              maxHeight: pos?.maxHeight ?? "calc(100dvh - 24px)",
               overflowY: "auto",
               visibility: pos ? "visible" : "hidden",
               zIndex: 400,
-              padding: "8px 0",
-              background: "rgba(18,16,12,0.99)",
+              padding: "10px 0",
+              background: "rgba(21,19,15,0.985)",
+              backdropFilter: "blur(18px)",
+              WebkitBackdropFilter: "blur(18px)",
               border: "1px solid rgba(180,140,80,0.28)",
-              borderRadius: 6,
-              boxShadow: "0 18px 48px rgba(0,0,0,0.6)",
+              borderRadius: 14,
+              boxShadow: "0 24px 64px rgba(0,0,0,0.58), 0 4px 14px rgba(0,0,0,0.24)",
+              animation: menuState === "closing" ? "tb-menu-exit 140ms cubic-bezier(0.4, 0, 1, 1) both" : "tb-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both",
+              transformOrigin: "bottom left",
+              pointerEvents: open ? "auto" : "none",
               fontFamily: "var(--font-sans)",
             }}
           >
