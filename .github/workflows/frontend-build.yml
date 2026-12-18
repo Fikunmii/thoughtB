@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feat/premium-dropdown-polish
+      - feat/dropdown-ui-refinement
 
 jobs:
   build:
