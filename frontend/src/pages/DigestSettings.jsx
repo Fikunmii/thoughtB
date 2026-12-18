@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { ErrorMessage } from "../components/ErrorBoundary";
 import { authFetch } from "../auth/authService";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -349,21 +350,24 @@ export default function DigestSettings({ user }) {
           {/* Hour */}
           <div style={{ marginBottom: 24 }}>
             <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em", marginBottom: 10 }}>SEND TIME (UTC)</div>
-            <select
-              value={settings.hour}
-              onChange={e => update("hour", parseInt(e.target.value))}
+            <Select
+              value={String(settings.hour)}
+              onValueChange={value => update("hour", parseInt(value, 10))}
               disabled={!settings.enabled}
-              style={{
-                padding: "7px 10px", background: "rgba(15,14,11,0.8)",
-                border: `1px solid ${C.border}`, borderRadius: 3,
-                color: settings.enabled ? C.text : C.textMuted,
-                fontSize: 12, fontFamily: "inherit", outline: "none", cursor: "pointer",
-              }}
             >
-              {HOURS.map(h => (
-                <option key={h.value} value={h.value}>{h.label}</option>
-              ))}
-            </select>
+              <SelectTrigger className="w-[132px]" style={{
+                background: "rgba(15,14,11,0.8)", borderColor: C.border,
+                color: settings.enabled ? C.text : C.textMuted,
+                fontSize: 12, fontFamily: "inherit",
+              }}>
+                <SelectValue placeholder="Choose hour" />
+              </SelectTrigger>
+              <SelectContent>
+                {HOURS.map(h => (
+                  <SelectItem key={h.value} value={String(h.value)}>{h.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Last sent */}
