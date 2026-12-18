@@ -46,13 +46,28 @@ function inject() {
 // Highlight matching text without interpreting the query as a regular expression.
 function Highlight({ text, query }) {
   if (!query || !text) return <span>{text}</span>;
-  const parts = text.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")})`, "gi"));
+  const lowerText = text.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  const parts = [];
+  let cursor = 0;
+  let match = lowerText.indexOf(lowerQuery, cursor);
+
+  while (match !== -1) {
+    if (match > cursor) parts.push({ value: text.slice(cursor, match), highlighted: false });
+    parts.push({ value: text.slice(match, match + query.length), highlighted: true });
+    cursor = match + query.length;
+    match = lowerText.indexOf(lowerQuery, cursor);
+  }
+
+  if (cursor < text.length) parts.push({ value: text.slice(cursor), highlighted: false });
 
   return (
     <span>
       {parts.map((part, index) =>
-        part.toLowerCase() === query.toLowerCase()
-          ? <mark key={index}>{part}</mark>
+        part.highlighted
+          ? <mark key={index}>{part.value}</mark>
+          : <span key={index}>{part.value}</span>
+      )}
           : <span key={index}>{part}</span>
       )}
     </span>
