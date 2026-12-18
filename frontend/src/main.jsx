@@ -65,10 +65,17 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 }
 
 
-const params = new URLSearchParams(window.location.search);
-const viewParam = params.get("view");
+const launchUrl = new URL(window.location.href);
+const viewParam = launchUrl.searchParams.get("view");
 
 if (viewParam) {
   sessionStorage.setItem("tb_launch_view", viewParam);
-  window.history.replaceState({}, "", "/");
+
+  launchUrl.searchParams.delete("view");
+
+  window.history.replaceState(
+    {},
+    "",
+    `${launchUrl.pathname}${launchUrl.search}${launchUrl.hash}`
+  );
 }
