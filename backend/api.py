@@ -133,13 +133,27 @@ def setup_indexes():
             pass
 
 
+_start_digest_scheduler = None
+_stop_digest_scheduler = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup_indexes()
-    print("✓ Neo4j indexes ready")
-    print("✓ Thought Biography API running")
-    yield
-    driver.close()
+    try:
+        setup_indexes()
+        print("✓ Neo4j indexes ready")
+        print("✓ Thought Biography API running")
+
+        if _start_digest_scheduler is not None:
+            _start_digest_scheduler()
+
+        yield
+    finally:
+        try:
+            if _stop_digest_scheduler is not None:
+                _stop_digest_scheduler()
+        finally:
+            driver.close()
 
 
 # ── Sentry ────────────────────────────────────────────────────────────────────
@@ -200,6 +214,19 @@ register_auth_routes(app)
 register_search_routes(app)
 register_export_routes(app)
 register_reminders_sharing_routes(app)
+
+try:
+    from digest import (
+        register_digest_routes,
+        start_digest_scheduler,
+        stop_digest_scheduler,
+    )
+    register_digest_routes(app, driver, claude)
+    _start_digest_scheduler = start_digest_scheduler
+    _stop_digest_scheduler = stop_digest_scheduler
+    print("✓ digest routes registered")
+except Exception as e:
+    print(f"⚠ digest module not loaded: {e}")
 
 from folders_api import register_folder_routes
 register_folder_routes(app)
