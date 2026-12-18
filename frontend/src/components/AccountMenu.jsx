@@ -35,8 +35,8 @@ function Item({ icon, label, hint, active, danger, onClick }) {
         alignItems: "center",
         gap: 12,
         width: "100%",
-        minHeight: 44,
-        padding: "10px 16px",
+        minHeight: 46,
+        padding: "11px 17px",
         background: active ? "rgba(180,140,80,0.12)" : "none",
         border: "none",
         borderLeft: active ? `2px solid ${GOLD}` : "2px solid transparent",
@@ -100,21 +100,34 @@ export default function AccountMenu({
   const wsRole = activeWs?.role;
   const ownsTeamPlan = sub?.plan === "team" && sub?.subscribed;
 
-  // Place the menu above the trigger. Rendered in a portal so the sidebar's overflow never clips it.
+  // Keep the portalled menu anchored to its trigger during viewport and nested scrolling.
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
-    const r = triggerRef.current.getBoundingClientRect();
-    const width = Math.min(304, window.innerWidth - 16);
-    const preferredLeft = collapsed ? r.right + 8 : r.left + 8;
-    const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
-    const availableAbove = r.top - 24;
-    const availableBelow = window.innerHeight - r.bottom - 24;
-    const openAbove = availableAbove >= 240 || availableAbove >= availableBelow;
-    const maxHeight = Math.max(120, Math.min(window.innerHeight - 24, openAbove ? availableAbove : availableBelow));
-    const verticalPosition = openAbove
-      ? { bottom: window.innerHeight - r.top + 8, top: undefined }
-      : { top: r.bottom + 8, bottom: undefined };
-    setPos({ left, width, maxHeight, ...verticalPosition });
+    const updatePosition = () => {
+      const r = triggerRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.min(320, window.innerWidth - 24);
+      const preferredLeft = collapsed ? r.right + 10 : r.left + 8;
+      const left = Math.max(12, Math.min(preferredLeft, window.innerWidth - width - 12));
+      const gap = 10;
+      const availableAbove = Math.max(0, r.top - gap - 12);
+      const availableBelow = Math.max(0, window.innerHeight - r.bottom - gap - 12);
+      const openAbove = availableAbove >= 280 || availableAbove >= availableBelow;
+      const maxHeight = Math.max(160, Math.min(560, openAbove ? availableAbove : availableBelow));
+      setPos({
+        left, width, maxHeight,
+        ...(openAbove
+          ? { bottom: window.innerHeight - r.top + gap, top: undefined }
+          : { top: r.bottom + gap, bottom: undefined }),
+      });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
   }, [open, collapsed]);
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
@@ -256,20 +269,20 @@ export default function AccountMenu({
               left: pos?.left ?? 8,
               top: pos?.top,
               bottom: pos?.bottom,
-              width: pos?.width ?? "min(304px, calc(100vw - 16px))",
-              maxWidth: "calc(100vw - 16px)",
+              width: pos?.width ?? "min(320px, calc(100vw - 24px))",
+              maxWidth: "calc(100vw - 24px)",
               maxHeight: pos?.maxHeight ?? "calc(100dvh - 24px)",
               overflowY: "auto",
               visibility: pos ? "visible" : "hidden",
               zIndex: 400,
-              padding: "10px 0",
-              background: "rgba(21,19,15,0.985)",
-              backdropFilter: "blur(18px)",
-              WebkitBackdropFilter: "blur(18px)",
-              border: "1px solid rgba(180,140,80,0.28)",
-              borderRadius: 14,
-              boxShadow: "0 24px 64px rgba(0,0,0,0.58), 0 4px 14px rgba(0,0,0,0.24)",
-              animation: menuState === "closing" ? "tb-menu-exit 140ms cubic-bezier(0.4, 0, 1, 1) both" : "tb-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both",
+              padding: "12px 0",
+              background: "rgba(23,20,15,0.985)",
+              backdropFilter: "blur(22px) saturate(1.15)",
+              WebkitBackdropFilter: "blur(22px) saturate(1.15)",
+              border: "1px solid rgba(200,169,110,0.24)",
+              borderRadius: 16,
+              boxShadow: "0 28px 80px rgba(0,0,0,0.62), 0 8px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.035)",
+              animation: menuState === "closing" ? "tb-menu-exit 120ms cubic-bezier(0.4, 0, 1, 1) both" : "tb-menu-enter 170ms cubic-bezier(0.16, 1, 0.3, 1) both",
               transformOrigin: "bottom left",
               pointerEvents: open ? "auto" : "none",
               fontFamily: "var(--font-sans)",
