@@ -33,26 +33,26 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional
 
-import anthropic
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from neo4j import GraphDatabase
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
 load_dotenv()
 log = logging.getLogger("digest")
 
-# ── Clients ───────────────────────────────────────────────────────────────────
-from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# ── Shared application clients ─────────────────────────────────────────────────
+# Injected by the main API during route registration. This module must not
+# create independent database or Anthropic clients.
+driver = None
+claude = None
 
-driver = GraphDatabase.driver(
-    NEO4J_URI,
-    auth=(NEO4J_USER, NEO4J_PASSWORD)
-)
 
-claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+def configure_digest_clients(database_driver, claude_client):
+    global driver, claude
+    driver = database_driver
+    claude = claude_client
 
 # ── Email config ──────────────────────────────────────────────────────────────
 SMTP_HOST     = os.getenv("SMTP_HOST",     "smtp.gmail.com")
@@ -595,26 +595,40 @@ def run_weekly_digest():
 
 # ── Scheduler ─────────────────────────────────────────────────────────────────
 
-_scheduler = BackgroundScheduler(timezone="UTC")
+_scheduler = None
+
 
 def start_digest_scheduler():
     """
-    Start the background scheduler. Call this once after app startup.
-    Fires every Sunday at 08:00 UTC by default.
-    The scheduler respects per-user day/hour preferences by running
-    hourly and checking which users are due.
+    Start the hourly digest scheduler after application startup.
+    A fresh scheduler is created after each application lifespan.
     """
-    if not _scheduler.running:
-        # Check every hour — fire digest for users whose day+hour matches now
-        _scheduler.add_job(
-            _hourly_digest_check,
-            CronTrigger(minute=0),        # top of every hour
-            id="digest_hourly",
-            replace_existing=True,
-            misfire_grace_time=600,       # 10 min grace period
-        )
-        _scheduler.start()
-        log.info("Digest scheduler started — checking hourly")
+    global _scheduler
+
+    if _scheduler is not None and _scheduler.running:
+        return
+
+    _scheduler = BackgroundScheduler(timezone="UTC")
+    _scheduler.add_job(
+        _hourly_digest_check,
+        CronTrigger(minute=0),
+        id="digest_hourly",
+        replace_existing=True,
+        misfire_grace_time=600,
+    )
+    _scheduler.start()
+    log.info("Digest scheduler started — checking hourly")
+
+
+def stop_digest_scheduler():
+    """Stop the scheduler cleanly during application shutdown."""
+    global _scheduler
+
+    if _scheduler is not None and _scheduler.running:
+        _scheduler.shutdown(wait=False)
+
+    _scheduler = None
+    log.info("Digest scheduler stopped")
 
 
 def _hourly_digest_check():
@@ -784,6 +798,7 @@ def trigger_digest_all_users(
 
 # ── Register ──────────────────────────────────────────────────────────────────
 
-def register_digest_routes(app):
+def register_digest_routes(app, database_driver, claude_client):
+    configure_digest_clients(database_driver, claude_client)
     app.include_router(router)
 

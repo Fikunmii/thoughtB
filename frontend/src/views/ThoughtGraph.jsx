@@ -11,6 +11,7 @@ import {
 import { zoom } from "d3-zoom";
 import { drag } from "d3-drag";
 import { authFetch } from "../auth/authService";
+import { GraphSkeleton, ErrorMessage } from "../components/ErrorBoundary";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -64,25 +65,40 @@ function injectStyles() {
 function ConceptPanel({ concept, onClose, onNavigate }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
 
-    authFetch(`${API}/concepts/${encodeURIComponent(concept.label)}`)
-      .then(r => r.json())
-      .then(d => {
+    async function loadDetail() {
+      setLoading(true);
+      setError(null);
+      setDetail(null);
+
+      try {
+        const response = await authFetch(
+          `${API}/concepts/${encodeURIComponent(concept.label)}`
+        );
+        if (!response.ok) {
+          throw new Error(`Concept request failed (${response.status})`);
+        }
+        const data = await response.json();
         if (!isCurrent) return;
-        setDetail(d);
-        setLoading(false);
-      })
-      .catch(() => {
+        setDetail(data);
+      } catch {
+        if (isCurrent) setError("Concept details couldn't be loaded. Check your connection and try again.");
+      } finally {
         if (isCurrent) setLoading(false);
-      });
+      }
+    }
+
+    loadDetail();
 
     return () => {
       isCurrent = false;
     };
-  }, [concept.label]);
+  }, [concept.label, retryCount]);
 
   return (
     <div className="tg-concept-panel" style={{
@@ -117,6 +133,14 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
 
       {loading ? (
         <div style={{ padding: 20, color: C.textMuted, fontSize: 12, textAlign: "center" }}>Loading…</div>
+      ) : error ? (
+        <div style={{ padding: 12 }}>
+          <ErrorMessage
+            title="Concept details unavailable"
+            detail={error}
+            onRetry={() => setRetryCount(count => count + 1)}
+          />
+        </div>
       ) : detail ? (
         <div style={{ padding: "14px 16px" }}>
 
@@ -215,20 +239,35 @@ export default function ThoughtGraph({ onNavigate }) {
   const [loading,      setLoading]      = useState(true);
   const [stats,        setStats]        = useState({});
   const [filterType,   setFilterType]   = useState("all"); // all | contradicts | reinforces
+  const [error,        setError]        = useState(null);
+  const [demo,         setDemo]         = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
+    setDemo(false);
+
     try {
       const res = await authFetch(`${API}/graph`);
-      if (res.ok) {
-        const d = await res.json();
-        setGraphData(d);
-        setStats(d.stats || { concepts: d.nodes?.length || 0, entries: 0, contradictions: 0 });
-      }
+      if (!res.ok) throw new Error(`Graph request failed (${res.status})`);
+
+      const data = await res.json();
+      setGraphData(data);
+      setStats(data.stats || {
+        concepts: data.nodes?.length || 0,
+        entries: 0,
+        contradictions: 0,
+      });
     } catch {
-      // Use mock data for development
-      setGraphData(MOCK_GRAPH);
-      setStats({ concepts: 12, entries: 34, contradictions: 4 });
+      if (import.meta.env.DEV) {
+        setGraphData(MOCK_GRAPH);
+        setStats({ concepts: 12, entries: 34, contradictions: 4 });
+        setDemo(true);
+      } else {
+        setGraphData(null);
+        setStats({});
+        setError("Your graph couldn't be loaded. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -355,16 +394,28 @@ export default function ThoughtGraph({ onNavigate }) {
     return () => sim.stop();
   }, [graphData, filterType]);
 
-  if (loading) {
+  if (loading) return <GraphSkeleton />;
+
+  if (error) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>
-        Loading your graph…
+      <div style={{ padding: 24 }}>
+        <ErrorMessage
+          title="Graph unavailable"
+          detail={error}
+          onRetry={load}
+        />
       </div>
     );
   }
 
   return (
     <div ref={containerRef} className="tg-layout" style={{ position: "relative", width: "100%", height: "100%", background: C.bg, fontFamily: "var(--font-sans)" }}>
+
+      {demo && (
+        <div role="status" style={{ position: "absolute", bottom: 12, left: 12, zIndex: 20, color: C.goldMuted, fontSize: 11, background: C.surface, padding: "6px 10px", border: `1px solid ${C.border}`, borderRadius: 3 }}>
+          Demo graph — API unavailable in this development session.
+        </div>
+      )}
 
       {/* Stats bar */}
       <div className="tg-stats" style={{

@@ -62,6 +62,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # ── Database + AI clients ─────────────────────────────────────────────────────
 from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+from health_routes import create_health_router
 
 driver     = GraphDatabase.driver(
     NEO4J_URI,
@@ -132,13 +133,27 @@ def setup_indexes():
             pass
 
 
+_start_digest_scheduler = None
+_stop_digest_scheduler = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup_indexes()
-    print("✓ Neo4j indexes ready")
-    print("✓ Thought Biography API running")
-    yield
-    driver.close()
+    try:
+        setup_indexes()
+        print("✓ Neo4j indexes ready")
+        print("✓ Thought Biography API running")
+
+        if _start_digest_scheduler is not None:
+            _start_digest_scheduler()
+
+        yield
+    finally:
+        try:
+            if _stop_digest_scheduler is not None:
+                _stop_digest_scheduler()
+        finally:
+            driver.close()
 
 
 # ── Sentry ────────────────────────────────────────────────────────────────────
@@ -200,6 +215,19 @@ register_search_routes(app)
 register_export_routes(app)
 register_reminders_sharing_routes(app)
 
+try:
+    from digest import (
+        register_digest_routes,
+        start_digest_scheduler,
+        stop_digest_scheduler,
+    )
+    register_digest_routes(app, driver, claude)
+    _start_digest_scheduler = start_digest_scheduler
+    _stop_digest_scheduler = stop_digest_scheduler
+    print("✓ digest routes registered")
+except Exception as e:
+    print(f"⚠ digest module not loaded: {e}")
+
 from folders_api import register_folder_routes
 register_folder_routes(app)
 
@@ -243,34 +271,7 @@ if TRANSCRIBE_AVAILABLE:
 # email_inbound registered below after extract_with_claude / write_extraction_to_graph are defined
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# HEALTH
-# ─────────────────────────────────────────────────────────────────────────────
-
-@app.get("/health", tags=["system"])
-def health():
-    """Frontend polls this every 30s to show the connection status dot."""
-    try:
-        with driver.session() as s:
-            s.run("RETURN 1")
-        db = "connected"
-    except Exception:
-        db = "unreachable"
-
-    return {
-        "status": "ok",
-        "database": db,
-        "version": "1.0.0",
-        "timestamp": datetime.utcnow().isoformat(),
-    }
-
-
-@app.get("/sentry-debug", tags=["system"])
-def trigger_sentry_test_error():
-    """Temporary — hit this once to confirm Sentry is receiving events, then remove.
-    (force-rebuild marker: previous deploy of this route was skipped by Railway)
-    """
-    return 1 / 0
+app.include_router(create_health_router(driver))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
