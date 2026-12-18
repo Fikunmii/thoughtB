@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { ErrorMessage } from "../components/ErrorBoundary";
 import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -175,21 +176,44 @@ export default function DigestSettings({ user }) {
 
   const [settings, setSettings]     = useState(null);
   const [loading,  setLoading]      = useState(true);
+  const [settingsError, setSettingsError] = useState(null);
   const [saving,   setSaving]       = useState(false);
   const [saveMsg,  setSaveMsg]      = useState(null);
   const [preview,  setPreview]      = useState(null);
   const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState(null);
+  const [previewDemo, setPreviewDemo] = useState(false);
   const [testing,  setTesting]      = useState(false);
   const [testMsg,  setTestMsg]      = useState(null);
 
-  // Load current settings
-  useEffect(() => {
-    authFetch(`${API}/digest/settings`)
-      .then(r => r.json())
-      .then(d => setSettings({ enabled: true, day_of_week: "sunday", hour: 8, timezone: "UTC", ...d }))
-      .catch(() => setSettings({ enabled: true, day_of_week: "sunday", hour: 8, timezone: "UTC" }))
-      .finally(() => setLoading(false));
+  const loadSettings = useCallback(async () => {
+    setLoading(true);
+    setSettingsError(null);
+
+    try {
+      const response = await authFetch(`${API}/digest/settings`);
+      if (!response.ok) {
+        throw new Error(`Settings request failed (${response.status})`);
+      }
+      const data = await response.json();
+      setSettings({
+        enabled: true,
+        day_of_week: "sunday",
+        hour: 8,
+        timezone: "UTC",
+        ...data,
+      });
+    } catch {
+      setSettings(null);
+      setSettingsError("Digest settings couldn't be loaded. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   async function save() {
     if (!settings) return;
@@ -210,13 +234,22 @@ export default function DigestSettings({ user }) {
   }
 
   async function loadPreview() {
-    setPreviewing(true); setPreview(null);
+    setPreviewing(true);
+    setPreview(null);
+    setPreviewError(null);
+    setPreviewDemo(false);
+
     try {
       const res = await authFetch(`${API}/digest/preview`, { method: "POST" });
-      if (res.ok) setPreview(await res.json());
-      else setPreview(MOCK_PREVIEW);
+      if (!res.ok) throw new Error(`Preview request failed (${res.status})`);
+      setPreview(await res.json());
     } catch {
-      setPreview(MOCK_PREVIEW);
+      if (import.meta.env.DEV) {
+        setPreview(MOCK_PREVIEW);
+        setPreviewDemo(true);
+      } else {
+        setPreviewError("The digest preview couldn't be generated. Check your connection and try again.");
+      }
     } finally {
       setPreviewing(false);
     }
@@ -244,6 +277,18 @@ export default function DigestSettings({ user }) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 13, fontFamily: "var(--font-sans)" }}>
         Loading digest settings…
+      </div>
+    );
+  }
+
+  if (settingsError || !settings) {
+    return (
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: 32 }}>
+        <ErrorMessage
+          title="Digest settings unavailable"
+          detail={settingsError || "No settings were returned by the server."}
+          onRetry={loadSettings}
+        />
       </div>
     );
   }
@@ -383,8 +428,21 @@ export default function DigestSettings({ user }) {
             >{previewing ? "Loading…" : preview ? "Refresh" : "Preview"}</button>
           </div>
 
-          {preview ? (
-            <DigestPreview preview={preview} />
+          {previewError ? (
+            <ErrorMessage
+              title="Preview unavailable"
+              detail={previewError}
+              onRetry={loadPreview}
+            />
+          ) : preview ? (
+            <>
+              {previewDemo && (
+                <div role="status" style={{ color: C.goldMuted, fontSize: 11, marginBottom: 10 }}>
+                  Demo preview — the digest API is unavailable in this development session.
+                </div>
+              )}
+              <DigestPreview preview={preview} />
+            </>
           ) : (
             <div style={{
               border: `1px dashed ${C.border}`, borderRadius: 4,

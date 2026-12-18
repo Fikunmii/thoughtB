@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
-import { SearchSkeleton, EmptyState } from "../components/ErrorBoundary";
+import { SearchSkeleton, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { Input } from "@/components/ui/input";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -114,19 +114,37 @@ export default function Search() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [error, setError] = useState(null);
+  const [demo, setDemo] = useState(false);
   const debounceRef = useRef(null);
 
   const search = useCallback(async (q, m) => {
-    if (!q.trim()) { setResults([]); setSearched(false); return; }
-    setLoading(true); setSearched(true);
+    if (!q.trim()) {
+      setResults([]);
+      setSearched(false);
+      setError(null);
+      setDemo(false);
+      return;
+    }
+
+    setLoading(true);
+    setSearched(true);
+    setError(null);
+    setDemo(false);
+
     try {
       const res = await authFetch(`${API}/search?q=${encodeURIComponent(q)}&mode=${m}`);
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(`Search request failed (${res.status})`);
       const data = await res.json();
       setResults(data.results || []);
     } catch {
-      // Use mock for development
-      setResults(mockSearch(q));
+      if (import.meta.env.DEV) {
+        setResults(mockSearch(q));
+        setDemo(true);
+      } else {
+        setResults([]);
+        setError("Search couldn't be completed. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -200,8 +218,19 @@ export default function Search() {
 
       {/* Results */}
       <div style={{ flex: 1, overflowY: "auto", padding: "20px 32px" }}>
+        {demo && !loading && (
+          <div role="status" style={{ color: C.goldMuted, fontSize: 11, marginBottom: 14 }}>
+            Demo results — the search API is unavailable in this development session.
+          </div>
+        )}
         {loading ? (
           <SearchSkeleton />
+        ) : error ? (
+          <ErrorMessage
+            title="Search unavailable"
+            detail={error}
+            onRetry={() => search(query, mode)}
+          />
         ) : !searched ? (
           <EmptyState icon="⌕" title="Search your inner record"
             subtitle="Find entries by keyword, meaning, or concept. Your full corpus is indexed." />
