@@ -1235,18 +1235,9 @@ export default function ThoughtBiography() {
 
               </div>
             )}
-          </div></Popover>
+          </div>
         </header>
 
-        {isMobile && (
-          <div style={{ padding: "8px 16px", borderBottom: `1px solid ${C.border}` }}>
-            <button onClick={() => setMobileShowList(true)} style={{
-              background: "none", border: `1px solid ${C.border}`, borderRadius: 3,
-              color: C.gold, fontFamily: "inherit", fontSize: 12,
-              cursor: "pointer", padding: "8px 14px", minHeight: 44,
-            }}>← Entries</button>
-          </div>
-        )}
 
         {/* Toolbar */}
         <div className="tb-journal-toolbar" style={{
