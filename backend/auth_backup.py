@@ -62,16 +62,9 @@ load_dotenv(BACKEND_DIR / ".voice-encryption.env")
 
 
 
-NEO4J_URI = os.getenv("NEO4J_URI")
-NEO4J_USER = os.getenv("NEO4J_USER")
-NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
+from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, get_jwt_secret
 
-
-
-SECRET_KEY = os.getenv(
-    "JWT_SECRET_KEY",
-    "change-this-in-production-use-openssl-rand-hex-32"
-)
+SECRET_KEY = get_jwt_secret()
 
 ALGORITHM = "HS256"
 

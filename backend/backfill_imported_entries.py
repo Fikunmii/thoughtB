@@ -8,14 +8,12 @@ Run from backend/:
   NEO4J_URI=... NEO4J_USER=... NEO4J_PASSWORD=... ANTHROPIC_API_KEY=... python3 backfill_imported_entries.py
 """
 import os, sys
-os.environ.setdefault("NEO4J_URI",      "bolt://localhost:7687")
-os.environ.setdefault("NEO4J_USER",     "neo4j")
-os.environ.setdefault("NEO4J_PASSWORD", "")
-
 from neo4j import GraphDatabase
+from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+
 driver = GraphDatabase.driver(
-    os.environ["NEO4J_URI"],
-    auth=(os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
+    NEO4J_URI,
+    auth=(NEO4J_USER, NEO4J_PASSWORD)
 )
 
 # Import from api.py (must be run from backend/)

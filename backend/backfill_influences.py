@@ -6,9 +6,7 @@ import os, json, uuid
 import anthropic
 from neo4j import GraphDatabase
 
-NEO4J_URI      = "neo4j+s://b18adf80.databases.neo4j.io"
-NEO4J_USER     = "b18adf80"
-NEO4J_PASSWORD = "quECs8RUEzmD2bv2YIWyw1cvp5Dq-I953SEOJUoggU8"
+from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
 ANTHROPIC_KEY  = os.getenv("ANTHROPIC_API_KEY")
 
 EXTRACTION_PROMPT = """You are a philosophical analyst reading a journal entry.
