@@ -21,7 +21,6 @@ driver = GraphDatabase.driver(
     NEO4J_URI,
     auth=(NEO4J_USER, NEO4J_PASSWORD)
 )
-)
 
 
 def neo4j_val(v):
