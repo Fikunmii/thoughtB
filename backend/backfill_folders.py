@@ -17,15 +17,9 @@ import types
 from neo4j import GraphDatabase
 import anthropic
 
-NEO4J_URI      = os.getenv("NEO4J_URI")
-NEO4J_USER     = os.getenv("NEO4J_USER")
-NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
-ANTHROPIC_KEY  = os.getenv("ANTHROPIC_API_KEY")
+from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
 
-if not all([NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD]):
-    print("Missing NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD env vars.")
-    sys.exit(1)
-
+ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY")
 driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
 claude = anthropic.Anthropic(api_key=ANTHROPIC_KEY) if ANTHROPIC_KEY else None
 
