@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { authFetch } from "../auth/authService";
 import { Spinner, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { requestTrialPrompt } from "../components/plans";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -88,29 +89,27 @@ function OwnerView({ shares, limit, isPro, subscribed, notice, onCreateShare, on
               fontFamily: "var(--font-sans)", outline: "none",
             }}
           />
-          <select value={role} onChange={e => setRole(e.target.value)} style={{
-            padding: "10px 14px",
-            background: "rgba(15,14,11,0.9)",
-            border: `1px solid ${C.border}`,
-            borderRadius: 3, color: C.text, fontSize: 13,
-            fontFamily: "var(--font-sans)", cursor: "pointer", outline: "none",
-          }}>
-            <option value="reader">Graph only</option>
-            <option value="reader_with_entries">Graph + entry excerpts</option>
-            <option value="annotator">Can add notes</option>
-          </select>
-          <select value={duration} onChange={e => setDuration(+e.target.value)} style={{
-            padding: "10px 14px",
-            background: "rgba(15,14,11,0.9)",
-            border: `1px solid ${C.border}`,
-            borderRadius: 3, color: C.text, fontSize: 13,
-            fontFamily: "var(--font-sans)", cursor: "pointer", outline: "none",
-          }}>
-            <option value={7}>7 days</option>
-            <option value={30}>30 days</option>
-            <option value={90}>90 days</option>
-            <option value={365}>1 year</option>
-          </select>
+          <Select value={role} onValueChange={setRole}>
+            <SelectTrigger className="w-[min(100%,220px)]" style={{ background: C.surface, borderColor: C.border, color: C.text, fontFamily: "var(--font-sans)" }}>
+              <SelectValue placeholder="Choose access" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="reader">Graph only</SelectItem>
+              <SelectItem value="reader_with_entries">Graph + entry excerpts</SelectItem>
+              <SelectItem value="annotator">Can add notes</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={String(duration)} onValueChange={value => setDuration(Number(value))}>
+            <SelectTrigger className="w-[min(100%,150px)]" style={{ background: C.surface, borderColor: C.border, color: C.text, fontFamily: "var(--font-sans)" }}>
+              <SelectValue placeholder="Duration" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">7 days</SelectItem>
+              <SelectItem value="30">30 days</SelectItem>
+              <SelectItem value="90">90 days</SelectItem>
+              <SelectItem value="365">1 year</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <button onClick={handleCreate} disabled={creating || !email.trim() || atLimit} style={{
           padding: "10px 22px",
