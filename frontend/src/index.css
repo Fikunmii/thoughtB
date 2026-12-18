@@ -268,3 +268,26 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
 }
 
 .tb-workspace-modal-wide { width: min(520px, calc(100vw - 32px)) !important; }
+
+
+/* Premium menu motion and item feedback — preserves ThoughtB's gold-on-ink theme. */
+@keyframes tb-menu-enter {
+  from { opacity: 0; transform: translateY(7px) scale(0.985); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.tb-menu-item {
+  border-radius: 8px !important;
+  transition: background-color 140ms ease, color 140ms ease, padding-left 140ms ease, border-color 140ms ease !important;
+}
+.tb-menu-item:hover,
+.tb-menu-item:focus-visible {
+  background: rgba(200,169,110,0.095) !important;
+  color: #e8dcc8 !important;
+  outline: none;
+}
+.tb-menu-item:active { background: rgba(200,169,110,0.15) !important; }
+.tb-account-trigger { transition: background-color 160ms ease, color 160ms ease !important; }
+.tb-account-trigger:hover { background: rgba(180,140,80,0.07) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .tb-menu-item, .tb-account-trigger { transition: none !important; }
+}
