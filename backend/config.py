@@ -46,4 +46,6 @@ def validate_jwt_secret(secret: str) -> str:
 NEO4J_URI = required_env("NEO4J_URI")
 NEO4J_USER = required_env("NEO4J_USER")
 NEO4J_PASSWORD = required_env("NEO4J_PASSWORD")
-JWT_SECRET_KEY = validate_jwt_secret(required_env("JWT_SECRET_KEY"))
+def get_jwt_secret() -> str:
+    """Return a validated JWT signing secret for authentication services."""
+    return validate_jwt_secret(required_env("JWT_SECRET_KEY"))
