@@ -4,6 +4,7 @@ import SplitPane from "../components/SplitPane";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -898,22 +899,25 @@ export default function TeamWorkspace({
                         Declares which region your team's data is processed in. Required by EU/GDPR and enterprise security reviews.
                       </div>
                       <div className="tb-workspace-flex-row" style={{ display:"flex", gap:10 }}>
-                        <select
+                        <Select
                           value={wsSettings.data_region}
-                          onChange={async e => {
-                            const region = e.target.value;
+                          onValueChange={async region => {
                             const res = await authFetch(`${API}/teams/${active.id}/settings/region`, { method:"PUT", body: JSON.stringify({ region }) });
                             const d = await res.json();
                             if (res.ok) { setAdminMsg(`✓ Data region set to ${d.label}`); setWsSettings(s => ({ ...s, data_region: region, data_region_label: d.label })); }
                             else setAdminMsg(typeof d.detail === "string" ? d.detail : d.detail?.message || "Failed");
                             setTimeout(() => setAdminMsg(""), 4000);
                           }}
-                          style={{ flex:1, padding:"9px 14px", background:"#111", border:"1px solid #333", borderRadius:8, color:"#e8d5a3", fontSize:13 }}
                         >
-                          {(wsSettings.available_regions || []).map(r => (
-                            <option key={r.value} value={r.value}>{r.label}</option>
-                          ))}
-                        </select>
+                          <SelectTrigger className="w-full" style={{ background:"#111", borderColor:"#333", color:"#e8d5a3", fontSize:13 }}>
+                            <SelectValue placeholder="Choose data region" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(wsSettings.available_regions || []).map(r => (
+                              <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div style={{ marginTop:8, fontSize:11, color:"#555" }}>
                         Current: <span style={{ color:"#888" }}>{wsSettings.data_region_label}</span>
@@ -927,13 +931,16 @@ export default function TeamWorkspace({
                         <div style={{ fontSize:11, color:"#888", marginBottom:10, lineHeight:1.6 }}>
                           You will become an admin. The new owner will manage billing and workspace settings.
                         </div>
-                        <select value={transferTo} onChange={e => setTransferTo(e.target.value)}
-                          style={{ width:"100%", padding:"9px 14px", background:"#111", border:"1px solid #333", borderRadius:8, color:"#e8d5a3", fontSize:13, marginBottom:10 }}>
-                          <option value="">Select new owner…</option>
-                          {(active.members || []).filter(m => m.id !== active.members.find(x => x.role === "owner")?.id).map(m => (
-                            <option key={m.id} value={m.id}>{m.display_name} ({m.email})</option>
-                          ))}
-                        </select>
+                        <Select value={transferTo} onValueChange={setTransferTo}>
+                          <SelectTrigger className="mb-2.5 w-full" style={{ background:"#111", borderColor:"#333", color:"#e8d5a3", fontSize:13 }}>
+                            <SelectValue placeholder="Select new owner…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(active.members || []).filter(m => m.id !== active.members.find(x => x.role === "owner")?.id).map(m => (
+                              <SelectItem key={m.id} value={String(m.id)}>{m.display_name} ({m.email})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <button disabled={!transferTo} onClick={async () => {
                           if (!window.confirm("Transfer ownership? You will become an admin.")) return;
                           const res = await authFetch(`${API}/teams/${active.id}/settings/transfer`, { method:"PUT", body: JSON.stringify({ new_owner_id: transferTo }) });
