@@ -340,7 +340,7 @@ def get_folder_entries(folder_id: str, current_user: dict = Depends(get_current_
             MATCH (e:Entry)-[:IN_FOLDER]->(f:Folder {id: $id, user_id: $uid})
             OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
             WITH e, collect(c.label)[0..5] AS concepts
-            RETURN e.id AS id, e.content AS content, e.created_at AS created_at,
+            RETURN e.id AS id, e.title AS title, e.content AS content, e.created_at AS created_at,
                    e.emotional_tone AS emotional_tone, e.significance_score AS significance_score,
                    e.word_count AS word_count, concepts
             ORDER BY e.created_at DESC
