@@ -11,7 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Trash2, Plus, Pin, Share2, Copy, Lock, Folder, Archive } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -154,8 +154,6 @@ function injectStyles() {
 export default function ChatPage({ onNavigate }) {
   injectStyles();
   const isMobile = useIsMobile();
-  const [mobileShowList, setMobileShowList] = useState(true);
-
   const [sessions, setSessions] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [renameTarget, setRenameTarget] = useState(null);
@@ -175,7 +173,6 @@ export default function ChatPage({ onNavigate }) {
   const openSession = useCallback(async (id) => {
     setActiveId(id);
     setError("");
-    setMobileShowList(false);
     const r = await authFetch(`${API}/chat/sessions/${id}/messages`);
     setMessages(r.ok ? await r.json() : []);
   }, []);
@@ -213,7 +210,6 @@ export default function ChatPage({ onNavigate }) {
     setSessions((prev) => [s, ...prev]);
     setActiveId(s.id);
     setMessages([]);
-    setMobileShowList(false);
   }
 
   async function removeSession(id) {
@@ -326,103 +322,36 @@ export default function ChatPage({ onNavigate }) {
 
   return (
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
-      {/* ── Session list ─────────────────────────────────────────────────── */}
-      {(!isMobile || mobileShowList) && (
-      <aside className="chat-sidebar" style={{
-        width: isMobile ? "100%" : 240, flexShrink: 0, height: "100%", overflowY: "auto",
-        borderRight: `1px solid ${C.border}`, background: C.surface,
-      }}>
-        <div style={{ padding: 14 }}>
-          <button onClick={newChat} style={{
-            width: "100%", padding: "9px 0", background: C.goldFaint,
-            border: `1px solid ${C.border}`, borderRadius: 3,
-            color: C.gold, fontFamily: "inherit", fontSize: 13,
-            cursor: "pointer", letterSpacing: "0.04em",
-          }}>+ New conversation</button>
-        </div>
-        {sessions.map((s) => (
-          <div
-            key={s.id}
-            className="chat-session"
-            data-active={s.id === activeId ? "true" : "false"}
-            onClick={() => openSession(s.id)}
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between",
-              gap: 8, padding: "10px 14px", cursor: "pointer",
-              background: s.id === activeId ? "rgba(180,140,80,0.1)" : "none",
-              borderLeft: s.id === activeId ? `2px solid ${C.gold}` : "2px solid transparent",
-            }}
-          >
-            <span style={{
-              color: s.id === activeId ? C.gold : C.textMuted, fontSize: 13,
-              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            }}>{s.title}</span>
-            <div className="chat-session-actions" onClick={(e) => e.stopPropagation()}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`Actions for ${s.title || "conversation"}`}
-                    title="Conversation actions"
-                    onClick={(e) => e.stopPropagation()}
-                    style={{
-                      display: "grid", placeItems: "center", width: 30, height: 30,
-                      border: "1px solid transparent", borderRadius: 6,
-                      background: "transparent", color: C.textMuted,
-                      cursor: "pointer", flexShrink: 0,
-                    }}
-                  >
-                    <MoreHorizontal size={17} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  sideOffset={5}
-                  className="w-44 border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
-                    onSelect={() => {
-                      setRenameTarget(s);
-                      setRenameTitle(s.title || "");
-                      setRenameError("");
-                    }}
-                  >
-                    <Pencil size={15} /> Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-[#393328]" />
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
-                    onSelect={() => removeSession(s.id)}
-                  >
-                    <Trash2 size={15} /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        ))}
-        {!loading && sessions.length === 0 && (
-          <div style={{ padding: "0 14px", color: C.textMuted, fontSize: 12 }}>
-            No conversations yet.
-          </div>
-        )}
-      </aside>
-      )}
-
       {/* ── Conversation ─────────────────────────────────────────────────── */}
-      {(!isMobile || !mobileShowList) && (
       <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        {isMobile && (
-          <div style={{ padding: "8px 12px", borderBottom: `1px solid ${C.border}` }}>
-            <button onClick={() => setMobileShowList(true)} style={{
-              background: "none", border: `1px solid ${C.border}`, borderRadius: 3,
-              color: C.gold, fontFamily: "inherit", fontSize: 12,
-              cursor: "pointer", padding: "8px 14px", minHeight: 44,
-            }}>← Conversations</button>
-          </div>
-        )}
+        <div style={{ minHeight: 58, padding: isMobile ? "10px 16px" : "12px 28px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(14,13,10,0.4)" }}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Conversation options" style={{ display: "inline-flex", alignItems: "center", gap: 8, maxWidth: "min(70vw, 520px)", padding: "7px 10px", border: `1px solid ${C.border}`, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessions.find((session) => session.id === activeId)?.title || "New conversation"}</span>
+                <ChevronDown size={15} color={C.textMuted} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={8} className="w-72 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
+              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={newChat}><Plus size={15} /> New conversation</DropdownMenuItem>
+              {sessions.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
+              {sessions.map((session) => <DropdownMenuItem key={session.id} className={`cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] ${session.id === activeId ? "text-[#c8a96e]" : ""}`} onSelect={() => openSession(session.id)}><span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>{session.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
+              {activeId && <>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin <span className="ml-auto text-xs text-[#8f8677]">P</span></DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Share2 size={15} /> Share</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Folder size={15} /> Move to project</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+              </>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <button type="button" onClick={newChat} title="New conversation" aria-label="New conversation" style={{ display: "grid", placeItems: "center", width: 34, height: 34, border: `1px solid ${C.border}`, borderRadius: 7, background: C.goldFaint, color: C.gold, cursor: "pointer" }}><Plus size={17} /></button>
+        </div>
         {quota?.remaining != null && quota.remaining > 0 && (
           <div style={{
             padding: "8px 24px", borderBottom: `1px solid ${C.border}`,
@@ -546,7 +475,6 @@ export default function ChatPage({ onNavigate }) {
           </form>
         )}
       </main>
-      )}
       <Dialog
         open={!!renameTarget}
         onOpenChange={(open) => {
