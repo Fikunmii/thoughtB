@@ -50,6 +50,10 @@ class ChatSessionCreate(BaseModel):
     title: Optional[str] = "New conversation"
 
 
+class ChatSessionRename(BaseModel):
+    title: str
+
+
 class ChatMessageIn(BaseModel):
     content: str
 
@@ -321,6 +325,31 @@ def register_chat_routes(app):
     @app.get("/chat/sessions", tags=["chat"])
     def list_sessions(current_user: dict = Depends(get_current_user)):
         return _list_sessions(current_user["user_id"])
+
+    @app.put("/chat/sessions/{sid}", tags=["chat"])
+    def rename_session(
+        sid: str,
+        body: ChatSessionRename,
+        current_user: dict = Depends(get_current_user),
+    ):
+        uid = current_user["user_id"]
+        title = body.title.strip()
+        if not title:
+            raise HTTPException(status_code=422, detail="Title cannot be empty")
+        if len(title) > 80:
+            raise HTTPException(status_code=422, detail="Title must be 80 characters or fewer")
+
+        _assert_owns_session(uid, sid)
+        with driver.session() as s:
+            record = s.run("""
+                MATCH (:User {id: $uid})-[:HAS_CHAT_SESSION]->(sess:ChatSession {id: $sid})
+                SET sess.title = $title, sess.updated_at = datetime()
+                RETURN sess.id AS id, sess.title AS title
+            """, uid=uid, sid=sid, title=title).single()
+
+        if not record:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return {"status": "updated", "id": record["id"], "title": record["title"]}
 
     @app.get("/chat/sessions/{sid}/messages", tags=["chat"])
     def get_messages(sid: str, current_user: dict = Depends(get_current_user)):

@@ -287,6 +287,7 @@ class CreateEntryRequest(BaseModel):
 class UpdateEntryRequest(BaseModel):
     content: str | None = None
     is_indexed: bool | None = None
+    title: str | None = None
 
 
 @app.post("/entries", tags=["entries"])
@@ -420,13 +421,24 @@ def update_entry(
     current_user: dict = Depends(require_subscription),
 ):
     uid = current_user["user_id"]
+    props = {k: v for k, v in req.dict().items() if v is not None}
+
+    if "title" in props:
+        props["title"] = props["title"].strip()
+        if not props["title"]:
+            raise HTTPException(status_code=422, detail="Title cannot be empty")
+        if len(props["title"]) > 80:
+            raise HTTPException(status_code=422, detail="Title must be 80 characters or fewer")
+
     with driver.session() as s:
-        s.run("""
+        record = s.run("""
             MATCH (e:Entry {id: $id})-[:BELONGS_TO]->(:User {id: $uid})
             SET e += $props
-        """, id=entry_id, uid=uid, props={
-            k: v for k, v in req.dict().items() if v is not None
-        })
+            RETURN e.id AS id
+        """, id=entry_id, uid=uid, props=props).single()
+
+    if not record:
+        raise HTTPException(status_code=404, detail="Entry not found")
     return {"status": "updated"}
 
 

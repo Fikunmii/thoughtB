@@ -2,6 +2,17 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import SplitPane from "../components/SplitPane";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -20,12 +31,148 @@ const css = `
   .tb-save:hover  { background: rgba(200,169,110,0.18) !important; }
   textarea.tb-area:focus { outline: none; border-color: rgba(180,140,80,0.4) !important; }
   .tb-journal-list { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
-  .tb-journal-editor { min-width: 0; }
-  .tb-journal-writing { flex: 1; min-width: 0; overflow: auto; padding: 36px 60px; max-width: 800px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+  .tb-journal-editor {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: #15130f;
+  }
+
+  /* Full-width, full-height journal writing surface */
+  .tb-journal-writing-editing {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: #15130f;
+  }
+
+  .tb-composer-shell {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border: none;
+    border-radius: 0;
+    background: #15130f;
+  }
+
+  .tb-composer-shell:focus-within {
+    background: #15130f;
+    box-shadow: none;
+  }
+
+  .tb-composer-textarea {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 30px 40px 20px;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    resize: none;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  .tb-composer-textarea:focus,
+  .tb-composer-textarea:focus-visible {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Keep the controls anchored at the bottom of the writing surface */
+  .tb-composer-footer {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 14px 24px 20px;
+    border: none;
+    background: #15130f;
+    box-sizing: border-box;
+  }
+
+  .tb-voice-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: rgba(200,169,110,0.12) !important;
+    color: #c8a96e !important;
+    font-size: 17px !important;
+  }
+
+  .tb-voice-button:hover {
+    background: rgba(200,169,110,0.22) !important;
+  }
+
+  .tb-send-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: #c8a96e !important;
+    color: #17140e !important;
+    font-size: 25px !important;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .tb-send-button:hover:not(:disabled) {
+    background: #dfc18a !important;
+    color: #17140e !important;
+  }
+
+  .tb-send-button:disabled {
+    opacity: 0.35;
+  }
+
+  @media (max-width: 768px) {
+    .tb-composer-textarea {
+      padding: 20px 18px 12px;
+    }
+
+    .tb-composer-footer {
+      padding: 12px 16px 16px;
+    }
+  }
+
   .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: 2px; }
   @media (max-width: 768px) {
     .tb-journal-writing { padding: 20px 16px; }
     .tb-journal-toolbar { flex-wrap: wrap; }
+    .tb-composer-shell { min-height: 280px; border-radius: 15px; }
+    .tb-composer-textarea { min-height: 190px; padding: 16px; }
+    .tb-composer-footer { padding: 10px 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .tb-entry, .tb-btn, .tb-save { transition: none !important; }
@@ -55,8 +202,13 @@ function VoiceButton({ onTranscript, disabled }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream, { mimeType: "audio/webm" });
       chunksRef.current = [];
-      mr.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-      mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); sendAudio(); };
+      mr.ondataavailable = e => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        sendAudio();
+      };
       mediaRef.current = mr;
       mr.start(200);
       setRecording(true);
@@ -75,11 +227,19 @@ function VoiceButton({ onTranscript, disabled }) {
 
   async function sendAudio() {
     const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-    if (blob.size < 100) { setProcessing(false); return; }
+    if (blob.size < 100) {
+      setProcessing(false);
+      return;
+    }
+
     const form = new FormData();
     form.append("file", blob, "recording.webm");
+
     try {
-      const res = await authFetch(`${API}/transcribe`, { method: "POST", body: form });
+      const res = await authFetch(`${API}/transcribe`, {
+        method: "POST",
+        body: form,
+      });
       if (!res.ok) throw new Error("Transcription failed");
       const d = await res.json();
       onTranscript(d.text);
@@ -94,29 +254,42 @@ function VoiceButton({ onTranscript, disabled }) {
 
   return (
     <div style={{ position: "relative" }}>
-      <button
-        className="tb-btn"
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="tb-btn tb-voice-button"
         onClick={recording ? stop : start}
         disabled={disabled || processing}
         title={recording ? "Stop recording" : "Record voice entry"}
         style={{
-          padding: "7px 12px", background: "none",
-          border: `1px solid ${recording ? C.red : C.border}`,
-          borderRadius: 3, color: recording ? C.red : C.goldMuted,
-          fontSize: recording ? 13 : 15, cursor: "pointer",
+          padding: "7px 12px",
+          background: "transparent",
+          borderColor: recording ? C.red : C.border,
+          borderRadius: 8,
+          color: recording ? C.red : C.goldMuted,
+          fontSize: recording ? 13 : 15,
           fontFamily: "inherit",
           animation: recording ? "tb-pulse 1.2s ease infinite" : "none",
           transition: "all 0.2s",
         }}
       >
         {label}
-      </button>
+      </Button>
+
       {error && (
         <div style={{
-          position: "absolute", top: "calc(100% + 6px)", right: 0,
-          background: "#1a0e0e", border: `1px solid ${C.red}`,
-          borderRadius: 3, padding: "6px 10px",
-          color: "#e07070", fontSize: 11, whiteSpace: "nowrap", zIndex: 10,
+          position: "absolute",
+          top: "calc(100% + 6px)",
+          right: 0,
+          background: "#1a0e0e",
+          border: `1px solid ${C.red}`,
+          borderRadius: 6,
+          padding: "6px 10px",
+          color: "#e07070",
+          fontSize: 11,
+          whiteSpace: "nowrap",
+          zIndex: 10,
         }}>
           {error}
         </div>
@@ -149,8 +322,9 @@ function fmtDate(raw, opts) {
   if (!d) return "—";
   return d.toLocaleDateString("en-US", opts || { month: "short", day: "numeric", year: "numeric" });
 }
-function EntryItem({ entry, isActive, onClick }) {
+function EntryItem({ entry, isActive, onClick, onRename, onDelete }) {
   const label = fmtDate(entry.created_at);
+  const excerpt = entry.excerpt || entry.content?.slice(0, 100) || "";
 
   return (
     <div
@@ -165,13 +339,61 @@ function EntryItem({ entry, isActive, onClick }) {
         transition: "all 0.15s",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
         <span style={{ color: isActive ? C.gold : C.goldMuted, fontSize: 11, letterSpacing: "0.06em" }}>{label}</span>
-        <span style={{ color: C.textMuted, fontSize: 10 }}>{entry.word_count}w</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ color: C.textMuted, fontSize: 10 }}>{entry.word_count}w</span>
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Journal entry actions"
+                  title="Entry actions"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    display: "grid", placeItems: "center", width: 28, height: 28,
+                    border: "1px solid transparent", borderRadius: 6,
+                    background: "transparent", color: C.textMuted, cursor: "pointer",
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={5}
+                className="w-44 border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <DropdownMenuItem
+                  className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                  onSelect={onRename}
+                >
+                  <Pencil size={15} /> Rename
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem
+                  className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
+                  onSelect={onDelete}
+                >
+                  <Trash2 size={15} /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
       </div>
-      <div style={{ color: C.text, fontSize: 13, lineHeight: 1.5, fontStyle: "italic" }}>
-        {entry.excerpt || entry.content?.slice(0, 100)}…
-      </div>
+      {entry.title ? (
+        <div style={{ color: C.text, fontSize: 13, lineHeight: 1.45, fontWeight: 600, marginBottom: excerpt ? 3 : 0 }}>
+          {entry.title}
+        </div>
+      ) : null}
+      {excerpt && (
+        <div style={{ color: entry.title ? C.textMuted : C.text, fontSize: 13, lineHeight: 1.5, fontStyle: entry.title ? "normal" : "italic" }}>
+          {excerpt}{excerpt.length >= 280 ? "…" : ""}
+        </div>
+      )}
       {entry.concepts?.length > 0 && (
         <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 3 }}>
           {entry.concepts.slice(0, 3).map(c => (
@@ -324,6 +546,10 @@ export default function ThoughtBiography() {
   const [saveResult,   setSaveResult]   = useState(null);  // {concepts, summary}
   const [loading,      setLoading]      = useState(true);
   const [deleting,     setDeleting]     = useState(false);
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [renameTitle,  setRenameTitle]  = useState("");
+  const [renaming,     setRenaming]     = useState(false);
+  const [renameError,  setRenameError]  = useState("");
   const [wordCount,    setWordCount]    = useState(0);
   const [mode,         setMode]         = useState("new"); // new | view
   const textareaRef = useRef(null);
@@ -558,7 +784,8 @@ export default function ThoughtBiography() {
     if (!window.confirm("Delete this entry? This cannot be undone.")) return;
     setDeleting(true);
     try {
-      await authFetch(`${API}/entries/${id}`, { method: "DELETE" });
+      const response = await authFetch(`${API}/entries/${id}`, { method: "DELETE" });
+      if (!response.ok) return;
       await loadEntries();
       await loadFolders();
       if (activeFolderId !== null) await selectFolder(activeFolderId);
@@ -567,6 +794,39 @@ export default function ThoughtBiography() {
       // Keep the current view unchanged if deletion fails.
     }
     finally { setDeleting(false); }
+  }
+
+  async function saveEntryRename(e) {
+    e?.preventDefault();
+    if (!renameTarget || !renameTitle.trim() || renaming) return;
+
+    const title = renameTitle.trim();
+    setRenaming(true);
+    setRenameError("");
+    try {
+      const response = await authFetch(`${API}/entries/${renameTarget.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (!response.ok) {
+        setRenameError("Could not rename this entry.");
+        return;
+      }
+
+      setEntries((prev) => prev.map((entry) =>
+        entry.id === renameTarget.id ? { ...entry, title } : entry
+      ));
+      setFolderEntries((prev) => prev.map((entry) =>
+        entry.id === renameTarget.id ? { ...entry, title } : entry
+      ));
+      setRenameTarget(null);
+      setRenameTitle("");
+    } catch {
+      setRenameError("Could not rename this entry. Check your connection.");
+    } finally {
+      setRenaming(false);
+    }
   }
 
   function handleVoiceTranscript(text) {
@@ -695,6 +955,12 @@ export default function ThoughtBiography() {
                 entry={entry}
                 isActive={entry.id === activeId}
                 onClick={() => openEntry(entry)}
+                onRename={() => {
+                  setRenameTarget(entry);
+                  setRenameTitle(entry.title || "");
+                  setRenameError("");
+                }}
+                onDelete={() => deleteEntry(entry.id)}
               />
             ))
           )}
@@ -830,28 +1096,13 @@ export default function ThoughtBiography() {
                 {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
                 {wordCount > 0 && <span style={{ marginLeft: 10, color: C.goldMuted }}>{wordCount} words</span>}
               </span>
-              <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
-              <button
-                className="tb-btn tb-save"
-                onClick={saveEntry}
-                disabled={saving || !draft.trim()}
-                style={{
-                  padding: "6px 18px", background: C.goldFaint,
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: draft.trim() ? C.gold : C.textMuted,
-                  fontSize: 11, letterSpacing: "0.1em",
-                  cursor: draft.trim() ? "pointer" : "default",
-                  fontFamily: "inherit", transition: "all 0.2s",
-                }}
-              >
-                {saving ? "Saving…" : "Save  ⌘↵"}
-              </button>
+
             </>
           )}
         </div>
 
         {/* Textarea / view */}
-        <div className="tb-journal-writing">
+        <div className={`tb-journal-writing ${mode !== "view" ? "tb-journal-writing-editing" : ""}`}>
           {mode === "view" ? (
             openEntryLoading ? (
               <div style={{ color: C.textMuted, fontSize: 14 }}>Loading…</div>
@@ -865,25 +1116,37 @@ export default function ThoughtBiography() {
               </div>
             )
           ) : (
-            <textarea
-              ref={textareaRef}
-              className="tb-area"
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
-              }
-              style={{
-                width: "100%", height: "100%", minHeight: 400,
-                background: "none", border: `1px solid ${C.border}`,
-                borderRadius: 3, padding: "20px 24px",
-                color: C.text, fontSize: 17, lineHeight: 1.9,
-                fontFamily: "'EB Garamond', Georgia, serif",
-                resize: "none", boxSizing: "border-box",
-                transition: "border-color 0.2s",
-              }}
-            />
+            <div className="tb-composer-shell">
+              <Textarea
+                ref={textareaRef}
+                className="tb-area tb-composer-textarea border-0 rounded-none bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0"
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
+                }
+                style={{
+                  color: C.text, fontSize: 17, lineHeight: 1.9,
+                  fontFamily: "'EB Garamond', Georgia, serif",
+                  caretColor: C.gold,
+                }}
+              />
+              <div className="tb-composer-footer">
+                <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
+                <Button
+                  type="button"
+                  variant="default"
+                  className="tb-send-button"
+                  onClick={saveEntry}
+                  disabled={saving || !draft.trim()}
+                  aria-label={saving ? "Saving entry" : "Save entry"}
+                  title={saving ? "Saving entry" : "Save entry"}
+                >
+                  {saving ? "…" : "↑"}
+                </Button>
+              </div>
+            </div>
           )}
         </div>
 
@@ -923,6 +1186,50 @@ export default function ThoughtBiography() {
       </div>
       )}
       </SplitPane>
+
+      <Dialog
+        open={!!renameTarget}
+        onOpenChange={(open) => {
+          if (!open && !renaming) {
+            setRenameTarget(null);
+            setRenameError("");
+          }
+        }}
+      >
+        <DialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rename journal entry</DialogTitle>
+            <DialogDescription className="text-[#a69a85]">
+              Give this entry a short title. Its original writing will remain unchanged.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveEntryRename} className="space-y-4">
+            <input
+              autoFocus
+              maxLength={80}
+              value={renameTitle}
+              onChange={(e) => setRenameTitle(e.target.value)}
+              placeholder="Entry title"
+              aria-label="Journal entry title"
+              className="h-10 w-full rounded-md border border-[#393328] bg-[#100f0c] px-3 text-sm text-[#e8dcc8] outline-none focus:border-[#c8a96e]"
+            />
+            {renameError && <p className="text-sm text-red-400">{renameError}</p>}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={renaming}
+                onClick={() => setRenameTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={renaming || !renameTitle.trim()}>
+                {renaming ? "Saving…" : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

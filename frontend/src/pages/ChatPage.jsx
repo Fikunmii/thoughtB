@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -27,19 +38,104 @@ const css = `
   .chat-main { min-height:0; }
   .chat-messages { min-height:0; overscroll-behavior:contain; }
   .chat-message { max-width:min(70%, 760px); overflow-wrap:anywhere; }
-  .chat-composer { align-items:flex-end; }
+  .chat-composer { align-items:center; }
+  .chat-composer-shell {
+    display:flex;
+    align-items:flex-end;
+    gap:12px;
+    width:100%;
+    max-width:900px;
+    margin:0 auto;
+    padding:10px 12px 10px 18px;
+    background:rgba(232,220,200,0.045);
+    border:1px solid rgba(180,140,80,0.24);
+    border-radius:24px;
+    box-shadow:0 4px 24px rgba(0,0,0,0.12);
+    transition:border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .chat-composer-shell:focus-within {
+    border-color:rgba(200,169,110,0.58);
+    background:rgba(232,220,200,0.06);
+    box-shadow:0 0 0 3px rgba(200,169,110,0.055);
+  }
+  .chat-composer-shell textarea {
+    display:block;
+    flex:1;
+    width:100%;
+    min-width:0;
+    min-height:26px;
+    max-height:180px;
+    padding:5px 0;
+    overflow-y:auto;
+    resize:none;
+    background:transparent;
+    border:0;
+    outline:none;
+    color:#e8dcc8;
+    font:inherit;
+    font-size:14px;
+    line-height:1.6;
+  }
+  .chat-composer-shell textarea,
+  .chat-composer-shell textarea:focus,
+  .chat-composer-shell textarea:focus-visible {
+    border:0 !important;
+    outline:none !important;
+    box-shadow:none !important;
+    background:transparent !important;
+    border-radius:0 !important;
+  }
+  .chat-send-button {
+    display:grid;
+    place-items:center;
+    flex:0 0 38px;
+    width:38px;
+    height:38px;
+    padding:0;
+    border:1px solid rgba(200,169,110,0.4);
+    border-radius:50%;
+    background:rgba(200,169,110,0.14);
+    color:#c8a96e;
+    font-size:22px;
+    line-height:1;
+    cursor:pointer;
+    transition:background .2s ease, transform .2s ease, opacity .2s ease;
+  }
+  .chat-send-button:not(:disabled):hover {
+    background:rgba(200,169,110,0.28);
+    transform:translateY(-1px);
+  }
+  .chat-send-button:disabled {
+    opacity:.35;
+    cursor:default;
+  }
   .chat-layout button:focus-visible,
   .chat-layout textarea:focus-visible {
     outline:2px solid #c8a96e;
     outline-offset:2px;
   }
   .chat-session { transition:background 0.15s ease; }
+  .chat-session-actions { opacity:0; transition:opacity 0.15s ease; }
+  .chat-session:hover .chat-session-actions,
+  .chat-session:focus-within .chat-session-actions,
+  .chat-session[data-active="true"] .chat-session-actions { opacity:1; }
+  @media (max-width:768px) {
+    .chat-session-actions { opacity:1; }
+  }
   @media (max-width:768px) {
     .chat-messages { padding:20px 16px !important; }
     .chat-message { max-width:88% !important; }
     .chat-composer { gap:8px !important; padding:12px 14px !important; }
     .chat-composer textarea { min-width:0; min-height:44px; }
     .chat-composer button { min-height:44px; padding-left:14px !important; padding-right:14px !important; }
+    .chat-composer-shell .chat-send-button {
+      flex-basis:44px;
+      width:44px;
+      height:44px;
+      min-height:44px;
+      padding:0 !important;
+      border-radius:50%;
+    }
   }
   @media (prefers-reduced-motion:reduce) {
     .chat-bubble,.chat-session,.chat-cursor { animation:none !important; transition:none !important; }
@@ -62,6 +158,10 @@ export default function ChatPage({ onNavigate }) {
 
   const [sessions, setSessions] = useState([]);
   const [activeId, setActiveId] = useState(null);
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState("");
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -116,14 +216,46 @@ export default function ChatPage({ onNavigate }) {
     setMobileShowList(false);
   }
 
-  async function removeSession(id, e) {
-    e.stopPropagation();
-    await authFetch(`${API}/chat/sessions/${id}`, { method: "DELETE" });
+  async function removeSession(id) {
+    const response = await authFetch(`${API}/chat/sessions/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setError("Could not delete this conversation.");
+      return;
+    }
     const rest = sessions.filter((s) => s.id !== id);
     setSessions(rest);
     if (activeId === id) {
       if (rest.length) openSession(rest[0].id);
       else { setActiveId(null); setMessages([]); }
+    }
+  }
+
+  async function saveSessionRename(e) {
+    e?.preventDefault();
+    if (!renameTarget || !renameTitle.trim() || renaming) return;
+
+    const title = renameTitle.trim();
+    setRenaming(true);
+    setRenameError("");
+    try {
+      const response = await authFetch(`${API}/chat/sessions/${renameTarget.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (!response.ok) {
+        setRenameError("Could not rename this conversation.");
+        return;
+      }
+      setSessions((prev) => prev.map((session) =>
+        session.id === renameTarget.id ? { ...session, title } : session
+      ));
+      setRenameTarget(null);
+      setRenameTitle("");
+    } catch {
+      setRenameError("Could not rename this conversation. Check your connection.");
+    } finally {
+      setRenaming(false);
     }
   }
 
@@ -212,6 +344,7 @@ export default function ChatPage({ onNavigate }) {
           <div
             key={s.id}
             className="chat-session"
+            data-active={s.id === activeId ? "true" : "false"}
             onClick={() => openSession(s.id)}
             style={{
               display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -224,14 +357,50 @@ export default function ChatPage({ onNavigate }) {
               color: s.id === activeId ? C.gold : C.textMuted, fontSize: 13,
               whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
             }}>{s.title}</span>
-            <button
-              onClick={(e) => removeSession(s.id, e)}
-              title="Delete conversation"
-              style={{
-                background: "none", border: "none", color: "rgba(200,169,110,0.3)",
-                cursor: "pointer", fontSize: 14, flexShrink: 0,
-              }}
-            >×</button>
+            <div className="chat-session-actions" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Actions for ${s.title || "conversation"}`}
+                    title="Conversation actions"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      display: "grid", placeItems: "center", width: 30, height: 30,
+                      border: "1px solid transparent", borderRadius: 6,
+                      background: "transparent", color: C.textMuted,
+                      cursor: "pointer", flexShrink: 0,
+                    }}
+                  >
+                    <MoreHorizontal size={17} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={5}
+                  className="w-44 border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
+                    onSelect={() => {
+                      setRenameTarget(s);
+                      setRenameTitle(s.title || "");
+                      setRenameError("");
+                    }}
+                  >
+                    <Pencil size={15} /> Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="bg-[#393328]" />
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
+                    onSelect={() => removeSession(s.id)}
+                  >
+                    <Trash2 size={15} /> Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         ))}
         {!loading && sessions.length === 0 && (
@@ -339,32 +508,84 @@ export default function ChatPage({ onNavigate }) {
           </div>
         ) : (
           <form className="chat-composer" onSubmit={handleSend} style={{
-            display: "flex", gap: 10, padding: "16px 28px",
+            display: "flex", width: "100%", boxSizing: "border-box",
+            padding: isMobile ? "12px 14px" : "16px 28px",
             borderTop: `1px solid ${C.border}`,
           }}>
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-              placeholder="Ask about your thinking…"
-              rows={2}
-              disabled={streaming}
-              style={{
-                flex: 1, resize: "none", background: "rgba(232,220,200,0.03)",
-                border: `1px solid ${C.border}`, borderRadius: 4, padding: "10px 12px",
-                color: C.text, fontFamily: "inherit", fontSize: 14, outline: "none",
-              }}
-            />
-            <button type="submit" disabled={streaming || !input.trim()} style={{
-              padding: "0 20px", background: streaming || !input.trim() ? "rgba(200,169,110,0.08)" : C.goldFaint,
-              border: `1px solid ${C.border}`, borderRadius: 4,
-              color: streaming || !input.trim() ? "rgba(200,169,110,0.3)" : C.gold,
-              fontFamily: "inherit", fontSize: 13, cursor: streaming || !input.trim() ? "default" : "pointer",
-            }}>Send</button>
+            <div className="chat-composer-shell">
+              <Textarea
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder="Ask about your thinking…"
+                rows={1}
+                disabled={streaming}
+                aria-label="Message"
+                className="min-h-[26px] max-h-[180px] flex-1 resize-none border-0 rounded-none bg-transparent p-0 shadow-none outline-none ring-0 focus-visible:border-0 focus-visible:ring-0"
+              />
+              <Button
+                className="chat-send-button"
+                type="submit"
+                disabled={streaming || !input.trim()}
+                aria-label="Send message"
+                title="Send message"
+                size="icon-lg"
+              >
+                ↑
+              </Button>
+            </div>
           </form>
         )}
       </main>
       )}
+      <Dialog
+        open={!!renameTarget}
+        onOpenChange={(open) => {
+          if (!open && !renaming) {
+            setRenameTarget(null);
+            setRenameError("");
+          }
+        }}
+      >
+        <DialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rename conversation</DialogTitle>
+            <DialogDescription className="text-[#a69a85]">
+              Choose a clear name so you can find this conversation later.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveSessionRename} className="space-y-4">
+            <input
+              autoFocus
+              maxLength={80}
+              value={renameTitle}
+              onChange={(e) => setRenameTitle(e.target.value)}
+              placeholder="Conversation name"
+              aria-label="Conversation name"
+              className="h-10 w-full rounded-md border border-[#393328] bg-[#100f0c] px-3 text-sm text-[#e8dcc8] outline-none focus:border-[#c8a96e]"
+            />
+            {renameError && <p className="text-sm text-red-400">{renameError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={renaming}
+                onClick={() => setRenameTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={renaming || !renameTitle.trim()}>
+                {renaming ? "Saving…" : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
