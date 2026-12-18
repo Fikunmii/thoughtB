@@ -378,15 +378,16 @@ export default function TeamWorkspace({
   }, [createSignal]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Load workspace detail when active changes
+  // Load workspace detail when active workspace ID changes
+  const activeId = active?.id;
   useEffect(() => {
-    if (!active) return;
-    const wid = active.id;
+    if (!activeId) return;
+    const wid = activeId;
     authFetch(`${API}/teams/${wid}`).then(r => r.ok ? r.json() : null).then(d => d && setActive(d));
     authFetch(`${API}/teams/${wid}/decisions`).then(r => r.ok ? r.json() : []).then(setDecisions);
     authFetch(`${API}/teams/${wid}/tensions`).then(r => r.ok ? r.json() : []).then(setTensions);
     authFetch(`${API}/teams/${wid}/brief`).then(r => r.ok ? r.json() : null).then(setBrief);
-  }, [active?.id]);
+  }, [activeId]);
 
   const handleCreated = useCallback(ws => {
     setWorkspaces(prev => [...(prev || []), ws]);
