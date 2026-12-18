@@ -288,10 +288,22 @@ function Label({ children }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function TeamWorkspace({ user, onNavigate }) {
+export default function TeamWorkspace({
+  user, onNavigate,
+  embedded = false,            // true when the account menu / sidebar owns workspace navigation
+  workspaces: workspacesProp,  // list from the app shell (embedded mode)
+  workspaceId,                 // selected workspace (embedded mode)
+  tab: externalTab,            // requested tab (embedded mode)
+  onTabChange,
+  createSignal = 0,            // bump to open the "new workspace" dialog
+  onWorkspacesChanged,
+  onWorkspaceCreated,
+  onWorkspaceRemoved,
+}) {
   const isMobile = useIsMobile();
-  const [mobileShowList, setMobileShowList] = useState(true);
-  const [workspaces, setWorkspaces]     = useState(null);
+  const [mobileShowList, setMobileShowList] = useState(!embedded);
+  const [workspacesState, setWorkspaces] = useState(null);
+  const workspaces = embedded ? (workspacesProp ?? workspacesState) : workspacesState;
   const [active, setActive]             = useState(null); // selected workspace detail
   const [decisions, setDecisions]       = useState([]);
   const [tensions, setTensions]         = useState([]);
@@ -318,8 +330,27 @@ export default function TeamWorkspace({ user, onNavigate }) {
 
   // Load workspace list
   useEffect(() => {
+    if (embedded) return;
     authFetch(`${API}/teams/me`).then(r => r.ok ? r.json() : []).then(setWorkspaces);
-  }, []);
+  }, [embedded]);
+
+  // Embedded: follow the workspace chosen in the account menu / sidebar.
+  useEffect(() => {
+    if (!embedded || !workspaceId) return;
+    if (active?.id === workspaceId) return;
+    const ws = (workspaces || []).find(w => w.id === workspaceId);
+    if (ws) { setActive(ws); setActivity(null); setAuditLog(null); setWsSettings(null); setChatHistory([]); setTab(externalTab || "overview"); }
+  }, [embedded, workspaceId, workspaces]);
+
+  // Embedded: apply the tab chosen in the menu.
+  useEffect(() => {
+    if (embedded && externalTab && externalTab !== tab) switchTab(externalTab);
+  }, [embedded, externalTab, active?.id]);
+
+  // Embedded: the "New workspace" menu item.
+  useEffect(() => {
+    if (createSignal > 0) setShowCreate(true);
+  }, [createSignal]);
 
   // Load workspace detail when active changes
   useEffect(() => {
@@ -335,7 +366,9 @@ export default function TeamWorkspace({ user, onNavigate }) {
     setWorkspaces(prev => [...(prev || []), ws]);
     setShowCreate(false);
     setActive(ws);
-  }, []);
+    onWorkspaceCreated?.(ws);
+    onWorkspacesChanged?.();
+  }, [onWorkspacesChanged, onWorkspaceCreated]);
 
   async function handleDecisionSaved() {
     const wid = active.id;
@@ -363,6 +396,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
 
   function switchTab(id) {
     setTab(id);
+    onTabChange?.(id);
     if (id === "admin" && active) loadAdminData(active.id);
   }
 
@@ -624,7 +658,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                         <button onClick={async () => {
                           if (!window.confirm(`Delete "${active.name}" permanently? This cannot be undone.`)) return;
                           const res = await authFetch(`${API}/teams/${active.id}`, { method:"DELETE" });
-                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); }
+                          if (res.ok) { setActive(null); setWorkspaces(ws => (ws || []).filter(w => w.id !== active.id)); onWorkspaceRemoved?.(active.id); onWorkspacesChanged?.(); }
                         }} style={{ padding:"8px 18px", background:"#1a0a0a", border:"1px solid #4a1a1a", borderRadius:8, color:"#e05c5c", fontSize:12, cursor:"pointer" }}>
                           Delete workspace
                         </button>
@@ -644,14 +678,14 @@ export default function TeamWorkspace({ user, onNavigate }) {
   return (
     <div style={{ display:"flex", height:"100%", overflow:"hidden" }}>
       <SplitPane id="team" disabled={isMobile} defaultSize={220} minSize={180} maxSize={400}
-        left={(!isMobile || mobileShowList) && (
+        left={!embedded && (!isMobile || mobileShowList) && (
       <div style={{ width:"100%", height:"100%", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
         <div style={{ padding:"0 16px 12px", fontSize:10, color:"#555", letterSpacing:"0.12em", textTransform:"uppercase" }}>Workspaces</div>
         {(workspaces || []).map(ws => (
           <button key={ws.id} onClick={() => { setActive(ws); setTab("overview"); setMobileShowList(false); }}
             style={{ width:"100%", padding:"10px 16px", background: active?.id === ws.id ? "#1e1e1e" : "transparent", border:"none", textAlign:"left", cursor:"pointer", borderLeft: active?.id === ws.id ? "2px solid #c8a96e" : "2px solid transparent" }}>
             <div style={{ fontSize:13, color:"#e8d5a3", fontWeight:500 }}>{ws.name}</div>
-            <div style={{ fontSize:10, color:"#666", marginTop:2, textTransform:"capitalize" }}>{ws.role}</div>
+            {ws.role !== "member" && <div style={{ fontSize:10, color:"#666", marginTop:2, textTransform:"capitalize" }}>{ws.role}</div>}
           </button>
         ))}
         <button onClick={() => setShowCreate(true)} style={{ width:"100%", padding:"10px 16px", background:"transparent", border:"none", textAlign:"left", cursor:"pointer", color:"#666", fontSize:12, marginTop:4 }}>
@@ -661,15 +695,15 @@ export default function TeamWorkspace({ user, onNavigate }) {
         )}
       >
       {/* Main content */}
-      {(!isMobile || !mobileShowList) && (
+      {(embedded || !isMobile || !mobileShowList) && (
       <div style={{ flex:1, minWidth:0, width:"100%", boxSizing:"border-box", overflowY:"auto", padding:isMobile ? 16 : 32 }}>
-        {isMobile && (
+        {isMobile && !embedded && (
           <button onClick={() => setMobileShowList(true)} style={{ display:"inline-flex", alignItems:"center", gap:8, marginBottom:16, padding:"8px 12px", background:"transparent", border:"1px solid #333", borderRadius:8, color:"#c8a96e", fontSize:12, cursor:"pointer" }}>
             ← Workspaces
           </button>
         )}
         {!active ? (
-          <div style={{ color:"#555", fontSize:14, marginTop:60, textAlign:"center" }}>Select a workspace</div>
+          <div style={{ color:"#555", fontSize:14, marginTop:60, textAlign:"center" }}>{embedded ? "Loading workspace…" : "Select a workspace"}</div>
         ) : (
           <>
             {/* Header */}
@@ -712,7 +746,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                           <div style={{ fontSize:13, color:"#e8d5a3" }}>{m.display_name}</div>
                           <div style={{ fontSize:11, color:"#666" }}>{m.email}</div>
                         </div>
-                        <div style={{ fontSize:11, color:"#666", textTransform:"capitalize", background:"#1a1a1a", padding:"3px 10px", borderRadius:20 }}>{m.role}</div>
+                        {active.role !== "member" && <div style={{ fontSize:11, color:"#666", textTransform:"capitalize", background:"#1a1a1a", padding:"3px 10px", borderRadius:20 }}>{m.role}</div>}
                       </div>
                     ))}
                   </div>

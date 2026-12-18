@@ -237,6 +237,11 @@ def get_workspace(workspace_id: str, current_user: dict = Depends(get_current_us
                    count(DISTINCT d) AS decisions
         """, wid=workspace_id).single()
 
+    # Plain members never see anyone's role (their own role is still returned above for UI gating).
+    if mem["role"] == "member":
+        for m in members:
+            m.pop("role", None)
+
     return {
         "id": workspace_id,
         "name": mem["name"],
