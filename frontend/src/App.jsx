@@ -4,6 +4,7 @@ import { AuthStorage, authFetch } from "./auth/authService";
 import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
 import SplitPane from "./components/SplitPane";
+import AccountMenu, { WORKSPACE_TABS, isAdminRole } from "./components/AccountMenu";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
 
@@ -51,6 +52,11 @@ const APP_SHELL_STYLES = `
     background: rgba(200,169,110,0.065) !important;
     color: rgba(232,220,200,0.88) !important;
   }
+  .tb-menu-item { outline: none; transition: background 120ms ease, color 120ms ease; }
+  .tb-menu-item:hover:not([data-active="true"]), .tb-menu-item:focus-visible { background: rgba(200,169,110,0.08) !important; color: rgba(232,220,200,0.92) !important; }
+  .tb-account-trigger { outline: none; }
+  .tb-account-trigger:hover { background: rgba(200,169,110,0.06) !important; }
+  .tb-account-trigger:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: -2px; }
   .tb-nav-item:focus-visible,
   .tb-shell-control:focus-visible,
   .tb-quick-link:focus-visible {
@@ -76,7 +82,7 @@ const APP_SHELL_STYLES = `
     .tb-sidebar-shell { border-right: 1px solid rgba(200,169,110,0.22); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tb-nav-item, .tb-shell-control, .tb-quick-link, .tb-drawer-backdrop { transition: none !important; animation: none !important; }
+    .tb-nav-item, .tb-menu-item, .tb-shell-control, .tb-quick-link, .tb-drawer-backdrop { transition: none !important; animation: none !important; }
   }
 `;
 
@@ -84,7 +90,7 @@ const APP_SHELL_STYLES = `
 
 const NAV = [
   { id: "home", label: "Home", icon: "⌂", shortcut: "H", group: "main" },
-  { id: "billing", label: "Upgrade", icon: "✦", shortcut: "U", group: "settings" },
+  { id: "billing", label: "Upgrade", icon: "✦", shortcut: "U", group: "account" },
   { id: "journal", label: "Journal", icon: "✦", shortcut: "J", group: "main" },
   { id: "chat", label: "Chat", icon: "☰", shortcut: "K", group: "main" },
   { id: "graph", label: "Graph", icon: "◉", shortcut: "G", group: "explore" },
@@ -95,25 +101,25 @@ const NAV = [
   { id: "biography", label: "Biography", icon: "≡", shortcut: "B", group: "reflect" },
   { id: "search", label: "Search", icon: "⌕", shortcut: "S", group: "tools" },
   { id: "reminders", label: "Reminders", icon: "◑", shortcut: "R", group: "tools" },
-  { id: "export", label: "Export", icon: "↗", shortcut: "E", group: "tools" },
-  { id: "share", label: "Shared Access", icon: "⊕", shortcut: null, group: "tools" },
-  { id: "email", label: "Email Capture", icon: "@", shortcut: null, group: "settings" },
-  { id: "team", label: "Team Workspace", icon: "⬡", shortcut: null, group: "settings" },
-  { id: "digest", label: "Weekly Digest", icon: "✉", shortcut: null, group: "settings" },
-  { id: "import", label: "Import Data", icon: "⇩", shortcut: null, group: "settings" },
+  { id: "export", label: "Export", icon: "↗", shortcut: "E", group: "account" },
+  { id: "share", label: "Shared Access", icon: "⊕", shortcut: null, group: "account" },
+  { id: "email", label: "Email Capture", icon: "@", shortcut: null, group: "account" },
+  { id: "team", label: "Workspace", icon: "⬡", shortcut: null, group: "account" },
+  { id: "digest", label: "Weekly Digest", icon: "✉", shortcut: null, group: "account" },
+  { id: "import", label: "Import Data", icon: "⇩", shortcut: null, group: "account" },
 ];
 
 const GROUPS = [
+  { id: "workspace", label: "Workspace" },
   { id: "main", label: "Main" },
   { id: "explore", label: "Explore" },
   { id: "reflect", label: "Reflect" },
   { id: "tools", label: "Tools" },
-  { id: "settings", label: "Settings" },
 ];
 
 // ── View router ────────────────────────────────────────────────────────────────
 
-function ViewRouter({ view, user, onNavigate }) {
+function ViewRouter({ view, user, onNavigate, team }) {
   const props = { user, onNavigate };
 
   switch (view) {
@@ -169,7 +175,7 @@ function ViewRouter({ view, user, onNavigate }) {
       return <Billing {...props} />;
 
     case "team":
-      return <TeamWorkspace {...props} />;
+      return <TeamWorkspace {...props} {...team} />;
 
     default:
       return <Dashboard {...props} />;
@@ -202,6 +208,16 @@ export default function App() {
   });
 
   const [sub, setSub] = useState(null);
+  const [workspaces, setWorkspaces] = useState(null);
+  const [activeWsId, setActiveWsId] = useState(() => {
+    try {
+      return localStorage.getItem("tb-active-workspace");
+    } catch {
+      return null;
+    }
+  });
+  const [teamTab, setTeamTab] = useState("overview");
+  const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
   const toggleSidebar = () => {
@@ -291,6 +307,34 @@ export default function App() {
       .catch(() => {});
   }, [authed, activeView]);
 
+  // ── Workspaces ──────────────────────────────────────────────────────────────
+
+  const loadWorkspaces = useCallback(() => {
+    authFetch(`${API}/teams/me`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => setWorkspaces(Array.isArray(rows) ? rows : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!authed) return;
+    loadWorkspaces();
+  }, [authed, activeView, loadWorkspaces]);
+
+  // Keep the selected workspace valid: fall back to the first one when it disappears.
+  useEffect(() => {
+    if (!workspaces || !workspaces.length) return;
+    if (!workspaces.some((w) => w.id === activeWsId)) setActiveWsId(workspaces[0].id);
+  }, [workspaces, activeWsId]);
+
+  useEffect(() => {
+    try {
+      if (activeWsId) localStorage.setItem("tb-active-workspace", activeWsId);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [activeWsId]);
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -330,6 +374,11 @@ export default function App() {
   }
 
   function handleLogout() {
+    try {
+      localStorage.removeItem("tb-active-workspace");
+    } catch {
+      /* ignore */
+    }
     AuthStorage.clear();
     setAuthed(false);
     setUser(null);
@@ -344,7 +393,31 @@ export default function App() {
   const teamOnly = !!(sub?.team_member && !sub.subscribed && sub.trial_eligible !== false);
   const allowed = (id) => !teamOnly || id === "team" || id === "billing";
   const view = allowed(activeView) ? activeView : "team";
-  const currentNav = NAV.find((n) => n.id === view);
+  const activeWs = (workspaces || []).find((w) => w.id === activeWsId) || (workspaces || [])[0] || null;
+  const wsRole = activeWs?.role;
+
+  // Sidebar entries for a workspace-only member (everyone else reaches these from the account menu).
+  const wsNavItems = WORKSPACE_TABS.filter((t) => !t.adminOnly || isAdminRole(wsRole)).map((t) => ({
+    id: `ws-${t.tab}`,
+    tab: t.tab,
+    label: t.label,
+    icon: t.icon,
+    shortcut: null,
+    group: "workspace",
+  }));
+
+  const openWorkspace = (tab = "overview") => {
+    setTeamTab(tab);
+    navigate("team");
+  };
+  const selectWorkspace = (id) => {
+    setActiveWsId(id);
+    openWorkspace("overview");
+  };
+  const currentNav =
+    view === "team" && activeWs
+      ? { icon: "⬡", label: activeWs.name }
+      : NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
   const sidebarCollapsed = isMobile ? false : collapsed;
@@ -489,7 +562,12 @@ export default function App() {
           }}
         >
           {GROUPS.map((group) => {
-            const items = NAV.filter((n) => n.group === group.id && allowed(n.id));
+            const items =
+              group.id === "workspace"
+                ? teamOnly
+                  ? wsNavItems
+                  : []
+                : NAV.filter((n) => n.group === group.id && allowed(n.id));
             if (!items.length) return null;
 
             return (
@@ -509,7 +587,9 @@ export default function App() {
                 )}
 
                 {items.map((item) => {
-                  const active = view === item.id;
+                  const active = item.tab
+                    ? view === "team" && teamTab === item.tab
+                    : view === item.id;
                   const badge = badgeCounts[item.id];
 
                   return (
@@ -518,7 +598,7 @@ export default function App() {
                       data-active={active ? "true" : "false"}
                       aria-current={active ? "page" : undefined}
                       key={item.id}
-                      onClick={() => navigate(item.id)}
+                      onClick={() => (item.tab ? openWorkspace(item.tab) : navigate(item.id))}
                       title={
                         sidebarCollapsed
                           ? `${item.label}${
@@ -673,26 +753,24 @@ export default function App() {
             </div>
           )}
 
-          <button
-            onClick={handleLogout}
-            title={sidebarCollapsed ? "Sign out" : ""}
-            style={{
-              width: "100%",
-              padding: sidebarCollapsed ? "12px 0" : "10px 18px",
-              minHeight: 44,
-              background: "none",
-              border: "none",
-              borderTop: "1px solid rgba(180,140,80,0.1)",
-              color: "rgba(200,169,110,0.3)",
-              fontSize: sidebarCollapsed ? 14 : 11,
-              letterSpacing: sidebarCollapsed ? 0 : "0.1em",
-              textAlign: sidebarCollapsed ? "center" : "left",
-              cursor: "pointer",
-              fontFamily: "inherit",
+          <AccountMenu
+            user={user}
+            sub={sub}
+            workspaces={workspaces}
+            activeWorkspaceId={activeWs?.id}
+            activeView={view}
+            workspaceTab={teamTab}
+            teamOnly={teamOnly}
+            collapsed={sidebarCollapsed}
+            onOpenView={navigate}
+            onOpenWorkspace={openWorkspace}
+            onSelectWorkspace={selectWorkspace}
+            onCreateWorkspace={() => {
+              setCreateSignal((n) => n + 1);
+              openWorkspace("overview");
             }}
-          >
-            {sidebarCollapsed ? "⊗" : "Sign out"}
-          </button>
+            onLogout={handleLogout}
+          />
         </div>
       </div>
 
@@ -948,6 +1026,21 @@ export default function App() {
                 view={view}
                 user={user}
                 onNavigate={navigate}
+                team={{
+                  embedded: true,
+                  workspaces,
+                  workspaceId: activeWs?.id,
+                  tab: teamTab,
+                  onTabChange: setTeamTab,
+                  createSignal,
+                  onWorkspacesChanged: loadWorkspaces,
+                  onWorkspaceCreated: (ws) => {
+                    setWorkspaces((prev) => [...(prev || []).filter((w) => w.id !== ws.id), ws]);
+                    setActiveWsId(ws.id);
+                  },
+                  onWorkspaceRemoved: (id) =>
+                    setWorkspaces((prev) => (prev || []).filter((w) => w.id !== id)),
+                }}
               />
             </Suspense>
           </ErrorBoundary>
