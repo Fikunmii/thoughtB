@@ -8,10 +8,10 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogDescription,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Pencil, Trash2 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -34,7 +34,48 @@ const css = `
   .chat-composer textarea::placeholder { color: rgba(232,220,200,0.3); }
   .chat-cursor { animation: chat-blink 1s step-end infinite; }
   .chat-layout { width:100%; min-width:0; min-height:0; overflow:hidden; }
-  .chat-sidebar { min-width:0; }
+  .tb-chat-title-trigger {
+    display:flex; align-items:center; gap:9px;
+    max-width:min(520px,70vw); padding:8px 11px;
+    border:1px solid transparent; border-radius:9px;
+    background:transparent; color:#e8dcc8;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .tb-chat-title-trigger:hover,
+  .tb-chat-title-trigger[data-state="open"] {
+    background:rgba(232,220,200,.055);
+    border-color:rgba(180,140,80,.2);
+  }
+  .tb-chat-title-trigger span {
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .tb-chat-title-trigger svg { flex-shrink:0; color:rgba(232,220,200,.55); }
+  .tb-chat-title-menu {
+    width:min(340px,calc(100vw - 24px));
+    max-height:min(440px,70vh); overflow-y:auto; padding:7px;
+    border:1px solid rgba(180,140,80,.22); border-radius:13px;
+    background:rgba(25,23,17,.98); color:#e8dcc8;
+    box-shadow:0 18px 55px rgba(0,0,0,.48);
+    backdrop-filter:blur(18px);
+  }
+  .tb-chat-title-menu [role="menuitem"] {
+    min-height:38px; gap:10px; border-radius:7px;
+    color:#e8dcc8; cursor:pointer;
+  }
+  .tb-chat-title-menu [role="menuitem"]:focus {
+    background:rgba(200,169,110,.12); color:#f1e5d1;
+  }
+  .tb-chat-recent-title {
+    display:block; padding:9px 9px 5px;
+    color:rgba(232,220,200,.42); font-size:11px;
+    letter-spacing:.07em; text-transform:uppercase;
+  }
+  .tb-chat-recent-name {
+    min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .tb-chat-title-trigger,.tb-chat-title-menu { transition:none; animation:none; }
+  }
   .chat-main { min-height:0; }
   .chat-messages { min-height:0; overscroll-behavior:contain; }
   .chat-message { max-width:min(70%, 760px); overflow-wrap:anywhere; }
@@ -154,7 +195,6 @@ function injectStyles() {
 export default function ChatPage({ onNavigate }) {
   injectStyles();
   const isMobile = useIsMobile();
-  const [mobileShowList, setMobileShowList] = useState(true);
 
   const [sessions, setSessions] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -168,6 +208,7 @@ export default function ChatPage({ onNavigate }) {
   const [quota, setQuota] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const activeSession = sessions.find((session) => session.id === activeId);
   const bottomRef = useRef(null);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
@@ -175,7 +216,6 @@ export default function ChatPage({ onNavigate }) {
   const openSession = useCallback(async (id) => {
     setActiveId(id);
     setError("");
-    setMobileShowList(false);
     const r = await authFetch(`${API}/chat/sessions/${id}/messages`);
     setMessages(r.ok ? await r.json() : []);
   }, []);
@@ -213,7 +253,6 @@ export default function ChatPage({ onNavigate }) {
     setSessions((prev) => [s, ...prev]);
     setActiveId(s.id);
     setMessages([]);
-    setMobileShowList(false);
   }
 
   async function removeSession(id) {
@@ -326,103 +365,68 @@ export default function ChatPage({ onNavigate }) {
 
   return (
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
-      {/* ── Session list ─────────────────────────────────────────────────── */}
-      {(!isMobile || mobileShowList) && (
-      <aside className="chat-sidebar" style={{
-        width: isMobile ? "100%" : 240, flexShrink: 0, height: "100%", overflowY: "auto",
-        borderRight: `1px solid ${C.border}`, background: C.surface,
-      }}>
-        <div style={{ padding: 14 }}>
-          <button onClick={newChat} style={{
-            width: "100%", padding: "9px 0", background: C.goldFaint,
-            border: `1px solid ${C.border}`, borderRadius: 3,
-            color: C.gold, fontFamily: "inherit", fontSize: 13,
-            cursor: "pointer", letterSpacing: "0.04em",
-          }}>+ New conversation</button>
-        </div>
-        {sessions.map((s) => (
-          <div
-            key={s.id}
-            className="chat-session"
-            data-active={s.id === activeId ? "true" : "false"}
-            onClick={() => openSession(s.id)}
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between",
-              gap: 8, padding: "10px 14px", cursor: "pointer",
-              background: s.id === activeId ? "rgba(180,140,80,0.1)" : "none",
-              borderLeft: s.id === activeId ? `2px solid ${C.gold}` : "2px solid transparent",
-            }}
-          >
-            <span style={{
-              color: s.id === activeId ? C.gold : C.textMuted, fontSize: 13,
-              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            }}>{s.title}</span>
-            <div className="chat-session-actions" onClick={(e) => e.stopPropagation()}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`Actions for ${s.title || "conversation"}`}
-                    title="Conversation actions"
-                    onClick={(e) => e.stopPropagation()}
-                    style={{
-                      display: "grid", placeItems: "center", width: 30, height: 30,
-                      border: "1px solid transparent", borderRadius: 6,
-                      background: "transparent", color: C.textMuted,
-                      cursor: "pointer", flexShrink: 0,
-                    }}
-                  >
-                    <MoreHorizontal size={17} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  sideOffset={5}
-                  className="w-44 border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]"
-                    onSelect={() => {
-                      setRenameTarget(s);
-                      setRenameTitle(s.title || "");
-                      setRenameError("");
-                    }}
-                  >
-                    <Pencil size={15} /> Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-[#393328]" />
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
-                    onSelect={() => removeSession(s.id)}
-                  >
-                    <Trash2 size={15} /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        ))}
-        {!loading && sessions.length === 0 && (
-          <div style={{ padding: "0 14px", color: C.textMuted, fontSize: 12 }}>
-            No conversations yet.
-          </div>
-        )}
-      </aside>
-      )}
-
-      {/* ── Conversation ─────────────────────────────────────────────────── */}
-      {(!isMobile || !mobileShowList) && (
+      {/* ── Conversation ─────────────────────────────────────────────── */}
       <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        {isMobile && (
-          <div style={{ padding: "8px 12px", borderBottom: `1px solid ${C.border}` }}>
-            <button onClick={() => setMobileShowList(true)} style={{
-              background: "none", border: `1px solid ${C.border}`, borderRadius: 3,
-              color: C.gold, fontFamily: "inherit", fontSize: 12,
-              cursor: "pointer", padding: "8px 14px", minHeight: 44,
-            }}>← Conversations</button>
-          </div>
-        )}
+        <header style={{
+          display: "flex", alignItems: "center",
+          minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
+          borderBottom: `1px solid ${C.border}`, flexShrink: 0,
+        }}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="tb-chat-title-trigger"
+                aria-label="Choose conversation">
+                <span>{activeSession?.title || "New conversation"}</span>
+                <ChevronDown size={16} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={8}
+              className="tb-chat-title-menu">
+              <DropdownMenuItem onSelect={() => { void newChat(); }}>
+                <Plus size={16} /> New conversation
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#393328]" />
+              <span className="tb-chat-recent-title">Recent conversations</span>
+              {sessions.slice(0, 30).map((session) => (
+                <DropdownMenuItem key={session.id}
+                  onSelect={() => {
+                    if (session.id !== activeId) void openSession(session.id);
+                  }}>
+                  <span className="tb-chat-recent-name">
+                    {session.title || "Untitled conversation"}
+                  </span>
+                  {session.id === activeId && (
+                    <span style={{ color: C.gold, fontSize: 11, marginLeft: "auto" }}>
+                      Current
+                    </span>
+                  )}
+                </DropdownMenuItem>
+              ))}
+              {!loading && sessions.length === 0 && (
+                <div style={{ padding: "10px 9px", color: C.textMuted, fontSize: 12 }}>
+                  No conversations yet.
+                </div>
+              )}
+              {activeSession && (
+                <>
+                  <DropdownMenuSeparator className="bg-[#393328]" />
+                  <DropdownMenuItem onSelect={() => {
+                    setRenameTarget(activeSession);
+                    setRenameTitle(activeSession.title || "");
+                    setRenameError("");
+                  }}>
+                    <Pencil size={15} /> Rename conversation
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-red-400 focus:bg-red-950/40 focus:text-red-300"
+                    onSelect={() => { void removeSession(activeId); }}>
+                    <Trash2 size={15} /> Delete conversation
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
         {quota?.remaining != null && quota.remaining > 0 && (
           <div style={{
             padding: "8px 24px", borderBottom: `1px solid ${C.border}`,
@@ -546,7 +550,6 @@ export default function ChatPage({ onNavigate }) {
           </form>
         )}
       </main>
-      )}
       <Dialog
         open={!!renameTarget}
         onOpenChange={(open) => {
@@ -556,14 +559,17 @@ export default function ChatPage({ onNavigate }) {
           }
         }}
       >
-        <DialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Rename conversation</DialogTitle>
-            <DialogDescription className="text-[#a69a85]">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-[440px] gap-5 rounded-xl border border-[#393328] bg-[#191711] p-6 text-[#e8dcc8] sm:max-w-[440px]">
+          <DialogHeader className="gap-2">
+            <DialogTitle className="text-lg font-semibold">
+              Rename conversation
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-[#a69a85]">
               Choose a clear name so you can find this conversation later.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={saveSessionRename} className="space-y-4">
+
+          <form onSubmit={saveSessionRename} className="flex w-full flex-col gap-5">
             <input
               autoFocus
               maxLength={80}
@@ -571,18 +577,31 @@ export default function ChatPage({ onNavigate }) {
               onChange={(e) => setRenameTitle(e.target.value)}
               placeholder="Conversation name"
               aria-label="Conversation name"
-              className="h-10 w-full rounded-md border border-[#393328] bg-[#100f0c] px-3 text-sm text-[#e8dcc8] outline-none focus:border-[#c8a96e]"
+              className="box-border h-11 w-full rounded-lg border border-[#393328] bg-[#100f0c] px-3.5 text-sm text-[#e8dcc8] outline-none transition-colors placeholder:text-[#746b5d] focus:border-[#c8a96e] focus:ring-1 focus:ring-[#c8a96e]/30"
             />
-            {renameError && <p className="text-sm text-red-400">{renameError}</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={renaming}
-                onClick={() => setRenameTarget(null)}>
+
+            {renameError && (
+              <p className="text-sm text-red-400">{renameError}</p>
+            )}
+
+            <div className="flex w-full items-center justify-end gap-3 border-t border-[#393328] pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={renaming}
+                onClick={() => setRenameTarget(null)}
+                className="h-10 min-w-[96px] rounded-lg border-[#514635] bg-transparent px-4 text-sm text-[#d4c6ae] hover:bg-[#292319] hover:text-[#f0e4d0]"
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={renaming || !renameTitle.trim()}>
+              <Button
+                type="submit"
+                disabled={renaming || !renameTitle.trim()}
+                className="h-10 min-w-[120px] rounded-lg bg-[#c8a96e] px-4 text-sm font-semibold text-[#17130d] hover:bg-[#d6b77c] disabled:opacity-50"
+              >
                 {renaming ? "Saving…" : "Save changes"}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
