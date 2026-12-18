@@ -3,7 +3,6 @@ import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -1059,17 +1058,17 @@ export default function ThoughtBiography() {
           minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
           borderBottom: `1px solid ${C.border}`, flexShrink: 0,
         }}>
-          <Popover open={showBrowsePanel} onOpenChange={setShowBrowsePanel}>
-            <PopoverTrigger asChild>
-              <button type="button" className="tb-journal-title-trigger"
-                aria-label="Open journal navigation">
-                <span>{archiveView ? "Archived entries" : activeEntry?.title || "New entry"}</span>
-                <ChevronDown size={16} />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" sideOffset={8}
-              className="w-auto overflow-hidden border border-[#393328] bg-[#191711] p-0 text-[#e8dcc8] shadow-2xl"
-              style={{ maxWidth: "calc(100vw - 24px)" }}>
+          <div style={{ position: "relative" }}>
+            <button type="button" className="tb-journal-title-trigger"
+              aria-label="Open journal navigation"
+              aria-expanded={showBrowsePanel}
+              onClick={() => setShowBrowsePanel(value => !value)}>
+              <span>{archiveView ? "Archived entries" : activeEntry?.title || "New entry"}</span>
+              <ChevronDown size={16} />
+            </button>
+            {showBrowsePanel && (
+              <div className="tb-journal-title-menu" role="dialog" aria-label="Browse journal entries"
+                style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, zIndex: 1000, width: "min(440px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)", padding: 0 }}>
               <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, color: C.goldMuted, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
                 Browse your journal
               </div>
@@ -1233,8 +1232,10 @@ export default function ThoughtBiography() {
           )}
         </div>
       </div>
-            </PopoverContent>
-          </Popover>
+
+              </div>
+            )}
+          </div></Popover>
         </header>
 
         {isMobile && (
