@@ -43,7 +43,7 @@ function injectCSS() {
 // ── Step indicator ─────────────────────────────────────────────────────────────
 function StepDots({ current, total }) {
   return (
-    <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 48 }}>
+    <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: "clamp(24px, 6vh, 48px)" }}>
       {Array.from({ length: total }).map((_, i) => (
         <div key={i} style={{
           width: i === current ? 24 : 8, height: 8,
@@ -114,6 +114,7 @@ function StepWelcome({ user, onNext }) {
 
       <button className="ob-btn" onClick={onNext} style={{
         padding: "15px 40px",
+        minHeight: 44,
         background: T.goldFaint,
         border: `1px solid rgba(200,169,110,0.4)`,
         borderRadius: 3,
@@ -163,8 +164,8 @@ function StepWriteEntry({ onNext }) {
     }}>
       <div style={{ marginBottom: 28 }}>
         <h2 style={{
-          fontFamily: T.serif, fontWeight: 300, fontSize: 28,
-          color: T.cream, marginBottom: 8,
+          fontFamily: T.serif, fontWeight: 300, fontSize: "clamp(24px, 4vw, 28px)",
+          color: T.cream, lineHeight: 1.2, marginBottom: 8,
         }}>
           Write your first entry
         </h2>
@@ -180,10 +181,10 @@ function StepWriteEntry({ onNext }) {
         border: `1px solid ${T.border}`,
         borderLeft: `3px solid rgba(200,169,110,0.4)`,
         borderRadius: 3,
-        display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16,
+        display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, minWidth: 0,
       }}>
         <div style={{
-          color: T.creamMuted, fontSize: 15, fontFamily: T.serif, fontStyle: "italic", lineHeight: 1.6,
+          color: T.creamMuted, fontSize: 15, fontFamily: T.serif, fontStyle: "italic", lineHeight: 1.6, minWidth: 0, flex: "1 1 220px", overflowWrap: "anywhere",
           opacity: promptVisible ? 1 : 0,
           transition: "opacity 0.3s",
         }}>
@@ -192,7 +193,7 @@ function StepWriteEntry({ onNext }) {
         <button onClick={cyclePrompt} style={{
           background: "none", border: "none",
           color: T.goldMuted, fontSize: 18, cursor: "pointer",
-          flexShrink: 0, padding: "0 4px",
+          flexShrink: 0, minWidth: 44, minHeight: 44, padding: "0 8px",
           transition: "color 0.2s",
         }} title="Try a different prompt">↻</button>
       </div>
@@ -206,7 +207,8 @@ function StepWriteEntry({ onNext }) {
         rows={10}
         style={{
           width: "100%", boxSizing: "border-box",
-          padding: "20px 22px",
+          padding: "clamp(14px, 3vw, 20px) clamp(14px, 3.5vw, 22px)",
+          minHeight: 220,
           background: "rgba(15,14,11,0.9)",
           border: `1px solid ${T.border}`,
           borderRadius: 3,
@@ -220,8 +222,8 @@ function StepWriteEntry({ onNext }) {
 
       {/* Footer */}
       <div style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        marginTop: 16,
+        display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center",
+        gap: 12, marginTop: 16,
       }}>
         <div style={{ color: T.creamMuted, fontSize: 13 }}>
           <span style={{ color: ready ? "#8aba8a" : T.goldMuted, transition: "color 0.3s" }}>
@@ -233,6 +235,7 @@ function StepWriteEntry({ onNext }) {
         </div>
         <button className="ob-btn" onClick={() => onNext(text)} disabled={!ready} style={{
           padding: "12px 28px",
+          minHeight: 44,
           background: ready ? T.goldFaint : "rgba(180,140,80,0.04)",
           border: `1px solid ${ready ? "rgba(200,169,110,0.4)" : "rgba(180,140,80,0.12)"}`,
           borderRadius: 3,
@@ -319,8 +322,8 @@ function StepProcessing({ text, onNext }) {
     }}>
       <div style={{ textAlign: "center", marginBottom: 48 }}>
         <h2 style={{
-          fontFamily: T.serif, fontWeight: 300, fontSize: 28,
-          color: T.cream, marginBottom: 10,
+          fontFamily: T.serif, fontWeight: 300, fontSize: "clamp(24px, 4vw, 28px)",
+          color: T.cream, lineHeight: 1.2, marginBottom: 10,
         }}>
           Building your first graph entry
         </h2>
@@ -337,7 +340,7 @@ function StepProcessing({ text, onNext }) {
           return (
             <div key={step.id} style={{
               display: "flex", alignItems: "center", gap: 14,
-              padding: "14px 18px",
+              minWidth: 0, padding: "14px clamp(12px, 3vw, 18px)",
               background: complete ? "rgba(120,180,120,0.07)" : active ? T.goldFaint : "rgba(180,140,80,0.02)",
               border: `1px solid ${complete ? "rgba(120,180,120,0.2)" : active ? "rgba(180,140,80,0.3)" : T.border}`,
               borderRadius: 3,
@@ -375,7 +378,7 @@ function StepProcessing({ text, onNext }) {
               {/* Label */}
               <span style={{
                 color: complete ? "#8aba8a" : active ? T.gold : T.creamMuted,
-                fontSize: 14, fontFamily: T.body,
+                fontSize: 14, fontFamily: T.body, lineHeight: 1.5, minWidth: 0, overflowWrap: "anywhere",
                 transition: "color 0.3s",
               }}>
                 {step.label}
@@ -485,8 +488,8 @@ function StepReveal({ result, onDone }) {
       {/* Header */}
       <div style={{ textAlign: "center", marginBottom: 40 }}>
         <h2 style={{
-          fontFamily: T.serif, fontWeight: 300, fontSize: 30,
-          color: T.cream, marginBottom: 12,
+          fontFamily: T.serif, fontWeight: 300, fontSize: "clamp(25px, 4vw, 30px)",
+          color: T.cream, lineHeight: 1.2, marginBottom: 12,
         }}>
           Your graph has <em style={{ color: T.gold, fontStyle: "italic" }}>begun.</em>
         </h2>
@@ -497,7 +500,7 @@ function StepReveal({ result, onDone }) {
 
       {/* Graph preview */}
       <div style={{
-        height: 260, marginBottom: 32,
+        height: "clamp(200px, 34vw, 260px)", marginBottom: 32,
         border: `1px solid ${T.border}`,
         borderRadius: 4,
         background: "rgba(12,11,8,0.9)",
@@ -632,11 +635,12 @@ export default function Onboarding({ user, onComplete }) {
 
   return (
     <div style={{
-      minHeight: "100vh",
+      minHeight: "100dvh",
+      boxSizing: "border-box",
       background: T.bg,
       display: "flex", flexDirection: "column",
       alignItems: "center", justifyContent: "center",
-      padding: "80px 24px 48px",
+      padding: "calc(80px + env(safe-area-inset-top, 0px)) 16px calc(72px + env(safe-area-inset-bottom, 0px))",
       fontFamily: T.body,
       position: "relative",
     }}>
@@ -648,14 +652,14 @@ export default function Onboarding({ user, onComplete }) {
 
       {/* Logo */}
       <div style={{
-        position: "fixed", top: 24, left: "50%", transform: "translateX(-50%)",
+        position: "fixed", top: "calc(12px + env(safe-area-inset-top, 0px))", left: "50%", transform: "translateX(-50%)",
         color: T.gold, fontFamily: "'Cormorant Garamond',Georgia,serif",
         fontStyle: "italic", fontSize: 18, letterSpacing: "0.04em",
       }}>
         Thought Biography
       </div>
 
-      <div style={{ width: "100%", maxWidth: 720, position: "relative", zIndex: 1 }}>
+      <div style={{ width: "100%", maxWidth: 720, minWidth: 0, position: "relative", zIndex: 1 }}>
         <StepDots current={step} total={TOTAL_STEPS} />
 
         {step === 0 && <StepWelcome   user={user}    onNext={() => setStep(1)} />}
@@ -667,11 +671,11 @@ export default function Onboarding({ user, onComplete }) {
       {/* Skip link for returning users */}
       {step < 2 && (
         <button onClick={onComplete} style={{
-          position: "fixed", bottom: 24,
+          position: "fixed", bottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
           background: "none", border: "none",
           color: "rgba(200,169,110,0.25)", fontSize: 12,
           cursor: "pointer", fontFamily: T.body,
-          letterSpacing: "0.08em",
+          letterSpacing: "0.08em", minHeight: 44, padding: "8px 12px", whiteSpace: "nowrap",
           transition: "color 0.2s",
         }}
         onMouseEnter={e => e.target.style.color = T.goldMuted}
