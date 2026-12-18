@@ -34,6 +34,23 @@ body { background: #0f0e0b; overscroll-behavior: none; -webkit-text-size-adjust:
   --tb-safe-right:  env(safe-area-inset-right, 0px);
   --tb-safe-bottom: env(safe-area-inset-bottom, 0px);
   --tb-safe-left:   env(safe-area-inset-left, 0px);
+
+  /* ThoughtB brand tokens — shared foundation for shadcn and custom UI. */
+  --tb-canvas: #0f0e0b;
+  --tb-surface: #15130f;
+  --tb-surface-raised: #1b1812;
+  --tb-foreground: #e8dcc8;
+  --tb-muted-foreground: rgba(200,169,110,0.58);
+  --tb-brand-gold: #c8a96e;
+  --tb-brand-ink: #17130b;
+  --tb-secondary: #29251d;
+  --tb-muted: #211e17;
+  --tb-accent: #342d20;
+  --tb-border: rgba(180,140,80,0.18);
+  --tb-input: rgba(180,140,80,0.25);
+  --tb-destructive: #e07070;
+  --tb-sidebar: #0c0b09;
+  --tb-sidebar-foreground: #e8dcc8;
 }
 
 /* ── Utility classes (opt-in, don't affect anything unless applied) ─────────── */
@@ -145,37 +162,39 @@ body { background: #0f0e0b; overscroll-behavior: none; -webkit-text-size-adjust:
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: var(--tb-canvas);
+  --foreground: var(--tb-foreground);
+  --card: var(--tb-surface);
+  --card-foreground: var(--tb-foreground);
+  --popover: var(--tb-surface-raised);
+  --popover-foreground: var(--tb-foreground);
+  --primary: var(--tb-brand-gold);
+  --primary-foreground: var(--tb-brand-ink);
+  --secondary: var(--tb-secondary);
+  --secondary-foreground: var(--tb-foreground);
+  --muted: var(--tb-muted);
+  --muted-foreground: var(--tb-muted-foreground);
+  --accent: var(--tb-accent);
+  --accent-foreground: var(--tb-foreground);
+  --destructive: var(--tb-destructive);
+  --border: var(--tb-border);
+  --input: var(--tb-input);
+  --ring: var(--tb-brand-gold);
+  --chart-1: #c8a96e;
+  --chart-2: #9e875d;
+  --chart-3: #b8a58a;
+  --chart-4: #6e8f7a;
+  --chart-5: #a87575;
+  --radius: 0.625rem;
+  --sidebar: var(--tb-sidebar);
+  --sidebar-foreground: var(--tb-sidebar-foreground);
+  --sidebar-primary: var(--tb-brand-gold);
+  --sidebar-primary-foreground: var(--tb-brand-ink);
+  --sidebar-accent: var(--tb-accent);
+  --sidebar-accent-foreground: var(--tb-foreground);
+  --sidebar-border: var(--tb-border);
+  --sidebar-ring: var(--tb-brand-gold);
 }
 
 @layer base {
