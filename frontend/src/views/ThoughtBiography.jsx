@@ -12,7 +12,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MoreHorizontal, Pencil, Trash2, ChevronDown, Plus, Folder } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, ChevronDown, Plus, Folder, Pin, Share2, Copy, Lock, Archive } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -886,11 +886,15 @@ export default function ThoughtBiography() {
               {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (entry.id === activeId ? "text-[#c8a96e]" : "")} onSelect={() => openEntry(entry)}><span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>{entry.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
               {activeEntry && <>
                 <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin</DropdownMenuItem>
                 <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { setRenameTarget(activeEntry); setRenameTitle(activeEntry.title || ""); setRenameError(""); }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
+                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setShowPublish(true)}><Share2 size={15} /> Share</DropdownMenuItem>}
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-[#393328]" />
                 <div className="px-2 py-1 text-xs uppercase tracking-wider text-[#8f8677]">Move to folder</div>
                 {folders.map((folder) => <DropdownMenuItem key={folder.id} className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={async () => { const response = await authFetch(`${API}/folders/${folder.id}/entries/${activeEntry.id}`, { method: "POST" }); if (response.ok) { await loadFolders(); if (activeFolderId !== null) await selectFolder(activeFolderId); } }}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
-                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setShowPublish(true)}>Share to team</DropdownMenuItem>}
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-[#393328]" />
                 <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => deleteEntry(activeEntry.id)}><Trash2 size={15} /> Delete</DropdownMenuItem>
               </>}
