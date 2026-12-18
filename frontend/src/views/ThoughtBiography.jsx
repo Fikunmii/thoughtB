@@ -60,7 +60,7 @@ function VoiceButton({ onTranscript, disabled }) {
       mediaRef.current = mr;
       mr.start(200);
       setRecording(true);
-    } catch (e) {
+    } catch {
       setError("Microphone access denied.");
     }
   }
@@ -83,7 +83,7 @@ function VoiceButton({ onTranscript, disabled }) {
       if (!res.ok) throw new Error("Transcription failed");
       const d = await res.json();
       onTranscript(d.text);
-    } catch (e) {
+    } catch {
       setError("Transcription failed. Try typing instead.");
     } finally {
       setProcessing(false);
@@ -312,7 +312,7 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function ThoughtBiography({ user, onNavigate }) {
+export default function ThoughtBiography() {
   injectStyles();
   const isMobile = useIsMobile();
   const [mobileShowList, setMobileShowList] = useState(true);
@@ -375,7 +375,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
         body: JSON.stringify({ name }),
       });
       if (res.ok) await loadFolders();
-    } catch {}
+    } catch {
+      // Keep the current view unchanged if the request fails.
+    }
   }
 
   async function dismissSuggestion(id, permanent) {
@@ -386,7 +388,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
         body: JSON.stringify({ permanent }),
       });
       setSuggestions(prev => prev.filter(s => s.id !== id));
-    } catch {}
+    } catch {
+      // Keep the current view unchanged if the request fails.
+    }
   }
 
   async function renameFolder(id, name) {
@@ -397,7 +401,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
         body: JSON.stringify({ name }),
       });
       await loadFolders();
-    } catch {}
+    } catch {
+      // Keep the current view unchanged if the request fails.
+    }
   }
 
   async function deleteFolderHandler(id) {
@@ -406,7 +412,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
       await authFetch(`${API}/folders/${id}`, { method: "DELETE" });
       if (activeFolderId === id) setActiveFolderId(null);
       await loadFolders();
-    } catch {}
+    } catch {
+      // Keep the current view unchanged if the request fails.
+    }
   }
 
   async function createFolder() {
@@ -422,7 +430,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
         setCreatingFolder(false);
         await loadFolders();
       }
-    } catch {}
+    } catch {
+      // Keep the current view unchanged if the request fails.
+    }
   }
 
   // Load entry list
@@ -434,7 +444,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
         const d = await res.json();
         setEntries(d.entries || []);
       }
-    } catch (e) { /* offline — keep empty */ }
+    } catch {
+      // Offline — keep the current empty-list fallback.
+    }
     finally { setLoading(false); }
   }, []);
 
@@ -535,7 +547,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
       if (activeFolderId !== null) await selectFolder(activeFolderId);
       // Stay in the textarea so writer can keep going
       setTimeout(() => setSaveResult(null), 6000);
-    } catch (e) {
+    } catch {
       setSaveResult({ error: "Save failed — check connection." });
     } finally {
       setSaving(false);
@@ -551,7 +563,9 @@ export default function ThoughtBiography({ user, onNavigate }) {
       await loadFolders();
       if (activeFolderId !== null) await selectFolder(activeFolderId);
       startNew();
-    } catch (e) { /* silent */ }
+    } catch {
+      // Keep the current view unchanged if deletion fails.
+    }
     finally { setDeleting(false); }
   }
 

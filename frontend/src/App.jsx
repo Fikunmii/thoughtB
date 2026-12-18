@@ -4,7 +4,8 @@ import { AuthStorage, authFetch } from "./auth/authService";
 import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
 import SplitPane from "./components/SplitPane";
-import AccountMenu, { WORKSPACE_TABS, isAdminRole } from "./components/AccountMenu";
+import AccountMenu from "./components/AccountMenu";
+import { WORKSPACE_TABS, isAdminRole } from "./components/workspace-tabs";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
 
@@ -241,6 +242,13 @@ export default function App() {
   const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // Keep the selected workspace valid without a corrective state update.
+  const effectiveActiveWsId = workspaces?.length
+    ? (workspaces.some((w) => w.id === activeWsId)
+        ? activeWsId
+        : workspaces[0].id)
+    : activeWsId;
+
   useEffect(() => {
     if (document.getElementById("tb-app-shell-styles")) return;
     const style = document.createElement("style");
@@ -249,10 +257,23 @@ export default function App() {
     document.head.appendChild(style);
   }, []);
 
-  // Close the mobile drawer automatically if the viewport grows back to desktop
+  // Close the drawer when the viewport crosses into desktop mode.
   useEffect(() => {
-    if (!isMobile) setDrawerOpen(false);
-  }, [isMobile]);
+    const mediaQuery = window.matchMedia("(max-width: 768px)");
+    const handleBreakpointChange = (event) => {
+      if (!event.matches) setDrawerOpen(false);
+    };
+
+    mediaQuery.addEventListener
+      ? mediaQuery.addEventListener("change", handleBreakpointChange)
+      : mediaQuery.addListener(handleBreakpointChange);
+
+    return () => {
+      mediaQuery.removeEventListener
+        ? mediaQuery.removeEventListener("change", handleBreakpointChange)
+        : mediaQuery.removeListener(handleBreakpointChange);
+    };
+  }, []);
 
   // ── Health check ────────────────────────────────────────────────────────────
 
@@ -321,19 +342,15 @@ export default function App() {
     loadWorkspaces();
   }, [authed, activeView, loadWorkspaces]);
 
-  // Keep the selected workspace valid: fall back to the first one when it disappears.
-  useEffect(() => {
-    if (!workspaces || !workspaces.length) return;
-    if (!workspaces.some((w) => w.id === activeWsId)) setActiveWsId(workspaces[0].id);
-  }, [workspaces, activeWsId]);
-
   useEffect(() => {
     try {
-      if (activeWsId) localStorage.setItem("tb-active-workspace", activeWsId);
+      if (effectiveActiveWsId) {
+        localStorage.setItem("tb-active-workspace", effectiveActiveWsId);
+      }
     } catch {
       /* storage unavailable */
     }
-  }, [activeWsId]);
+  }, [effectiveActiveWsId]);
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
 
@@ -393,7 +410,9 @@ export default function App() {
   const teamOnly = !!(sub?.team_member && !sub.subscribed && sub.trial_eligible !== false);
   const allowed = (id) => !teamOnly || id === "team" || id === "billing";
   const view = allowed(activeView) ? activeView : "team";
-  const activeWs = (workspaces || []).find((w) => w.id === activeWsId) || (workspaces || [])[0] || null;
+  const activeWs = (workspaces || []).find(
+    (w) => w.id === effectiveActiveWsId
+  ) || (workspaces || [])[0] || null;
   const wsRole = activeWs?.role;
 
   // Sidebar entries for a workspace-only member (everyone else reaches these from the account menu).

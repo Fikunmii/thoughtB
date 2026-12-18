@@ -136,9 +136,6 @@ export default function Root() {
   const [authMode, setAuthMode] = useState("register");
   const [user, setUser] = useState(AuthStorage.getUser());
 
-  // Track whether the CTA was clicked.
-  const [showAuth, setShowAuth] = useState(false);
-
   const [pendingPlan, setPendingPlan] = useState(null);
 
   // ── Stripe session confirmation ────────────────────────────────────────────
@@ -181,14 +178,12 @@ export default function Root() {
     }
 
     setAuthMode("register");
-    setShowAuth(true);
     setScene("auth");
   }
 
   function handleSignIn() {
     // Nav "sign in" — go to login mode.
     setAuthMode("login");
-    setShowAuth(true);
     setScene("auth");
   }
 
@@ -263,7 +258,6 @@ export default function Root() {
     localStorage.removeItem("tb_onboarded");
 
     setUser(null);
-    setShowAuth(false);
     setScene("landing");
   }
 

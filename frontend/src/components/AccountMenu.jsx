@@ -1,19 +1,6 @@
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-
-// Workspace pages, in the order they appear. `adminOnly` pages show for admins and owners.
-export const WORKSPACE_TABS = [
-  { tab: "overview", label: "Overview", icon: "⬡" },
-  { tab: "entries", label: "Shared entries", icon: "◈" },
-  { tab: "decisions", label: "Decisions", icon: "✦" },
-  { tab: "tensions", label: "Tensions", icon: "⟷" },
-  { tab: "chat", label: "Ask the org", icon: "☰" },
-  { tab: "brief", label: "Onboarding brief", icon: "≡" },
-  { tab: "settings", label: "Workspace settings", icon: "⚙", adminOnly: true },
-  { tab: "admin", label: "Admin", icon: "◑", adminOnly: true },
-];
-
-export const isAdminRole = (role) => role === "admin" || role === "owner";
+import { WORKSPACE_TABS, isAdminRole } from "./workspace-tabs";
 
 const PLAN_LABELS = { personal: "Personal", professional: "Professional", team: "Team" };
 
@@ -147,7 +134,7 @@ export default function AccountMenu({
 
   useEffect(() => {
     if (open && pos) menuRef.current?.querySelector('[role="menuitem"]')?.focus();
-  }, [open, !!pos]);
+  }, [open, pos]);
 
   const act = (fn) => () => {
     setOpen(false);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 
@@ -55,7 +55,7 @@ function injectStyles() {
   }
 }
 
-export default function ChatPage({ user, onNavigate }) {
+export default function ChatPage({ onNavigate }) {
   injectStyles();
   const isMobile = useIsMobile();
   const [mobileShowList, setMobileShowList] = useState(true);
@@ -70,10 +70,17 @@ export default function ChatPage({ user, onNavigate }) {
   const [loading, setLoading] = useState(true);
   const bottomRef = useRef(null);
 
-  useEffect(() => { loadSessions(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
-  async function loadSessions() {
+  const openSession = useCallback(async (id) => {
+    setActiveId(id);
+    setError("");
+    setMobileShowList(false);
+    const r = await authFetch(`${API}/chat/sessions/${id}/messages`);
+    setMessages(r.ok ? await r.json() : []);
+  }, []);
+
+  const loadSessions = useCallback(async () => {
     setLoading(true);
     try {
       const [sRes, qRes] = await Promise.all([
@@ -89,15 +96,11 @@ export default function ChatPage({ user, onNavigate }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [openSession]);
 
-  async function openSession(id) {
-    setActiveId(id);
-    setError("");
-    setMobileShowList(false);
-    const r = await authFetch(`${API}/chat/sessions/${id}/messages`);
-    setMessages(r.ok ? await r.json() : []);
-  }
+  useEffect(() => {
+    void loadSessions();
+  }, [loadSessions]);
 
   async function newChat() {
     const r = await authFetch(`${API}/chat/sessions`, {

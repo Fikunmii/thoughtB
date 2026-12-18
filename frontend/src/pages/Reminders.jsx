@@ -24,7 +24,7 @@ function inject() {
 }
 
 // ── Prompt card ───────────────────────────────────────────────────────────────
-function PromptCard({ prompt, concept, type, date, onWrite, delay = 0 }) {
+function PromptCard({ prompt, concept, type, onWrite, delay = 0 }) {
   const typeColors = {
     contradiction: "#e07070", drift: "#c8a96e", silence: "#8ab8d0", open: "#90c890",
   };
@@ -113,7 +113,10 @@ export default function Reminders({ onNavigate }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-    } catch {}
+    } catch (error) {
+      console.error("Failed to save reminder settings:", error);
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }

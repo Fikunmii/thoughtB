@@ -406,7 +406,7 @@ function FadeIn({ children, delay = 0, threshold = 0.1 }) {
     const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold });
     if (ref.current) obs.observe(ref.current);
     return () => obs.disconnect();
-  }, []);
+  }, [threshold]);
 
   return (
     <div ref={ref} style={{
@@ -523,8 +523,23 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
     return () => el.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close the mobile nav menu automatically if the viewport grows back to desktop
-  useEffect(() => { if (!isMobile) setMenuOpen(false); }, [isMobile]);
+  // Close the mobile menu when the viewport crosses into desktop mode.
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 768px)");
+    const handleBreakpointChange = (event) => {
+      if (!event.matches) setMenuOpen(false);
+    };
+
+    mediaQuery.addEventListener
+      ? mediaQuery.addEventListener("change", handleBreakpointChange)
+      : mediaQuery.addListener(handleBreakpointChange);
+
+    return () => {
+      mediaQuery.removeEventListener
+        ? mediaQuery.removeEventListener("change", handleBreakpointChange)
+        : mediaQuery.removeListener(handleBreakpointChange);
+    };
+  }, []);
 
   const section = (id) => {
     setMenuOpen(false);
@@ -746,11 +761,11 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
                 What a regular journal gives you
               </div>
               {[
-                ["March 15, 2019", "Wrote about freedom and constraint.", "searching"],
-                ["August 3, 2021",  "Returned to freedom again.",          "ambivalent"],
-                ["January 9, 2023", "Freedom came up in a different way.", "resolved"],
-                ["November 2, 2024", "Still circling this idea...",        "searching"],
-              ].map(([date, text, tone], i) => (
+                ["March 15, 2019", "Wrote about freedom and constraint."],
+                ["August 3, 2021",  "Returned to freedom again."],
+                ["January 9, 2023", "Freedom came up in a different way."],
+                ["November 2, 2024", "Still circling this idea..."],
+              ].map(([date, text], i) => (
                 <div key={i} style={{
                   padding: "10px 12px", marginBottom: 8,
                   background: "rgba(10,9,7,0.6)",

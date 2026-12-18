@@ -4,8 +4,14 @@ import { authFetch } from "../auth/authService";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export default function JoinTeam({ onDone }) {
-  const [status, setStatus] = useState("joining"); // joining | success | error
-  const [msg, setMsg] = useState("");
+  const hasInvite = Boolean(
+    sessionStorage.getItem("tb_join_token") &&
+    sessionStorage.getItem("tb_join_workspace")
+  );
+  const [status, setStatus] = useState(hasInvite ? "joining" : "error");
+  const [msg, setMsg] = useState(
+    hasInvite ? "" : "This invite link is incomplete. Ask for a new invite."
+  );
   const started = useRef(false);
 
   useEffect(() => {
@@ -14,11 +20,7 @@ export default function JoinTeam({ onDone }) {
 
     const token = sessionStorage.getItem("tb_join_token");
     const workspaceId = sessionStorage.getItem("tb_join_workspace");
-    if (!token || !workspaceId) {
-      setStatus("error");
-      setMsg("This invite link is incomplete. Ask for a new invite.");
-      return;
-    }
+    if (!token || !workspaceId) return;
 
     authFetch(`${API}/teams/${workspaceId}/join?token=${encodeURIComponent(token)}`, { method: "POST" })
       .then(async (r) => {

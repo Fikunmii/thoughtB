@@ -57,7 +57,6 @@ function TensionBar({ score }) {
 // ── Radial map using D3 ───────────────────────────────────────────────────────
 function RadialMap({ pairs, onSelect }) {
   const svgRef = useRef(null);
-  const [hoveredPair, setHoveredPair] = useState(null);
 
   useEffect(() => {
     if (!svgRef.current || !pairs.length) return;
@@ -171,7 +170,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
       .then(d => setAnalysis(d))
       .catch(() => setAnalysis({ why_contradiction: "Could not load analysis.", resolution_paths: [] }))
       .finally(() => setAnalyzing(false));
-  }, [pair?.concept_a, pair?.concept_b]);
+  }, [pair]);
 
   if (!pair) {
     if (isMobile) return null;
@@ -309,7 +308,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
-export default function ContradictionWorkflow({ user, onNavigate }) {
+export default function ContradictionWorkflow() {
   injectStyles();
   const isMobile = useIsMobile();
 

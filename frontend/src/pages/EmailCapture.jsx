@@ -8,7 +8,7 @@ import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-export default function EmailCapture({ user, onNavigate }) {
+export default function EmailCapture() {
   const [address, setAddress]   = useState(null);
   const [copied, setCopied]     = useState(false);
   const [loading, setLoading]   = useState(true);

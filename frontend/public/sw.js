@@ -35,10 +35,11 @@ const SHELL_ASSETS = [
   "/icons/icon-512.png",
 ];
 
-// API origin — matches VITE_API_URL
-// API_ORIGIN — reads the baked-in env var; falls back to Railway URL
-const API_ORIGIN = (typeof __VITE_API_URL__ !== "undefined" && __VITE_API_URL__)
-  ? __VITE_API_URL__
+// API origin passed during service-worker registration.
+const configuredApiUrl = new URL(self.location.href).searchParams.get("api");
+
+const API_ORIGIN = configuredApiUrl
+  ? new URL(configuredApiUrl).href.replace(/\/$/, "")
   : self.location.origin.includes("localhost")
     ? "http://localhost:8000"
     : "https://thoughtb-production.up.railway.app";
