@@ -27,7 +27,7 @@ def validate_jwt_secret(secret: str) -> str:
     """Reject missing, short, and known-placeholder JWT signing secrets."""
     if not secret or len(secret.encode("utf-8")) < 32:
         raise RuntimeError(
-            "JWT_SECRET_KEY must contain at least 32 bytes of random secret material."
+            "JWT_SECRET_KEY must contain at least 32 bytes. Generate it with secrets.token_hex(32)."
         )
 
     placeholders = {
