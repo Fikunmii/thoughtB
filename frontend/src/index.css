@@ -34,6 +34,23 @@ body { background: var(--background); overscroll-behavior: none; -webkit-text-si
   --tb-safe-right:  env(safe-area-inset-right, 0px);
   --tb-safe-bottom: env(safe-area-inset-bottom, 0px);
   --tb-safe-left:   env(safe-area-inset-left, 0px);
+
+  /* ThoughtB brand tokens — shared foundation for shadcn and custom UI. */
+  --tb-canvas: #0f0e0b;
+  --tb-surface: #15130f;
+  --tb-surface-raised: #1b1812;
+  --tb-foreground: #e8dcc8;
+  --tb-muted-foreground: rgba(200,169,110,0.58);
+  --tb-brand-gold: #c8a96e;
+  --tb-brand-ink: #17130b;
+  --tb-secondary: #29251d;
+  --tb-muted: #211e17;
+  --tb-accent: #342d20;
+  --tb-border: rgba(180,140,80,0.18);
+  --tb-input: rgba(180,140,80,0.25);
+  --tb-destructive: #e07070;
+  --tb-sidebar: #0c0b09;
+  --tb-sidebar-foreground: #e8dcc8;
 }
 
 /* ── Utility classes (opt-in, don't affect anything unless applied) ─────────── */
@@ -124,46 +141,46 @@ body { background: var(--background); overscroll-behavior: none; -webkit-text-si
 .dark {
   color-scheme: dark;
 
-  --background: #0f0e0b;
-  --foreground: #e8dcc8;
+  --background: var(--tb-canvas);
+  --foreground: var(--tb-foreground);
 
-  --card: #14130f;
-  --card-foreground: #e8dcc8;
-  --popover: #181610;
-  --popover-foreground: #e8dcc8;
+  --card: var(--tb-surface);
+  --card-foreground: var(--tb-foreground);
+  --popover: var(--tb-surface-raised);
+  --popover-foreground: var(--tb-foreground);
 
-  --primary: #c8a96e;
-  --primary-foreground: #0f0e0b;
-  --secondary: #1d1a14;
-  --secondary-foreground: #e8dcc8;
-  --muted: #1a1812;
+  --primary: var(--tb-brand-gold);
+  --primary-foreground: var(--tb-brand-ink);
+  --secondary: var(--tb-secondary);
+  --secondary-foreground: var(--tb-foreground);
+  --muted: var(--tb-muted);
   --muted-foreground: #9c8b6e;
-  --accent: #221f17;
-  --accent-foreground: #e8dcc8;
+  --accent: var(--tb-accent);
+  --accent-foreground: var(--tb-foreground);
 
-  --destructive: #e07070;
+  --destructive: var(--tb-destructive);
   --success: #6aba6a;
 
-  --border: #b48c5026;
-  --input: #b48c5033;
-  --ring: #c8a96e;
+  --border: var(--tb-border);
+  --input: var(--tb-input);
+  --ring: var(--tb-brand-gold);
 
   --chart-1: #c8a96e;
-  --chart-2: #6aba6a;
-  --chart-3: #e07070;
-  --chart-4: #7a9cc8;
-  --chart-5: #a78bba;
+  --chart-2: #9e875d;
+  --chart-3: #b8a58a;
+  --chart-4: #6e8f7a;
+  --chart-5: #a87575;
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
-  --sidebar: #0c0b09;
-  --sidebar-foreground: #e8dcc8;
-  --sidebar-primary: #c8a96e;
-  --sidebar-primary-foreground: #0f0e0b;
-  --sidebar-accent: #b48c501f;
-  --sidebar-accent-foreground: #c8a96e;
-  --sidebar-border: #b48c5026;
-  --sidebar-ring: #c8a96e;
+  --sidebar: var(--tb-sidebar);
+  --sidebar-foreground: var(--tb-sidebar-foreground);
+  --sidebar-primary: var(--tb-brand-gold);
+  --sidebar-primary-foreground: var(--tb-brand-ink);
+  --sidebar-accent: var(--tb-accent);
+  --sidebar-accent-foreground: var(--tb-foreground);
+  --sidebar-border: var(--tb-border);
+  --sidebar-ring: var(--tb-brand-gold);
 }
 
 @layer base {
