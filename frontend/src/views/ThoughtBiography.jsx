@@ -854,6 +854,12 @@ export default function ThoughtBiography() {
       <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
 
+        {creatingFolder && <form onSubmit={(e) => { e.preventDefault(); createFolder(); }} style={{ display: "flex", gap: 8, padding: "10px 24px", borderBottom: "1px solid " + C.border }}>
+          <input autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="Folder name" aria-label="Folder name" style={{ flex: 1, minWidth: 0, padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 5, background: "#100f0c", color: C.text, font: "inherit" }} />
+          <button type="submit" disabled={!newFolderName.trim()} className="tb-btn" style={{ padding: "6px 12px", border: "1px solid " + C.border, borderRadius: 5, background: C.goldFaint, color: C.gold, cursor: "pointer" }}>Create</button>
+          <button type="button" onClick={() => { setCreatingFolder(false); setNewFolderName(""); }} className="tb-btn" style={{ padding: "6px 10px", border: "1px solid " + C.border, borderRadius: 5, background: "transparent", color: C.textMuted, cursor: "pointer" }}>Cancel</button>
+        </form>}
+
         <SuggestionStrip suggestions={suggestions} onAccept={acceptSuggestion} onDismiss={dismissSuggestion} />
 
         {/* Toolbar */}
@@ -872,6 +878,10 @@ export default function ThoughtBiography() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={8} className="w-80 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
               <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={startNew}><Plus size={15} /> New journal entry</DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setCreatingFolder(true)}><Folder size={15} /> New folder</DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[#393328]" />
+              <DropdownMenuItem className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === null ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(null)}>All entries</DropdownMenuItem>
+              {folders.map((folder) => <DropdownMenuItem key={folder.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (activeFolderId === folder.id ? "text-[#c8a96e]" : "")} onSelect={() => selectFolder(folder.id)}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
               {visibleEntries.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
               {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (entry.id === activeId ? "text-[#c8a96e]" : "")} onSelect={() => openEntry(entry)}><span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>{entry.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
               {activeEntry && <>
