@@ -197,6 +197,16 @@ export default function App() {
       return "home";
     }
 
+    const launchView = sessionStorage.getItem("tb_launch_view");
+
+    if (launchView) {
+      sessionStorage.removeItem("tb_launch_view");
+
+      if (NAV.some((item) => item.id === launchView)) {
+        return launchView;
+      }
+    }
+
     return "home";
   });
 
