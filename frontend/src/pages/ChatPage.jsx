@@ -11,7 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ChevronDown, Pencil, Trash2, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Trash2, Plus, Pin, Share2, Copy, Lock, Folder, Archive } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -336,7 +336,18 @@ export default function ChatPage({ onNavigate }) {
               <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={newChat}><Plus size={15} /> New conversation</DropdownMenuItem>
               {sessions.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
               {sessions.map((session) => <DropdownMenuItem key={session.id} className={`cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] ${session.id === activeId ? "text-[#c8a96e]" : ""}`} onSelect={() => openSession(session.id)}><span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>{session.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
-              {activeId && <><DropdownMenuSeparator className="bg-[#393328]" /><DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem><DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem></>}
+              {activeId && <>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin <span className="ml-auto text-xs text-[#8f8677]">P</span></DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Share2 size={15} /> Share</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Folder size={15} /> Move to project</DropdownMenuItem>
+                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+              </>}
             </DropdownMenuContent>
           </DropdownMenu>
           <button type="button" onClick={newChat} title="New conversation" aria-label="New conversation" style={{ display: "grid", placeItems: "center", width: 34, height: 34, border: `1px solid ${C.border}`, borderRadius: 7, background: C.goldFaint, color: C.gold, cursor: "pointer" }}><Plus size={17} /></button>
