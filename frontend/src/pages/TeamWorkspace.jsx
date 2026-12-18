@@ -494,7 +494,7 @@ export default function TeamWorkspace({
       <div style={{ width:"100%", height:"100%", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
         <div style={{ padding:"0 16px 12px", fontSize:10, color:"#555", letterSpacing:"0.12em", textTransform:"uppercase" }}>Workspaces</div>
         {(workspaces || []).map(ws => (
-          <button key={ws.id} onClick={() => { setActive(ws); setTab("overview"); setMobileShowList(false); }}
+          <button key={ws.id} onClick={() => { setActive(ws); switchTab("overview"); setMobileShowList(false); }}
             style={{ width:"100%", padding:"10px 16px", background: active?.id === ws.id ? "#1e1e1e" : "transparent", border:"none", textAlign:"left", cursor:"pointer", borderLeft: active?.id === ws.id ? "2px solid #c8a96e" : "2px solid transparent" }}>
             <div style={{ fontSize:13, color:"#e8d5a3", fontWeight:500 }}>{ws.name}</div>
             {ws.role !== "member" && <div style={{ fontSize:10, color:"#666", marginTop:2, textTransform:"capitalize" }}>{ws.role}</div>}
@@ -573,7 +573,7 @@ export default function TeamWorkspace({
                       </div>
                     ))}
                     {decisions.length === 0 && <div style={{ fontSize:13, color:"#555", marginTop:8 }}>No decisions logged yet. Add one from the Decisions tab.</div>}
-                    {decisions.length > 3 && <button onClick={() => setTab("decisions")} style={{ marginTop:10, background:"none", border:"none", color:"#c8a96e", cursor:"pointer", fontSize:12 }}>View all →</button>}
+                    {decisions.length > 3 && <button onClick={() => switchTab("decisions")} style={{ marginTop:10, background:"none", border:"none", color:"#c8a96e", cursor:"pointer", fontSize:12 }}>View all →</button>}
                   </div>
                 </div>
                 <div style={{ ...card, gridColumn:"1 / -1" }}>

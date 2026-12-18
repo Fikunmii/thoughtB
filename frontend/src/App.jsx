@@ -118,6 +118,24 @@ const GROUPS = [
   { id: "tools", label: "Tools" },
 ];
 
+function viewFromPath() {
+  const segment = window.location.pathname.split("/").filter(Boolean)[0];
+
+  if (!segment || segment === "app") return "home";
+  return NAV.some((item) => item.id === segment) ? segment : "home";
+}
+
+function pathForView(viewId) {
+  return viewId === "home" ? "/" : `/${viewId}`;
+}
+
+function teamTabFromPath() {
+  const segments = window.location.pathname.split("/").filter(Boolean);
+  return segments[0] === "team" && WORKSPACE_TABS.some((item) => item.tab === segments[1])
+    ? segments[1]
+    : "overview";
+}
+
 // ── View router ────────────────────────────────────────────────────────────────
 
 function ViewRouter({ view, user, onNavigate, team }) {
@@ -193,9 +211,25 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
 
     if (params.get("subscribed") === "true") {
-      window.history.replaceState({}, "", window.location.pathname);
+      params.delete("subscribed");
+      params.delete("plan");
+      params.delete("session_id");
+      const query = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+      );
+      sessionStorage.removeItem("tb_launch_view");
       return "home";
     }
+
+    const routeView = viewFromPath();
+    const launchView = sessionStorage.getItem("tb_launch_view");
+    sessionStorage.removeItem("tb_launch_view");
+
+    if (routeView !== "home") return routeView;
+    if (NAV.some((item) => item.id === launchView)) return launchView;
 
     return "home";
   });
@@ -217,7 +251,7 @@ export default function App() {
       return null;
     }
   });
-  const [teamTab, setTeamTab] = useState("overview");
+  const [teamTab, setTeamTab] = useState(() => teamTabFromPath());
   const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
@@ -352,6 +386,41 @@ export default function App() {
     }
   }, [effectiveActiveWsId]);
 
+  const navigate = useCallback((viewId) => {
+    if (!NAV.some((item) => item.id === viewId)) return;
+
+    const nextPath = pathForView(viewId);
+
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ view: viewId }, "", nextPath);
+    }
+
+    setActiveView(viewId);
+    setDrawerOpen(false);
+  }, []);
+
+  const handleTeamTabChange = useCallback((tab) => {
+    setTeamTab(tab);
+    const nextPath = tab === "overview" ? "/team" : `/team/${tab}`;
+
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ view: "team", tab }, "", nextPath);
+    }
+  }, []);
+
+  // Keep the rendered view and selected team tab in sync with browser history.
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextView = viewFromPath();
+      setActiveView(nextView);
+      if (nextView === "team") setTeamTab(teamTabFromPath());
+      setDrawerOpen(false);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -372,18 +441,13 @@ export default function App() {
         (n) => n.shortcut && n.shortcut === e.key.toUpperCase()
       );
 
-      if (nav) setActiveView(nav.id);
+      if (nav) navigate(nav.id);
     }
 
     window.addEventListener("keydown", handleKey);
 
     return () => window.removeEventListener("keydown", handleKey);
-  }, []);
-
-  const navigate = useCallback((viewId) => {
-    setActiveView(viewId);
-    setDrawerOpen(false);
-  }, []);
+  }, [navigate]);
 
   function handleAuthenticated(u) {
     setUser(u);
@@ -889,7 +953,7 @@ export default function App() {
                   className="tb-quick-link"
                   aria-current={view === n.id ? "page" : undefined}
                   key={n.id}
-                  onClick={() => setActiveView(n.id)}
+                  onClick={() => navigate(n.id)}
                   style={{
                     background: "none",
                     border: "none",
@@ -1050,7 +1114,7 @@ export default function App() {
                   workspaces,
                   workspaceId: activeWs?.id,
                   tab: teamTab,
-                  onTabChange: setTeamTab,
+                  onTabChange: handleTeamTabChange,
                   createSignal,
                   onWorkspacesChanged: loadWorkspaces,
                   onWorkspaceCreated: (ws) => {
