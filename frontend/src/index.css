@@ -261,3 +261,5 @@ body { background: var(--background); overscroll-behavior: none; -webkit-text-si
   .tb-workspace-flex-row > input,
   .tb-workspace-flex-row > select { flex: 1 1 180px; }
 }
+
+.tb-workspace-modal-wide { width: min(520px, calc(100vw - 32px)) !important; }
