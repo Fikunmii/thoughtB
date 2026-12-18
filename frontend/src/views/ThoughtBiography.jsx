@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
-import SplitPane from "../components/SplitPane";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -635,7 +635,6 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
 export default function ThoughtBiography() {
   injectStyles();
   const isMobile = useIsMobile();
-  const [mobileShowList, setMobileShowList] = useState(true);
   const [showBrowsePanel, setShowBrowsePanel] = useState(false);
 
   const [entries,      setEntries]      = useState([]);
@@ -847,7 +846,6 @@ export default function ThoughtBiography() {
     setDraft("");
     setSaveResult(null);
     setShowBrowsePanel(false);
-    setMobileShowList(false);
   }
 
   const [openEntryLoading, setOpenEntryLoading] = useState(false);
@@ -1052,11 +1050,31 @@ export default function ThoughtBiography() {
       color: C.text,
     }}>
 
-      {/* ── Entry list (left) ─────────────────────────────────────── */}
-      <SplitPane id="journal" disabled={isMobile || !showBrowsePanel} defaultSize={300} minSize={220} maxSize={480}
-        left={(isMobile ? mobileShowList : showBrowsePanel) && (
-      <div className="tb-journal-list" style={{
-        width: "100%", height: "100%", flexShrink: 0,
+      {/* ── Writing area (right) ──────────────────────────────────── */}
+      <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+
+        {/* Journal title navigation */}
+        <header style={{
+          display: "flex", alignItems: "center",
+          minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
+          borderBottom: `1px solid ${C.border}`, flexShrink: 0,
+        }}>
+          <Popover open={showBrowsePanel} onOpenChange={setShowBrowsePanel}>
+            <PopoverTrigger asChild>
+              <button type="button" className="tb-journal-title-trigger"
+                aria-label="Open journal navigation">
+                <span>{archiveView ? "Archived entries" : activeEntry?.title || "New entry"}</span>
+                <ChevronDown size={16} />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" sideOffset={8}
+              className="w-auto overflow-hidden border border-[#393328] bg-[#191711] p-0 text-[#e8dcc8] shadow-2xl"
+              style={{ maxWidth: "calc(100vw - 24px)" }}>
+              <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, color: C.goldMuted, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                Browse your journal
+              </div>
+              <div className="tb-journal-list" style={{
+        width: "min(420px, calc(100vw - 32px))", height: "min(70vh, 680px)", maxHeight: "70vh", flexShrink: 0,
         display: "flex", flexDirection: "column",
         background: "rgba(14,13,10,0.6)",
       }}>
@@ -1215,92 +1233,8 @@ export default function ThoughtBiography() {
           )}
         </div>
       </div>
-      )}
-      >
-
-      {/* ── Writing area (right) ──────────────────────────────────── */}
-      {(!isMobile || !mobileShowList) && (
-      <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-
-        {/* Journal title navigation */}
-        <header style={{
-          display: "flex", alignItems: "center",
-          minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
-          borderBottom: `1px solid ${C.border}`, flexShrink: 0,
-        }}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="tb-journal-title-trigger"
-                aria-label="Open journal navigation">
-                <span>
-                  {archiveView ? "Archived entries" : activeEntry?.title || "New entry"}
-                </span>
-                <ChevronDown size={16} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8}
-              className="tb-journal-title-menu">
-              <DropdownMenuItem onSelect={() => { startNew(); }}>
-                <Plus size={16} /> New entry
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#393328]" />
-              <DropdownMenuItem onSelect={() => {
-                setArchiveView(false);
-                setSearchQuery("");
-                setShowBrowsePanel(true);
-              }}>
-                <Search size={16} /> Browse all entries
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={async () => {
-                setArchiveView(true);
-                setSearchQuery("");
-                setShowBrowsePanel(true);
-                await loadArchivedEntries();
-              }}>
-                <Archive size={16} /> Open archive
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#393328]" />
-              <span className="tb-journal-recent-title">Recent entries</span>
-              {entries.slice(0, 30).map((entry) => (
-                <DropdownMenuItem key={entry.id}
-                  onSelect={() => {
-                    setArchiveView(false);
-                    if (entry.id !== activeId) void openEntry(entry);
-                  }}>
-                  <span className="tb-journal-recent-name">
-                    {entry.title || "Untitled entry"}
-                  </span>
-                  {entry.id === activeId && (
-                    <span style={{ color: C.gold, fontSize: 11, marginLeft: "auto" }}>
-                      Current
-                    </span>
-                  )}
-                </DropdownMenuItem>
-              ))}
-              {!loading && entries.length === 0 && (
-                <div style={{ padding: "10px 9px", color: C.textMuted, fontSize: 12 }}>
-                  No entries yet.
-                </div>
-              )}
-              {activeEntry && (
-                <>
-                  <DropdownMenuSeparator className="bg-[#393328]" />
-                  <DropdownMenuItem onSelect={() => {
-                    setRenameTarget(activeEntry);
-                    setRenameTitle(activeEntry.title || "");
-                    setRenameError("");
-                  }}>
-                    <Pencil size={15} /> Rename current entry
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="text-red-400 focus:bg-red-950/40 focus:text-red-300"
-                    onSelect={() => { void deleteEntry(activeEntry.id); }}>
-                    <Trash2 size={15} /> Delete current entry
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </PopoverContent>
+          </Popover>
         </header>
 
         {isMobile && (
@@ -1522,8 +1456,6 @@ export default function ThoughtBiography() {
           </div>
         )}
       </div>
-      )}
-      </SplitPane>
 
       <Dialog
         open={!!renameTarget}
