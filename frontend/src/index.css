@@ -9,7 +9,7 @@
 }
 *::-webkit-scrollbar { display: none; }
 html, body, #root { width: 100%; height: 100%; overflow: hidden; }
-body { background: #0f0e0b; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--background); overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ── Responsive design tokens ─────────────────────────────────────────────────
    Reused across components for consistent breakpoints/spacing. Breakpoints
@@ -87,6 +87,7 @@ body { background: #0f0e0b; overscroll-behavior: none; -webkit-text-size-adjust:
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -107,75 +108,62 @@ body { background: #0f0e0b; overscroll-behavior: none; -webkit-text-size-adjust:
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+  --font-brand: "EB Garamond", Georgia, serif;
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+/* ── ThoughtB palette ─────────────────────────────────────────────────────────
+   The app is dark-only (<html class="dark">), so one set of tokens serves
+   :root and .dark. Every shadcn component reads these, so changing a value
+   here restyles the whole app.
 
+   Surfaces step up from the page: background < sidebar < card < popover < muted.
+   Gold is the single accent: primary, ring, active states.
+   muted-foreground is a solid colour (not translucent gold) so small text keeps
+   at least 4.5:1 contrast on the background. */
+:root,
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+
+  --background: #0f0e0b;
+  --foreground: #e8dcc8;
+
+  --card: #14130f;
+  --card-foreground: #e8dcc8;
+  --popover: #181610;
+  --popover-foreground: #e8dcc8;
+
+  --primary: #c8a96e;
+  --primary-foreground: #0f0e0b;
+  --secondary: #1d1a14;
+  --secondary-foreground: #e8dcc8;
+  --muted: #1a1812;
+  --muted-foreground: #9c8b6e;
+  --accent: #221f17;
+  --accent-foreground: #e8dcc8;
+
+  --destructive: #e07070;
+  --success: #6aba6a;
+
+  --border: #b48c5026;
+  --input: #b48c5033;
+  --ring: #c8a96e;
+
+  --chart-1: #c8a96e;
+  --chart-2: #6aba6a;
+  --chart-3: #e07070;
+  --chart-4: #7a9cc8;
+  --chart-5: #a78bba;
+
+  --radius: 0.5rem;
+
+  --sidebar: #0c0b09;
+  --sidebar-foreground: #e8dcc8;
+  --sidebar-primary: #c8a96e;
+  --sidebar-primary-foreground: #0f0e0b;
+  --sidebar-accent: #b48c501f;
+  --sidebar-accent-foreground: #c8a96e;
+  --sidebar-border: #b48c5026;
+  --sidebar-ring: #c8a96e;
 }
 
 @layer base {
