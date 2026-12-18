@@ -107,9 +107,14 @@ export default function AccountMenu({
     const width = Math.min(304, window.innerWidth - 16);
     const preferredLeft = collapsed ? r.right + 8 : r.left + 8;
     const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
-    const bottom = Math.max(8, window.innerHeight - r.top + 8);
-    const maxHeight = Math.max(180, Math.min(window.innerHeight - 24, r.top - 24));
-    setPos({ left, bottom, width, maxHeight });
+    const availableAbove = r.top - 24;
+    const availableBelow = window.innerHeight - r.bottom - 24;
+    const openAbove = availableAbove >= 240 || availableAbove >= availableBelow;
+    const maxHeight = Math.max(120, Math.min(window.innerHeight - 24, openAbove ? availableAbove : availableBelow));
+    const verticalPosition = openAbove
+      ? { bottom: window.innerHeight - r.top + 8, top: undefined }
+      : { top: r.bottom + 8, bottom: undefined };
+    setPos({ left, width, maxHeight, ...verticalPosition });
   }, [open, collapsed]);
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
@@ -249,7 +254,8 @@ export default function AccountMenu({
             style={{
               position: "fixed",
               left: pos?.left ?? 8,
-              bottom: pos?.bottom ?? 8,
+              top: pos?.top,
+              bottom: pos?.bottom,
               width: pos?.width ?? "min(304px, calc(100vw - 16px))",
               maxWidth: "calc(100vw - 16px)",
               maxHeight: pos?.maxHeight ?? "calc(100dvh - 24px)",
