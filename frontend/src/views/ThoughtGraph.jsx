@@ -27,6 +27,29 @@ const css = `
   .tg-node { cursor: pointer; }
   .tg-node:hover circle { filter: brightness(1.3); }
   .tg-tooltip { pointer-events: none; position: absolute; z-index: 20; }
+  .tg-layout { min-width:0; min-height:0; overflow:hidden; }
+  .tg-filters { flex-wrap:wrap; justify-content:center; }
+  .tg-layout button:focus-visible { outline:2px solid #c8a96e; outline-offset:3px; }
+  .tg-node circle { transition:filter 0.15s ease; }
+  @media (max-width:768px) {
+    .tg-stats { top:12px !important; left:12px !important; gap:12px !important; }
+    .tg-stats > div > div:first-child { font-size:19px !important; }
+    .tg-stats > div > div:last-child { font-size:9px !important; }
+    .tg-filters {
+      top:66px !important; left:12px !important; right:12px !important;
+      transform:none !important; justify-content:flex-start !important; gap:5px !important;
+    }
+    .tg-filters button { min-height:36px; padding:5px 11px !important; }
+    .tg-legend { bottom:12px !important; left:12px !important; padding:8px 10px !important; }
+    .tg-concept-panel {
+      top:12px !important; right:12px !important; left:auto !important;
+      width:min(300px, calc(100% - 24px)) !important;
+      max-height:calc(100% - 24px) !important;
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .tg-node circle,.tg-concept-panel { transition:none !important; animation:none !important; }
+  }
 `;
 
 function injectStyles() {
@@ -51,7 +74,7 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
   }, [concept.label]);
 
   return (
-    <div style={{
+    <div className="tg-concept-panel" style={{
       position: "absolute", top: 20, right: 20, left: "auto",
       width: "min(300px, calc(100vw - 40px))", maxHeight: "calc(100% - 40px)",
       background: C.surface, border: `1px solid ${C.border}`,
@@ -155,7 +178,7 @@ function Legend() {
     { color: C.evolve,    label: "Evolved into" },
   ];
   return (
-    <div style={{
+    <div className="tg-legend" style={{
       position: "absolute", bottom: 20, left: 20,
       background: "rgba(15,14,11,0.85)", border: `1px solid ${C.border}`,
       borderRadius: 4, padding: "10px 14px",
@@ -330,10 +353,10 @@ export default function ThoughtGraph({ user, onNavigate }) {
   }
 
   return (
-    <div ref={containerRef} style={{ position: "relative", width: "100%", height: "100%", background: C.bg, fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div ref={containerRef} className="tg-layout" style={{ position: "relative", width: "100%", height: "100%", background: C.bg, fontFamily: "'EB Garamond', Georgia, serif" }}>
 
       {/* Stats bar */}
-      <div style={{
+      <div className="tg-stats" style={{
         position: "absolute", top: 20, left: 20,
         display: "flex", gap: 20, zIndex: 10,
       }}>
@@ -350,7 +373,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
       </div>
 
       {/* Filter buttons */}
-      <div style={{
+      <div className="tg-filters" style={{
         position: "absolute", top: 20, left: "50%", transform: "translateX(-50%)",
         display: "flex", gap: 6, zIndex: 10,
       }}>

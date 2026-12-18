@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { select } from "d3-selection";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SplitPane from "../components/SplitPane";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -16,6 +17,14 @@ const C = {
 const css = `
   @keyframes cw-fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
   .cw-row:hover { background: rgba(180,140,80,0.05) !important; cursor: pointer; }
+  .cw-list-pane { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
+  .cw-detail-pane { min-width: 0; }
+  .cw-map-svg { display: block; width: 100%; max-width: 380px; height: auto; overflow: visible; }
+  .cw-row:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .cw-row, .cw-row * { transition: none !important; animation: none !important; }
+    .cw-fade { animation: none !important; }
+  }
 `;
 
 function injectStyles() {
@@ -134,7 +143,7 @@ function RadialMap({ pairs, onSelect }) {
 
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: "100%" }}>
-      <svg ref={svgRef} />
+      <svg ref={svgRef} className="cw-map-svg" />
     </div>
   );
 }
@@ -206,7 +215,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
   }
 
   return (
-    <div style={{ flex: 1, padding: isMobile ? "16px 16px" : "28px 32px", overflowY: "auto", animation: "cw-fade 0.3s ease" }}>
+    <div className="cw-detail-pane" style={{ flex: 1, padding: isMobile ? "16px 16px" : "28px 32px", overflowY: "auto", animation: "cw-fade 0.3s ease" }}>
       {isMobile && (
         <button onClick={onBack} style={{
           background: "none", border: `1px solid ${C.border}`, borderRadius: 3,
@@ -342,11 +351,10 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
   return (
     <div style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif", color: C.text }}>
 
-      {/* Left — map + list */}
-      {(!isMobile || !selected) && (
-      <div style={{
-        width: isMobile ? "100%" : 480, flexShrink: 0,
-        borderRight: `1px solid ${C.border}`,
+      <SplitPane id="contradictions" disabled={isMobile} defaultSize={480} minSize={320} maxSize={720}
+        left={(!isMobile || !selected) && (
+      <div className="cw-list-pane" style={{
+        width: "100%", height: "100%", flexShrink: 0,
         display: "flex", flexDirection: "column",
       }}>
         {/* Header */}
@@ -406,7 +414,7 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
           </div>
         )}
       </div>
-      )}
+      )}>
 
       {/* Right — detail */}
       {(!isMobile || selected) && (
@@ -417,6 +425,7 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
         onResolved={p => { setPairs(prev => prev.filter(x => !(x.concept_a === p.concept_a && x.concept_b === p.concept_b))); setSelected(null); }}
       />
       )}
+      </SplitPane>
     </div>
   );
 }

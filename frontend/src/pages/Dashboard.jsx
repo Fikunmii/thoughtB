@@ -21,6 +21,39 @@ const css = `
   @keyframes dash-glow { 0%,100% { box-shadow: 0 0 0 rgba(200,169,110,0); } 50% { box-shadow: 0 0 24px rgba(200,169,110,0.08); } }
   .dash-card:hover { border-color: rgba(180,140,80,0.35) !important; background: rgba(26,23,17,0.98) !important; }
   .dash-entry:hover { background: rgba(180,140,80,0.06) !important; }
+
+  .dash-card {
+    border-radius: 10px !important;
+    will-change: transform;
+  }
+  .dash-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.16);
+  }
+  .dash-section {
+    border-radius: 10px !important;
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+  .dash-section:hover { border-color: rgba(180,140,80,0.28) !important; }
+  .dash-section__header { min-height: 54px; gap: 12px; flex-wrap: wrap; }
+  .dash-section__body { padding: 18px 20px !important; }
+  .dash-main-grid { align-items: start; }
+  .dash-question, .dash-entry, .dash-prompt { border-radius: 8px !important; }
+  .dash-stats { align-items: stretch; }
+  .dash-stats > * { min-width: 0; }
+  @media (max-width: 980px) {
+    .dash-main-grid { grid-template-columns: minmax(0, 1fr) !important; }
+    .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+  @media (max-width: 560px) {
+    .dash-section__header { align-items: flex-start; padding: 13px 15px !important; }
+    .dash-section__body { padding: 14px 15px !important; }
+    .dash-card { padding: 17px 16px !important; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dash-card, .dash-section { transition: none !important; animation: none !important; }
+    .dash-card:hover { transform: none; }
+  }
 `;
 
 function injectStyles() {
@@ -57,7 +90,7 @@ function StatCard({ label, value, sub, icon, delay = 0 }) {
 // ── Open question card ───────────────────────────────────────────────────────
 function QuestionCard({ question, entry_date, concept }) {
   return (
-    <div style={{
+    <div className="dash-question" style={{
       padding: "14px 16px",
       background: "rgba(180,140,80,0.04)",
       border: `1px solid ${C.border}`,
@@ -160,7 +193,9 @@ export default function Dashboard({ onNavigate, user }) {
   const name = user?.display_name?.split(" ")[0] || "friend";
 
   return (
-    <div style={{
+    <div className="dashboard-page" style={{
+      width: "100%",
+      margin: "0 auto",
       padding: isMobile ? "20px 16px" : "32px 40px",
       fontFamily: "'EB Garamond', Georgia, serif",
       color: C.text,
@@ -190,7 +225,7 @@ export default function Dashboard({ onNavigate, user }) {
       </div>
 
       {/* Stats row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 14, marginBottom: 32 }}>
+      <div className="dash-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 14, marginBottom: 32 }}>
         <StatCard label="Entries"        value={d.stats.entries}      sub="total written"       icon="✦" delay={0}   />
         <StatCard label="Concepts"       value={d.stats.concepts}     sub="mapped in your graph" icon="◎" delay={60}  />
         <StatCard label="Contradictions" value={d.stats.contradictions} sub={`${d.stats.resolved} resolved`} icon="⟷" delay={120} />
@@ -198,7 +233,7 @@ export default function Dashboard({ onNavigate, user }) {
       </div>
 
       {/* Main grid */}
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 380px", gap: 20 }}>
+      <div className="dash-main-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) 360px", gap: 20 }}>
 
         {/* Left column */}
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -206,7 +241,7 @@ export default function Dashboard({ onNavigate, user }) {
           {/* Latest entry */}
           <Section title="Most recent entry" action="All entries →" onAction={() => onNavigate?.("journal")}>
             {d.latest_entry ? (
-              <div style={{
+              <div className="dash-entry" style={{
                 padding: "16px 18px",
                 background: C.goldFaint,
                 border: `1px solid ${C.border}`,
@@ -274,7 +309,7 @@ export default function Dashboard({ onNavigate, user }) {
           {/* Prompt of the day */}
           {d.daily_prompt && (
             <Section title="Today's reflection">
-              <div style={{
+              <div className="dash-prompt" style={{
                 padding: "14px 16px",
                 background: "rgba(180,140,80,0.05)",
                 border: `1px solid ${C.border}`,
@@ -305,13 +340,13 @@ export default function Dashboard({ onNavigate, user }) {
 
 function Section({ title, sub, action, onAction, children }) {
   return (
-    <div style={{
+    <div className="dash-section" style={{
       background: C.surface,
       border: `1px solid ${C.border}`,
       borderRadius: 4,
       overflow: "hidden",
     }}>
-      <div style={{
+      <div className="dash-section__header" style={{
         padding: "14px 18px",
         borderBottom: `1px solid ${C.border}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -328,7 +363,7 @@ function Section({ title, sub, action, onAction, children }) {
           }}>{action}</button>
         )}
       </div>
-      <div style={{ padding: "16px 18px" }}>{children}</div>
+      <div className="dash-section__body" style={{ padding: "16px 18px" }}>{children}</div>
     </div>
   );
 }

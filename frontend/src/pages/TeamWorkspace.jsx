@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../auth/authService";
+import SplitPane from "../components/SplitPane";
+import { useIsMobile } from "../hooks/useIsMobile";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -287,6 +289,8 @@ function Label({ children }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function TeamWorkspace({ user, onNavigate }) {
+  const isMobile = useIsMobile();
+  const [mobileShowList, setMobileShowList] = useState(true);
   const [workspaces, setWorkspaces]     = useState(null);
   const [active, setActive]             = useState(null); // selected workspace detail
   const [decisions, setDecisions]       = useState([]);
@@ -395,7 +399,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
 
   const card = { background:"#111", border:"1px solid #2a2a2a", borderRadius:12, padding:"16px 20px" };
   const tabBtn = (id, label, onClick = setTab) => (
-    <button onClick={() => onClick(id)} style={{ padding:"6px 14px", borderRadius:20, border:"none", cursor:"pointer", fontSize:12, fontWeight:500, background: tab===id ? "#c8a96e" : "transparent", color: tab===id ? "#000" : "#888" }}>
+    <button onClick={() => onClick(id)} style={{ padding:"6px 14px", borderRadius:20, border:"none", cursor:"pointer", fontSize:12, fontWeight:500, background: tab===id ? "#c8a96e" : "transparent", color: tab===id ? "#000" : "#888", flexShrink:0, whiteSpace:"nowrap" }}>
       {label}
     </button>
   );
@@ -403,7 +407,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
   // ── no workspaces yet ──
   if (workspaces !== null && workspaces.length === 0 && !active) {
     return (
-      <div style={{ padding:40, maxWidth:600, margin:"0 auto", textAlign:"center" }}>
+      <div style={{ padding:isMobile ? 20 : 40, width:"100%", maxWidth:600, margin:"0 auto", textAlign:"center", boxSizing:"border-box" }}>
         <div style={{ fontSize:32, marginBottom:16 }}>◈</div>
         <h2 style={{ color:"#e8d5a3", fontSize:22, margin:"0 0 12px" }}>Team Workspaces</h2>
         <p style={{ color:"#888", fontSize:14, lineHeight:1.7, marginBottom:24 }}>
@@ -415,12 +419,12 @@ export default function TeamWorkspace({ user, onNavigate }) {
             <div key={f} style={{ fontSize:12, color:"#888", padding:"4px 0", borderBottom:"1px solid #1a1a1a" }}>✦ {f}</div>
           ))}
         </div>
-        <div style={{ display:"flex", gap:12, justifyContent:"center" }}>
-          <button onClick={() => setShowCreate(true)} style={{ padding:"12px 28px", background:"#c8a96e", border:"none", borderRadius:10, color:"#000", fontSize:14, fontWeight:700, cursor:"pointer" }}>
+        <div style={{ display:"flex", flexDirection:isMobile ? "column" : "row", gap:12, justifyContent:"center" }}>
+          <button onClick={() => setShowCreate(true)} style={{ width:isMobile ? "100%" : "auto", padding:"12px 28px", background:"#c8a96e", border:"none", borderRadius:10, color:"#000", fontSize:14, fontWeight:700, cursor:"pointer" }}>
             Create your first workspace
           </button>
           {onNavigate && (
-            <button onClick={() => onNavigate("billing")} style={{ padding:"12px 24px", background:"none", border:"1px solid #333", borderRadius:10, color:"#888", fontSize:13, cursor:"pointer" }}>
+            <button onClick={() => onNavigate("billing")} style={{ width:isMobile ? "100%" : "auto", padding:"12px 24px", background:"none", border:"1px solid #333", borderRadius:10, color:"#888", fontSize:13, cursor:"pointer" }}>
               View pricing →
             </button>
           )}
@@ -639,11 +643,12 @@ export default function TeamWorkspace({ user, onNavigate }) {
   // ── workspace list sidebar + detail ──
   return (
     <div style={{ display:"flex", height:"100%", overflow:"hidden" }}>
-      {/* Sidebar — workspace list */}
-      <div style={{ width:220, borderRight:"1px solid #1e1e1e", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
+      <SplitPane id="team" disabled={isMobile} defaultSize={220} minSize={180} maxSize={400}
+        left={(!isMobile || mobileShowList) && (
+      <div style={{ width:"100%", height:"100%", padding:"20px 0", flexShrink:0, overflowY:"auto" }}>
         <div style={{ padding:"0 16px 12px", fontSize:10, color:"#555", letterSpacing:"0.12em", textTransform:"uppercase" }}>Workspaces</div>
         {(workspaces || []).map(ws => (
-          <button key={ws.id} onClick={() => { setActive(ws); setTab("overview"); }}
+          <button key={ws.id} onClick={() => { setActive(ws); setTab("overview"); setMobileShowList(false); }}
             style={{ width:"100%", padding:"10px 16px", background: active?.id === ws.id ? "#1e1e1e" : "transparent", border:"none", textAlign:"left", cursor:"pointer", borderLeft: active?.id === ws.id ? "2px solid #c8a96e" : "2px solid transparent" }}>
             <div style={{ fontSize:13, color:"#e8d5a3", fontWeight:500 }}>{ws.name}</div>
             <div style={{ fontSize:10, color:"#666", marginTop:2, textTransform:"capitalize" }}>{ws.role}</div>
@@ -653,15 +658,22 @@ export default function TeamWorkspace({ user, onNavigate }) {
           + New workspace
         </button>
       </div>
-
+        )}
+      >
       {/* Main content */}
-      <div style={{ flex:1, overflowY:"auto", padding:32 }}>
+      {(!isMobile || !mobileShowList) && (
+      <div style={{ flex:1, minWidth:0, width:"100%", boxSizing:"border-box", overflowY:"auto", padding:isMobile ? 16 : 32 }}>
+        {isMobile && (
+          <button onClick={() => setMobileShowList(true)} style={{ display:"inline-flex", alignItems:"center", gap:8, marginBottom:16, padding:"8px 12px", background:"transparent", border:"1px solid #333", borderRadius:8, color:"#c8a96e", fontSize:12, cursor:"pointer" }}>
+            ← Workspaces
+          </button>
+        )}
         {!active ? (
           <div style={{ color:"#555", fontSize:14, marginTop:60, textAlign:"center" }}>Select a workspace</div>
         ) : (
           <>
             {/* Header */}
-            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:24 }}>
+            <div style={{ display:"flex", flexDirection:isMobile ? "column" : "row", gap:12, justifyContent:"space-between", alignItems:isMobile ? "stretch" : "flex-start", marginBottom:24 }}>
               <div>
                 <h1 style={{ margin:0, fontSize:22, color:"#e8d5a3" }}>{active.name}</h1>
                 <div style={{ fontSize:12, color:"#666", marginTop:4 }}>{active.stats?.member_count || 0} members · {active.stats?.published_entries || 0} published entries · {active.stats?.decisions || 0} decisions</div>
@@ -680,7 +692,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
             )}
 
             {/* Tabs */}
-            <div style={{ display:"flex", gap:6, marginBottom:24, background:"#111", padding:"4px 6px", borderRadius:24, width:"fit-content", maxWidth:"100%", flexWrap:"wrap" }}>
+            <div style={{ display:"flex", gap:6, marginBottom:24, background:"#111", padding:"4px 6px", borderRadius:24, width:isMobile ? "100%" : "fit-content", maxWidth:"100%", flexWrap:isMobile ? "nowrap" : "wrap", overflowX:isMobile ? "auto" : "visible", boxSizing:"border-box" }}>
               {[["overview","Overview"],["entries","Shared Entries"],["decisions",`Decisions (${decisions.length})`],["tensions",`Tensions (${tensions.length})`],["brief","Onboarding Brief"],["chat","Ask the Org"]].map(([id,label]) => tabBtn(id,label,switchTab))}
               {(active.role === "admin" || active.role === "owner") && tabBtn("settings", "Settings", switchTab)}
               {(active.role === "admin" || active.role === "owner") && tabBtn("admin", "Admin", switchTab)}
@@ -690,7 +702,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
 
             {/* Overview */}
             {tab === "overview" && (
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+              <div style={{ display:"grid", gridTemplateColumns:isMobile ? "1fr" : "1fr 1fr", gap:16 }}>
                 <div style={card}>
                   <Label>Members</Label>
                   <div style={{ marginTop:10 }}>
@@ -903,7 +915,6 @@ export default function TeamWorkspace({ user, onNavigate }) {
             )}
           </>
         )}
-      </div>
 
 
             {/* Admin Panel */}
@@ -1100,7 +1111,7 @@ export default function TeamWorkspace({ user, onNavigate }) {
                         <button onClick={async () => {
                           if (!window.confirm(`Delete "${active.name}" permanently? This cannot be undone.`)) return;
                           const res = await authFetch(`${API}/teams/${active.id}`, { method:"DELETE" });
-                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); }
+                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); setMobileShowList(true); }
                         }} style={{ padding:"8px 18px", background:"#1a0a0a", border:"1px solid #4a1a1a", borderRadius:8, color:"#e05c5c", fontSize:12, cursor:"pointer" }}>
                           Delete workspace
                         </button>
@@ -1110,6 +1121,10 @@ export default function TeamWorkspace({ user, onNavigate }) {
                 )}
               </div>
             )}
+      </div>
+      )}
+
+      </SplitPane>
 
       {showCreate && <CreateWorkspaceModal onCreated={handleCreated} onClose={() => setShowCreate(false)} />}
       {showInvite && active && <InviteModal workspaceId={active.id} onClose={() => setShowInvite(false)} />}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SplitPane from "../components/SplitPane";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -18,6 +19,18 @@ const css = `
   .tb-btn:hover   { border-color: rgba(200,169,110,0.6) !important; color: #c8a96e !important; }
   .tb-save:hover  { background: rgba(200,169,110,0.18) !important; }
   textarea.tb-area:focus { outline: none; border-color: rgba(180,140,80,0.4) !important; }
+  .tb-journal-list { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
+  .tb-journal-editor { min-width: 0; }
+  .tb-journal-writing { flex: 1; min-width: 0; overflow: auto; padding: 36px 60px; max-width: 800px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+  .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: 2px; }
+  @media (max-width: 768px) {
+    .tb-journal-writing { padding: 20px 16px; }
+    .tb-journal-toolbar { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tb-entry, .tb-btn, .tb-save { transition: none !important; }
+    .tb-entry, .tb-journal-writing { animation: none !important; }
+  }
 `;
 
 function injectStyles() {
@@ -564,10 +577,10 @@ export default function ThoughtBiography({ user, onNavigate }) {
     }}>
 
       {/* ── Entry list (left) ─────────────────────────────────────── */}
-      {(!isMobile || mobileShowList) && (
-      <div style={{
-        width: isMobile ? "100%" : 280, flexShrink: 0,
-        borderRight: `1px solid ${C.border}`,
+      <SplitPane id="journal" disabled={isMobile} defaultSize={300} minSize={220} maxSize={480}
+        left={(!isMobile || mobileShowList) && (
+      <div className="tb-journal-list" style={{
+        width: "100%", height: "100%", flexShrink: 0,
         display: "flex", flexDirection: "column",
         background: "rgba(14,13,10,0.6)",
       }}>
@@ -674,10 +687,11 @@ export default function ThoughtBiography({ user, onNavigate }) {
         </div>
       </div>
       )}
+      >
 
       {/* ── Writing area (right) ──────────────────────────────────── */}
       {(!isMobile || !mobileShowList) && (
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
         {isMobile && (
           <div style={{ padding: "8px 16px", borderBottom: `1px solid ${C.border}` }}>
@@ -690,7 +704,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
         )}
 
         {/* Toolbar */}
-        <div style={{
+        <div className="tb-journal-toolbar" style={{
           padding: isMobile ? "10px 16px" : "10px 28px",
           borderBottom: `1px solid ${C.border}`,
           display: "flex", alignItems: "center", gap: 10,
@@ -823,7 +837,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
         </div>
 
         {/* Textarea / view */}
-        <div style={{ flex: 1, overflow: "auto", padding: "36px 60px", maxWidth: 800, margin: "0 auto", width: "100%" }}>
+        <div className="tb-journal-writing">
           {mode === "view" ? (
             openEntryLoading ? (
               <div style={{ color: C.textMuted, fontSize: 14 }}>Loading…</div>
@@ -894,6 +908,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
         )}
       </div>
       )}
+      </SplitPane>
     </div>
   );
 }
