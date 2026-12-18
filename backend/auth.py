@@ -51,9 +51,9 @@ load_dotenv(BACKEND_DIR / ".voice-encryption.env")
 
 
 
-from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, JWT_SECRET_KEY
+from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, get_jwt_secret
 
-SECRET_KEY = JWT_SECRET_KEY
+SECRET_KEY = get_jwt_secret()
 
 ALGORITHM = "HS256"
 
