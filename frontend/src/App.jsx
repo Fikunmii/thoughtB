@@ -129,6 +129,13 @@ function pathForView(viewId) {
   return viewId === "home" ? "/" : `/${viewId}`;
 }
 
+function teamTabFromPath() {
+  const segments = window.location.pathname.split("/").filter(Boolean);
+  return segments[0] === "team" && WORKSPACE_TABS.some((item) => item.tab === segments[1])
+    ? segments[1]
+    : "overview";
+}
+
 // ── View router ────────────────────────────────────────────────────────────────
 
 function ViewRouter({ view, user, onNavigate, team }) {
@@ -244,7 +251,7 @@ export default function App() {
       return null;
     }
   });
-  const [teamTab, setTeamTab] = useState("overview");
+  const [teamTab, setTeamTab] = useState(() => teamTabFromPath());
   const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
@@ -392,10 +399,21 @@ export default function App() {
     setDrawerOpen(false);
   }, []);
 
-  // Keep the rendered view in sync with browser back/forward navigation.
+  const handleTeamTabChange = useCallback((tab) => {
+    setTeamTab(tab);
+    const nextPath = tab === "overview" ? "/team" : `/team/${tab}`;
+
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ view: "team", tab }, "", nextPath);
+    }
+  }, []);
+
+  // Keep the rendered view and selected team tab in sync with browser history.
   useEffect(() => {
     const handlePopState = () => {
-      setActiveView(viewFromPath());
+      const nextView = viewFromPath();
+      setActiveView(nextView);
+      if (nextView === "team") setTeamTab(teamTabFromPath());
       setDrawerOpen(false);
     };
 
@@ -1096,7 +1114,7 @@ export default function App() {
                   workspaces,
                   workspaceId: activeWs?.id,
                   tab: teamTab,
-                  onTabChange: setTeamTab,
+                  onTabChange: handleTeamTabChange,
                   createSignal,
                   onWorkspacesChanged: loadWorkspaces,
                   onWorkspaceCreated: (ws) => {
