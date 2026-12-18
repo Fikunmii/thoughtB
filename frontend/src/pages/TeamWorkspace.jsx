@@ -5,6 +5,11 @@ import { useIsMobile } from "../hooks/useIsMobile";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+async function readError(res, fallback) {
+  const d = await res.json().catch(() => ({}));
+  return typeof d.detail === "string" ? d.detail : d.detail?.message || fallback;
+}
+
 // ── Create Workspace Modal ────────────────────────────────────────────────────
 function CreateWorkspaceModal({ onCreated, onClose }) {
   const [name, setName] = useState("");
@@ -123,11 +128,7 @@ function TeamEntries({ workspaceId, locked }) {
   const load = useCallback(async () => {
     try {
       const res = await authFetch(url);
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        const message = typeof d.detail === "string" ? d.detail : d.detail?.message || "Could not load shared entries";
-        throw new Error(message);
-      }
+      if (!res.ok) throw new Error(await readError(res, "Could not load shared entries"));
       setEntries(await res.json());
     } catch (e) {
       setEntries([]);
