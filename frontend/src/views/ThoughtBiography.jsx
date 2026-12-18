@@ -12,7 +12,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, ChevronDown, Plus, Folder } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -537,7 +537,6 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
 export default function ThoughtBiography() {
   injectStyles();
   const isMobile = useIsMobile();
-  const [mobileShowList, setMobileShowList] = useState(true);
 
   const [entries,      setEntries]      = useState([]);
   const [activeId,     setActiveId]     = useState(null);
@@ -693,7 +692,6 @@ export default function ThoughtBiography() {
     setActiveId(null);
     setDraft("");
     setSaveResult(null);
-    setMobileShowList(false);
   }
 
   const [openEntryLoading, setOpenEntryLoading] = useState(false);
@@ -706,7 +704,6 @@ export default function ThoughtBiography() {
     setMode("view");
     setActiveId(entry.id);
     setSaveResult(null);
-    setMobileShowList(false);
     setShowPublish(false);
     setPublishStatus("");
     // Lazy-load workspaces for the publish dropdown
@@ -851,137 +848,13 @@ export default function ThoughtBiography() {
     }}>
 
       {/* ── Entry list (left) ─────────────────────────────────────── */}
-      <SplitPane id="journal" disabled={isMobile} defaultSize={300} minSize={220} maxSize={480}
-        left={(!isMobile || mobileShowList) && (
-      <div className="tb-journal-list" style={{
-        width: "100%", height: "100%", flexShrink: 0,
-        display: "flex", flexDirection: "column",
-        background: "rgba(14,13,10,0.6)",
-      }}>
-        {/* Header */}
-        <div style={{
-          padding: "14px 16px",
-          borderBottom: `1px solid ${C.border}`,
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-        }}>
-          <span style={{ color: C.goldMuted, fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase" }}>
-            {entries.length} {entries.length === 1 ? "entry" : "entries"}
-          </span>
-          <button
-            className="tb-btn"
-            onClick={startNew}
-            style={{
-              padding: "4px 10px", background: "none",
-              border: `1px solid ${C.border}`, borderRadius: 3,
-              color: C.goldMuted, fontSize: 11, cursor: "pointer",
-              fontFamily: "inherit", letterSpacing: "0.08em",
-              transition: "all 0.2s",
-            }}
-          >+ New</button>
-        </div>
-
-        {/* Folder rail */}
-        <div style={{
-          borderBottom: `1px solid ${C.border}`,
-          padding: "10px 12px",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-            <span style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-              Folders
-            </span>
-            <span
-              onClick={() => setCreatingFolder(v => !v)}
-              style={{ color: C.goldMuted, fontSize: 14, cursor: "pointer" }}
-              title="New folder"
-            >+</span>
-          </div>
-          {creatingFolder && (
-            <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-              <input
-                value={newFolderName}
-                onChange={e => setNewFolderName(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && createFolder()}
-                autoFocus
-                placeholder="Folder name…"
-                style={{
-                  flex: 1, padding: "4px 8px",
-                  background: "rgba(255,255,255,0.03)",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: C.text, fontSize: 12, fontFamily: "inherit", outline: "none",
-                }}
-              />
-            </div>
-          )}
-          <FolderPill
-            label="All Entries"
-            count={null}
-            active={activeFolderId === null}
-            onClick={() => selectFolder(null)}
-          />
-          {folders.map(f => (
-            <FolderPill
-              key={f.id}
-              label={f.name}
-              count={f.entry_count}
-              active={activeFolderId === f.id}
-              editable
-              onClick={() => selectFolder(f.id)}
-              onRename={name => renameFolder(f.id, name)}
-              onDelete={() => deleteFolderHandler(f.id)}
-            />
-          ))}
-        </div>
-
-        <SuggestionStrip
-          suggestions={suggestions}
-          onAccept={acceptSuggestion}
-          onDismiss={dismissSuggestion}
-        />
-
-        {/* List */}
-        <div style={{ flex: 1, overflowY: "auto" }}>
-          {loading || folderLoading ? (
-            <div style={{ padding: "24px 16px", color: C.textMuted, fontSize: 13, textAlign: "center" }}>
-              Loading…
-            </div>
-          ) : visibleEntries.length === 0 ? (
-            <div style={{ padding: "24px 16px", color: C.textMuted, fontSize: 13, textAlign: "center", lineHeight: 1.6 }}>
-              {activeFolderId === null ? <>No entries yet.<br />Write your first one.</> : "No entries in this folder yet."}
-            </div>
-          ) : (
-            visibleEntries.map(entry => (
-              <EntryItem
-                key={entry.id}
-                entry={entry}
-                isActive={entry.id === activeId}
-                onClick={() => openEntry(entry)}
-                onRename={() => {
-                  setRenameTarget(entry);
-                  setRenameTitle(entry.title || "");
-                  setRenameError("");
-                }}
-                onDelete={() => deleteEntry(entry.id)}
-              />
-            ))
-          )}
-        </div>
-      </div>
-      )}
-      >
+      <SplitPane id="journal" disabled left={null}>
 
       {/* ── Writing area (right) ──────────────────────────────────── */}
-      {(!isMobile || !mobileShowList) && (
       <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
-        {isMobile && (
-          <div style={{ padding: "8px 16px", borderBottom: `1px solid ${C.border}` }}>
-            <button onClick={() => setMobileShowList(true)} style={{
-              background: "none", border: `1px solid ${C.border}`, borderRadius: 3,
-              color: C.gold, fontFamily: "inherit", fontSize: 12,
-              cursor: "pointer", padding: "8px 14px", minHeight: 44,
-            }}>← Entries</button>
-          </div>
-        )}
+
+        <SuggestionStrip suggestions={suggestions} onAccept={acceptSuggestion} onDismiss={dismissSuggestion} />
 
         {/* Toolbar */}
         <div className="tb-journal-toolbar" style={{
@@ -990,6 +863,29 @@ export default function ThoughtBiography() {
           display: "flex", alignItems: "center", gap: 10,
           background: "rgba(14,13,10,0.4)",
         }}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Journal entry options" style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "min(68vw, 520px)", padding: "7px 10px", border: "1px solid " + C.border, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mode === "view" && activeEntry ? (activeEntry.title || fmtDate(activeEntry.created_at)) : "New journal entry"}</span>
+                <ChevronDown size={15} color={C.textMuted} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={8} className="w-80 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
+              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={startNew}><Plus size={15} /> New journal entry</DropdownMenuItem>
+              {visibleEntries.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
+              {visibleEntries.slice(0, 30).map((entry) => <DropdownMenuItem key={entry.id} className={"cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] " + (entry.id === activeId ? "text-[#c8a96e]" : "")} onSelect={() => openEntry(entry)}><span className="min-w-0 flex-1 truncate">{entry.title || fmtDate(entry.created_at)}</span>{entry.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
+              {activeEntry && <>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { setRenameTarget(activeEntry); setRenameTitle(activeEntry.title || ""); setRenameError(""); }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <div className="px-2 py-1 text-xs uppercase tracking-wider text-[#8f8677]">Move to folder</div>
+                {folders.map((folder) => <DropdownMenuItem key={folder.id} className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={async () => { const response = await authFetch(`${API}/folders/${folder.id}/entries/${activeEntry.id}`, { method: "POST" }); if (response.ok) { await loadFolders(); if (activeFolderId !== null) await selectFolder(activeFolderId); } }}><Folder size={14} /> {folder.name}</DropdownMenuItem>)}
+                {workspaces && workspaces.length > 0 && <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => setShowPublish(true)}>Share to team</DropdownMenuItem>}
+                <DropdownMenuSeparator className="bg-[#393328]" />
+                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => deleteEntry(activeEntry.id)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+              </>}
+            </DropdownMenuContent>
+          </DropdownMenu>
           {mode === "view" && activeEntry ? (
             <>
               <span style={{ color: C.goldMuted, fontSize: 12, flex: 1 }}>
@@ -1027,19 +923,7 @@ export default function ThoughtBiography() {
                 <option value="" disabled>Move to folder…</option>
                 {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
-              <button
-                className="tb-btn"
-                onClick={() => deleteEntry(activeEntry.id)}
-                disabled={deleting}
-                style={{
-                  padding: "5px 12px", background: "none",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: "rgba(192,57,43,0.6)", fontSize: 11, cursor: "pointer",
-                  fontFamily: "inherit", transition: "all 0.2s",
-                }}
-              >
-                {deleting ? "Deleting…" : "Delete"}
-              </button>
+
               {/* Publish to team */}
               {workspaces && workspaces.length > 0 && (
                 <div style={{ position: "relative" }}>
@@ -1184,7 +1068,6 @@ export default function ThoughtBiography() {
           </div>
         )}
       </div>
-      )}
       </SplitPane>
 
       <Dialog
