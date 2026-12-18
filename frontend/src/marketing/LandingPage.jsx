@@ -30,7 +30,7 @@ const GLOBAL_CSS = `
   ${FONTS}
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
-  body { background: ${T.bg}; color: ${T.cream}; font-family: ${T.body}; }
+  .lp-root { background: ${T.bg}; color: ${T.cream}; font-family: ${T.body}; }
 
   @keyframes lp-float {
     0%, 100% { transform: translateY(0px); }
@@ -532,7 +532,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
   };
 
   return (
-    <div ref={scrollRef} style={{
+    <div ref={scrollRef} className="lp-root" style={{
       height: "100dvh", overflowY: "auto", overflowX: "hidden",
       WebkitOverflowScrolling: "touch",
       background: T.bg, fontFamily: T.body,

@@ -72,7 +72,7 @@ function ExportCard({ icon, title, description, format, loading, onExport }) {
           fontSize: 12, letterSpacing: "0.12em",
           textTransform: "uppercase",
           cursor: loading ? "not-allowed" : "pointer",
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
           display: "flex", alignItems: "center", gap: 8,
           transition: "all 0.2s",
         }}
@@ -140,7 +140,7 @@ export default function Export() {
   return (
     <div style={{
       padding: "36px 40px",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       color: C.text,
       maxWidth: 780,
     }}>

@@ -105,7 +105,7 @@ export default function TemporalPlayback() {
         .attr("x", W / 2).attr("y", H / 2)
         .attr("text-anchor", "middle")
         .attr("fill", "rgba(200,169,110,0.4)")
-        .attr("font-family", "'EB Garamond', Georgia, serif")
+        .attr("font-family", "var(--font-sans)")
         .attr("font-size", 14)
         .text("No concepts existed yet at this point in time");
       return;
@@ -145,7 +145,7 @@ export default function TemporalPlayback() {
       .attr("dy", -12).attr("text-anchor", "middle")
       .attr("fill", d => C.nodeTypes[d.type] || C.gold)
       .attr("font-size", 11)
-      .attr("font-family", "'EB Garamond', Georgia, serif")
+      .attr("font-family", "var(--font-sans)")
       .text(d => d.label || d.name);
 
     sim.on("tick", () => {
@@ -180,7 +180,7 @@ export default function TemporalPlayback() {
   return (
     <div style={{
       display: "flex", flexDirection: "column", height: "100%",
-      fontFamily: "'EB Garamond', Georgia, serif", color: C.text,
+      fontFamily: "var(--font-sans)", color: C.text,
     }}>
       {/* Graph area */}
       <div style={{ flex: 1, position: "relative" }}>
@@ -301,7 +301,7 @@ const btnStyle = {
   padding: "8px 14px", background: "none",
   border: `1px solid rgba(180,140,80,0.2)`,
   borderRadius: 3, color: "rgba(200,169,110,0.6)",
-  fontSize: 14, cursor: "pointer", fontFamily: "'EB Garamond', Georgia, serif",
+  fontSize: 14, cursor: "pointer", fontFamily: "var(--font-sans)",
   transition: "all 0.15s",
 };
 

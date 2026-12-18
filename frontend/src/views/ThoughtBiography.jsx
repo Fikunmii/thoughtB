@@ -572,7 +572,7 @@ export default function ThoughtBiography({ user, onNavigate }) {
   return (
     <div style={{
       display: "flex", height: "100%",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       color: C.text,
     }}>
 

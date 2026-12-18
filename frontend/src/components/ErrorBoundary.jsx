@@ -206,7 +206,7 @@ export function ErrorMessage({ title = "Something went wrong", detail, onRetry }
           color: parchment.errorText,
           fontSize: 12, letterSpacing: "0.1em",
           cursor: "pointer",
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
         }}>
           Try Again
         </button>
@@ -240,7 +240,7 @@ export function EmptyState({ icon = "◌", title, subtitle, action, onAction }) 
           color: parchment.gold,
           fontSize: 13, letterSpacing: "0.1em",
           cursor: "pointer",
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
         }}>
           {action}
         </button>

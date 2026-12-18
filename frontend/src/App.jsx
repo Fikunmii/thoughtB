@@ -430,7 +430,7 @@ export default function App() {
         width: "100vw",
         background: "#0f0e0b",
         overflow: "hidden",
-        fontFamily: "'EB Garamond', Georgia, serif",
+        fontFamily: "var(--font-sans)",
         color: "#e8dcc8",
       }}
     >
@@ -976,7 +976,7 @@ export default function App() {
                   borderBottom: "1px solid rgba(200,169,110,0.3)",
                   padding: "12px 16px",
                   textAlign: "center",
-                  fontFamily: "'EB Garamond', Georgia, serif",
+                  fontFamily: "var(--font-sans)",
                   color: "#c8a96e",
                   fontSize: 14,
                   display: "flex",
@@ -1014,7 +1014,7 @@ export default function App() {
                     alignItems: "center",
                     justifyContent: "center",
                     color: "#c8a96e",
-                    fontFamily: "'EB Garamond', Georgia, serif",
+                    fontFamily: "var(--font-sans)",
                     fontSize: 16,
                   }}
                 >

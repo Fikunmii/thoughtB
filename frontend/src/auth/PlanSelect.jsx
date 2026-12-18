@@ -29,7 +29,7 @@ export default function PlanSelect({ onSkip }) {
   return (
     <div style={{
       minHeight: "100dvh", background: C.bg, padding: "clamp(28px,6vw,48px) clamp(16px,4vw,24px)",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
     }}>
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
         <div style={{ textAlign: "center", marginBottom: 40 }}>
@@ -86,7 +86,7 @@ export default function PlanSelect({ onSkip }) {
                     color: isPopular ? "#1a1510" : C.gold,
                     fontSize: 12, letterSpacing: "0.1em",
                     cursor: loadingPlan ? "not-allowed" : "pointer",
-                    fontFamily: "'EB Garamond', Georgia, serif",
+                    fontFamily: "var(--font-sans)",
                     opacity: loadingPlan && loadingPlan !== plan.key ? 0.5 : 1,
                   }}
                 >

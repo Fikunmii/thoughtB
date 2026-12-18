@@ -197,7 +197,7 @@ export default function Dashboard({ onNavigate, user }) {
       width: "100%",
       margin: "0 auto",
       padding: isMobile ? "20px 16px" : "32px 40px",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       color: C.text,
       maxWidth: 1100,
     }}>
@@ -326,7 +326,7 @@ export default function Dashboard({ onNavigate, user }) {
                 borderRadius: 3,
                 color: C.gold, fontSize: 12, letterSpacing: "0.1em",
                 cursor: "pointer",
-                fontFamily: "'EB Garamond', Georgia, serif",
+                fontFamily: "var(--font-sans)",
               }}>
                 Write on this →
               </button>

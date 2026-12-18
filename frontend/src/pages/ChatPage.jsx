@@ -190,7 +190,7 @@ export default function ChatPage({ user, onNavigate }) {
   }
 
   return (
-    <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
       {/* ── Session list ─────────────────────────────────────────────────── */}
       {(!isMobile || mobileShowList) && (
       <aside className="chat-sidebar" style={{

@@ -41,7 +41,7 @@ function LoadingFallback() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: "'EB Garamond', Georgia, serif",
+        fontFamily: "var(--font-sans)",
         fontSize: 16,
         fontStyle: "italic",
       }}
@@ -328,7 +328,7 @@ export default function Root() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
           fontSize: 16,
           fontStyle: "italic",
         }}

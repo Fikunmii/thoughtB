@@ -6,7 +6,7 @@ import { SharedGraphViewer } from "./TherapistMode";
  */
 export default function SharedView({ shareToken }) {
   return (
-    <div style={{ minHeight: "100dvh", background: "#0f0d0a", fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div style={{ minHeight: "100dvh", background: "#0f0d0a", fontFamily: "var(--font-sans)" }}>
       <div style={{
         padding: "16px clamp(16px,4vw,40px)", borderBottom: "1px solid rgba(180,140,80,0.15)",
         color: "rgba(200,169,110,0.7)", fontSize: 13, letterSpacing: "0.14em", textTransform: "uppercase",

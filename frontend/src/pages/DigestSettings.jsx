@@ -242,14 +242,14 @@ export default function DigestSettings({ user }) {
 
   if (loading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 13, fontFamily: "'EB Garamond',Georgia,serif" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 13, fontFamily: "var(--font-sans)" }}>
         Loading digest settings…
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 900, margin: "0 auto", padding: "32px 40px", fontFamily: "'EB Garamond', Georgia, serif", color: C.text }}>
+    <div style={{ maxWidth: 900, margin: "0 auto", padding: "32px 40px", fontFamily: "var(--font-sans)", color: C.text }}>
 
       {/* Header */}
       <div style={{ marginBottom: 32 }}>
