@@ -27,3 +27,6 @@ backend/.voice-service.env
 
 # Secrets biométriques
 backend/.voice-encryption.env
+
+# Local Netlify folder
+.netlify

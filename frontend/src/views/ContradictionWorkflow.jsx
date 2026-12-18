@@ -134,7 +134,7 @@ function RadialMap({ pairs, onSelect }) {
         .attr("x", x + dx).attr("y", y + dy)
         .attr("text-anchor", textAnchor)
         .attr("font-size", 11)
-        .attr("font-family", "'EB Garamond', Georgia, serif")
+        .attr("font-family", "var(--font-sans)")
         .attr("fill", C.goldMuted)
         .style("pointer-events", "none");
     });
@@ -283,7 +283,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
             width: "100%", minHeight: 70, background: C.goldFaint,
             border: `1px solid ${C.border}`, borderRadius: 3,
             color: C.text, fontSize: 13, padding: "10px 12px",
-            fontFamily: "'EB Garamond', Georgia, serif", resize: "vertical",
+            fontFamily: "var(--font-sans)", resize: "vertical",
             boxSizing: "border-box",
           }}
         />
@@ -299,7 +299,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
           border: `1px solid ${C.gold}`, borderRadius: 3,
           color: analyzing ? C.goldMuted : "#1a1510",
           fontSize: 13, cursor: (resolving || analyzing) ? "not-allowed" : "pointer",
-          fontFamily: "'EB Garamond', Georgia, serif", letterSpacing: "0.08em",
+          fontFamily: "var(--font-sans)", letterSpacing: "0.08em",
         }}
       >
         {resolving ? "Resolving…" : "Mark as resolved"}
@@ -345,11 +345,11 @@ export default function ContradictionWorkflow({ user, onNavigate }) {
   }, []);
 
   if (loading) {
-    return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "'EB Garamond',Georgia,serif" }}>Loading contradictions…</div>;
+    return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>Loading contradictions…</div>;
   }
 
   return (
-    <div style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif", color: C.text }}>
+    <div style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)", color: C.text }}>
 
       <SplitPane id="contradictions" disabled={isMobile} defaultSize={480} minSize={320} maxSize={720}
         left={(!isMobile || !selected) && (

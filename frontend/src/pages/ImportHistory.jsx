@@ -348,7 +348,7 @@ export default function ImportHistory({ user, onNavigate }) {
     <div style={{
       maxWidth: 860, margin: "0 auto",
       padding: "32px 40px",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       color: C.text,
     }}>
 

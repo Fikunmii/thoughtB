@@ -85,7 +85,7 @@ function OwnerView({ shares, limit, isPro, subscribed, notice, onCreateShare, on
               background: "rgba(255,255,255,0.03)",
               border: `1px solid ${C.border}`,
               borderRadius: 3, color: C.text, fontSize: 14,
-              fontFamily: "'EB Garamond', Georgia, serif", outline: "none",
+              fontFamily: "var(--font-sans)", outline: "none",
             }}
           />
           <select value={role} onChange={e => setRole(e.target.value)} style={{
@@ -93,7 +93,7 @@ function OwnerView({ shares, limit, isPro, subscribed, notice, onCreateShare, on
             background: "rgba(15,14,11,0.9)",
             border: `1px solid ${C.border}`,
             borderRadius: 3, color: C.text, fontSize: 13,
-            fontFamily: "'EB Garamond', Georgia, serif", cursor: "pointer", outline: "none",
+            fontFamily: "var(--font-sans)", cursor: "pointer", outline: "none",
           }}>
             <option value="reader">Graph only</option>
             <option value="reader_with_entries">Graph + entry excerpts</option>
@@ -104,7 +104,7 @@ function OwnerView({ shares, limit, isPro, subscribed, notice, onCreateShare, on
             background: "rgba(15,14,11,0.9)",
             border: `1px solid ${C.border}`,
             borderRadius: 3, color: C.text, fontSize: 13,
-            fontFamily: "'EB Garamond', Georgia, serif", cursor: "pointer", outline: "none",
+            fontFamily: "var(--font-sans)", cursor: "pointer", outline: "none",
           }}>
             <option value={7}>7 days</option>
             <option value={30}>30 days</option>
@@ -193,7 +193,7 @@ const smallBtn = {
   padding: "5px 10px",
   background: "none", border: "1px solid rgba(180,140,80,0.2)",
   borderRadius: 3, fontSize: 11, cursor: "pointer",
-  fontFamily: "'EB Garamond', Georgia, serif", transition: "all 0.15s",
+  fontFamily: "var(--font-sans)", transition: "all 0.15s",
 };
 
 // ── Shared graph viewer (for the therapist/coach) ─────────────────────────────
@@ -245,7 +245,7 @@ export function SharedGraphViewer({ shareToken }) {
   if (!data)   return null;
 
   return (
-    <div style={{ padding: "32px 40px", fontFamily: "'EB Garamond', Georgia, serif", color: C.text, maxWidth: 800 }}>
+    <div style={{ padding: "32px 40px", fontFamily: "var(--font-sans)", color: C.text, maxWidth: 800 }}>
       <div style={{ marginBottom: 24 }}>
         <div style={{ color: C.teal, fontSize: 11, letterSpacing: "0.12em", marginBottom: 6, textTransform: "uppercase" }}>
           {data.role === "annotator" ? "Shared graph · you can add notes" : "Read-only access · Shared graph"}
@@ -343,7 +343,7 @@ export function SharedGraphViewer({ shareToken }) {
                 background: "rgba(255,255,255,0.03)",
                 border: `1px solid ${C.border}`,
                 borderRadius: 3, color: C.text, fontSize: 14, resize: "none",
-                fontFamily: "'EB Garamond', Georgia, serif", outline: "none",
+                fontFamily: "var(--font-sans)", outline: "none",
               }}
             />
             <button onClick={submitNote} disabled={!note.trim()} style={{

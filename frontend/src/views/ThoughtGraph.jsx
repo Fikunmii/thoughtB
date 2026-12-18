@@ -230,7 +230,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
     if (!graphData || !svgRef.current || !containerRef.current) return;
 
     const { width, height } = containerRef.current.getBoundingClientRect();
-    const svg = d3.select(svgRef.current);
+    const svg = select(svgRef.current);
     svg.selectAll("*").remove();
 
     // Filter edges
@@ -247,7 +247,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
 
     // Size scale — entry count drives node size
     const maxCount = Math.max(...nodes.map(n => n.entry_count || 1));
-    const rScale = d3.scaleSqrt().domain([1, maxCount]).range([6, 22]);
+    const rScale = scaleSqrt().domain([1, maxCount]).range([6, 22]);
 
     // Stability → color brightness
     const nodeColor = n => {
@@ -265,16 +265,16 @@ export default function ThoughtGraph({ user, onNavigate }) {
     };
 
     // Force simulation
-    const sim = d3.forceSimulation(nodes)
-      .force("link",   d3.forceLink(edges).id(d => d.label).distance(80).strength(0.3))
-      .force("charge", d3.forceManyBody().strength(-200))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide(d => rScale(d.entry_count || 1) + 8));
+    const sim = forceSimulation(nodes)
+      .force("link",   forceLink(edges).id(d => d.label).distance(80).strength(0.3))
+      .force("charge", forceManyBody().strength(-200))
+      .force("center", forceCenter(width / 2, height / 2))
+      .force("collision", forceCollide(d => rScale(d.entry_count || 1) + 8));
 
     const g = svg.append("g");
 
     // Zoom
-    svg.call(d3.zoom().scaleExtent([0.3, 3]).on("zoom", e => g.attr("transform", e.transform)));
+    svg.call(zoom().scaleExtent([0.3, 3]).on("zoom", e => g.attr("transform", e.transform)));
 
     // Arrowhead marker
     const defs = svg.append("defs");
@@ -306,7 +306,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
     const node = g.append("g").selectAll(".tg-node")
       .data(nodes).enter().append("g")
       .attr("class", "tg-node")
-      .call(d3.drag()
+      .call(drag()
         .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
         .on("drag",  (e, d) => { d.fx = e.x; d.fy = e.y; })
         .on("end",   (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; })
@@ -327,7 +327,7 @@ export default function ThoughtGraph({ user, onNavigate }) {
       .attr("text-anchor", "middle")
       .attr("dy", d => rScale(d.entry_count || 1) + 13)
       .attr("fill", C.goldMuted)
-      .attr("font-family", "'EB Garamond', Georgia, serif")
+      .attr("font-family", "var(--font-sans)")
       .style("pointer-events", "none");
 
     // Simulation tick
@@ -346,14 +346,14 @@ export default function ThoughtGraph({ user, onNavigate }) {
 
   if (loading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "'EB Garamond', Georgia, serif" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>
         Loading your graph…
       </div>
     );
   }
 
   return (
-    <div ref={containerRef} className="tg-layout" style={{ position: "relative", width: "100%", height: "100%", background: C.bg, fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div ref={containerRef} className="tg-layout" style={{ position: "relative", width: "100%", height: "100%", background: C.bg, fontFamily: "var(--font-sans)" }}>
 
       {/* Stats bar */}
       <div className="tg-stats" style={{

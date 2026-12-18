@@ -79,7 +79,7 @@ export default function Billing({ user, onNavigate }) {
   const trialEligible = status?.trial_eligible !== false;   // one trial per account
 
   return (
-    <div style={{ minHeight: "100dvh", background: C.bg, padding: "clamp(24px,6vw,40px) clamp(14px,4vw,24px)", fontFamily: "'EB Garamond', Georgia, serif" }}>
+    <div style={{ minHeight: "100dvh", background: C.bg, padding: "clamp(24px,6vw,40px) clamp(14px,4vw,24px)", fontFamily: "var(--font-sans)" }}>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
         {paymentFailed && (
           <div style={{
@@ -93,7 +93,7 @@ export default function Billing({ user, onNavigate }) {
             <button onClick={handleManage} style={{
               background: "transparent", border: "1px solid rgba(192,57,43,0.5)",
               color: "#e07070", fontSize: 12, padding: "6px 14px", borderRadius: 3,
-              cursor: "pointer", fontFamily: "'EB Garamond', Georgia, serif", whiteSpace: "nowrap",
+              cursor: "pointer", fontFamily: "var(--font-sans)", whiteSpace: "nowrap",
             }}>
               Update payment method →
             </button>
@@ -124,7 +124,7 @@ export default function Billing({ user, onNavigate }) {
               <button onClick={handleManage} style={{
                 marginLeft: 16, background: "transparent", border: `1px solid ${C.border}`,
                 color: C.goldMuted, fontSize: 12, padding: "4px 12px", borderRadius: 3,
-                cursor: "pointer", fontFamily: "'EB Garamond', Georgia, serif",
+                cursor: "pointer", fontFamily: "var(--font-sans)",
               }}>
                 Manage subscription →
               </button>
@@ -197,7 +197,7 @@ export default function Billing({ user, onNavigate }) {
                       border: `1px solid ${C.gold}`, borderRadius: 3,
                       color: isPopular ? "#1a1510" : C.gold,
                       fontSize: 12, letterSpacing: "0.1em", cursor: upgrading ? "not-allowed" : "pointer",
-                      fontFamily: "'EB Garamond', Georgia, serif",
+                      fontFamily: "var(--font-sans)",
                     }}>
                     {upgrading === plan.key
                       ? "Loading…"

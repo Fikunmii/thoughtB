@@ -155,7 +155,7 @@ export default function CapturePage({ onOpenApp }) {
               fontSize:    13,
               cursor:      "pointer",
               padding:     "4px 0",
-              fontFamily:  "Georgia, serif",
+              fontFamily:  "var(--font-sans)",
               fontStyle:   "italic",
             }}
           >
@@ -204,7 +204,7 @@ export default function CapturePage({ onOpenApp }) {
         <span style={{
           fontSize:    13,
           color:       statusColor,
-          fontFamily:  "Georgia, serif",
+          fontFamily:  "var(--font-sans)",
           fontStyle:   "italic",
           transition:  "color 0.2s",
         }}>
@@ -221,7 +221,7 @@ export default function CapturePage({ onOpenApp }) {
             borderRadius:  6,
             padding:       "10px 24px",
             fontSize:      15,
-            fontFamily:    "Georgia, serif",
+            fontFamily:    "var(--font-sans)",
             cursor:        canSave ? "pointer" : "default",
             transition:    "all 0.15s",
             fontWeight:    canSave ? 500 : 400,
@@ -247,7 +247,7 @@ export default function CapturePage({ onOpenApp }) {
           fontSize:   12,
           textAlign:  "center",
           padding:    "6px",
-          fontFamily: "Georgia, serif",
+          fontFamily: "var(--font-sans)",
           fontStyle:  "italic",
           zIndex:     100,
         }}>

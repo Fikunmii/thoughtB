@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { SearchSkeleton, EmptyState } from "../components/ErrorBoundary";
+import { Input } from "@/components/ui/input";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -145,7 +146,7 @@ export default function Search() {
   return (
     <div style={{
       height: "100%", display: "flex", flexDirection: "column",
-      fontFamily: "'EB Garamond', Georgia, serif", color: C.text,
+      fontFamily: "var(--font-sans)", color: C.text,
     }}>
       {/* Search bar */}
       <div style={{
@@ -160,7 +161,7 @@ export default function Search() {
             transform: "translateY(-50%)",
             color: C.goldMuted, fontSize: 16, pointerEvents: "none",
           }}>⌕</span>
-          <input
+          <Input
             value={query}
             onChange={e => handleInput(e.target.value)}
             placeholder={
@@ -168,19 +169,7 @@ export default function Search() {
               mode === "semantic"  ? "Describe an idea you wrote about..." :
               "Search entries by concept..."
             }
-            style={{
-              width: "100%", boxSizing: "border-box",
-              padding: "14px 16px 14px 44px",
-              background: "rgba(255,255,255,0.03)",
-              border: `1px solid ${C.border}`,
-              borderRadius: 4,
-              color: C.text, fontSize: 16,
-              fontFamily: "'EB Garamond', Georgia, serif",
-              outline: "none",
-              transition: "border-color 0.2s",
-            }}
-            onFocus={e  => e.target.style.borderColor = "rgba(180,140,80,0.45)"}
-            onBlur={e   => e.target.style.borderColor = C.border}
+            className="h-12 rounded-[4px] border-[rgba(180,140,80,0.18)] bg-[rgba(255,255,255,0.03)] py-1 pl-11 pr-4 text-base text-[#e8dcc8] shadow-none transition-colors placeholder:text-[rgba(232,220,200,0.5)] focus:border-[rgba(180,140,80,0.45)] focus-visible:border-[rgba(180,140,80,0.45)] focus-visible:ring-0"
           />
         </div>
 
@@ -242,7 +231,7 @@ export default function Search() {
           overflowY: "auto",
           zIndex: 100,
           animation: "s-fade 0.2s ease",
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
             <div style={{ color: C.goldMuted, fontSize: 11, letterSpacing: "0.12em" }}>

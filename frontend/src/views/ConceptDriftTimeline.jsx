@@ -143,7 +143,7 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
 
         {/* Concept label */}
         <text x={PAD.left + 4} y={PAD.top + 14}
-          fontSize={12} fill={dirColor} fontFamily="'EB Garamond', Georgia, serif"
+          fontSize={12} fill={dirColor} fontFamily="var(--font-sans)"
           fontStyle="italic" opacity={0.7}>
           {concept}
         </text>
@@ -278,14 +278,14 @@ export default function ConceptDriftTimeline({ user, onNavigate }) {
 
   if (loading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "'EB Garamond',Georgia,serif" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>
         Loading concept drift…
       </div>
     );
   }
 
   return (
-    <div style={{ display: "flex", height: "100%", fontFamily: "'EB Garamond', Georgia, serif", color: C.text }}>
+    <div style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)", color: C.text }}>
 
       {/* Left — concept list */}
       {(!isMobile || mobileShowList) && (

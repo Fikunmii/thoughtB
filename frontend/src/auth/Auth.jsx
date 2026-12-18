@@ -538,7 +538,7 @@ export default function Auth({
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       position: "relative",
       overflow: "hidden",
       padding: "16px",
@@ -987,7 +987,7 @@ function Field({
           borderRadius: 3,
           color: "#e8dcc8",
           fontSize: 15,
-          fontFamily: "'EB Garamond', Georgia, serif",
+          fontFamily: "var(--font-sans)",
           outline: "none",
           transition: "border-color 0.2s",
         }}

@@ -9,7 +9,7 @@
 }
 *::-webkit-scrollbar { display: none; }
 html, body, #root { width: 100%; height: 100%; overflow: hidden; }
-body { background: var(--background); overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--background); font-family: var(--font-sans); overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ── Responsive design tokens ─────────────────────────────────────────────────
    Reused across components for consistent breakpoints/spacing. Breakpoints
@@ -51,6 +51,9 @@ body { background: var(--background); overscroll-behavior: none; -webkit-text-si
   --tb-destructive: #e07070;
   --tb-sidebar: #0c0b09;
   --tb-sidebar-foreground: #e8dcc8;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-editorial: "EB Garamond", Georgia, serif;
 }
 
 /* ── Utility classes (opt-in, don't affect anything unless applied) ─────────── */
@@ -125,7 +128,9 @@ body { background: var(--background); overscroll-behavior: none; -webkit-text-si
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --font-brand: "EB Garamond", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-editorial: "EB Garamond", Georgia, serif;
+  --font-brand: var(--font-editorial);
 }
 
 /* ── ThoughtB palette ─────────────────────────────────────────────────────────

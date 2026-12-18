@@ -126,7 +126,7 @@ export default function Reminders({ onNavigate }) {
     <div style={{
       display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 300px",
       height: "100%", overflowY: isMobile ? "auto" : "visible",
-      fontFamily: "'EB Garamond', Georgia, serif", color: C.text,
+      fontFamily: "var(--font-sans)", color: C.text,
     }}>
       {/* Main area */}
       <div style={{ padding: isMobile ? "20px 16px" : "32px 36px", overflowY: isMobile ? "visible" : "auto" }}>

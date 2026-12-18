@@ -260,7 +260,7 @@ export default function AccountMenu({
               border: "1px solid rgba(180,140,80,0.28)",
               borderRadius: 6,
               boxShadow: "0 18px 48px rgba(0,0,0,0.6)",
-              fontFamily: "'EB Garamond', Georgia, serif",
+              fontFamily: "var(--font-sans)",
             }}
           >
             {/* Identity */}

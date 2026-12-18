@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import SplitPane from "../components/SplitPane";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -41,19 +43,19 @@ function CreateWorkspaceModal({ onCreated, onClose }) {
     <div className="tb-workspace-modal-overlay" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}>
       <div className="tb-workspace-modal" style={{ background:"#1a1a1a", border:"1px solid #2a2a2a", borderRadius:12, padding:32, width:400, maxWidth:"90vw" }}>
         <h2 style={{ margin:"0 0 20px", fontSize:18, color:"#e8d5a3" }}>Create Workspace</h2>
-        <input
+        <Input
           value={name} onChange={e => setName(e.target.value)}
           placeholder="e.g. Engineering Team, Research Group"
           onKeyDown={e => e.key === "Enter" && handleCreate()}
-          style={{ width:"100%", padding:"10px 14px", background:"#111", border:"1px solid #333", borderRadius:8, color:"#e8d5a3", fontSize:14, boxSizing:"border-box" }}
+          className="h-11 rounded-lg border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
           autoFocus
         />
         {err && <div style={{ color:"#e05c5c", fontSize:13, marginTop:8 }}>{err}</div>}
         <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
-          <button onClick={onClose} style={{ padding:"8px 18px", background:"none", border:"1px solid #333", borderRadius:8, color:"#888", cursor:"pointer", fontSize:13 }}>Cancel</button>
-          <button onClick={handleCreate} disabled={loading || !name.trim()} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", cursor:"pointer", fontSize:13, fontWeight:600, opacity: loading ? 0.6 : 1 }}>
+          <Button type="button" variant="outline" onClick={onClose} className="h-11 rounded-lg border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
+          <Button type="button" onClick={handleCreate} disabled={loading || !name.trim()} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
             {loading ? "Creating…" : "Create"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -85,19 +87,19 @@ function InviteModal({ workspaceId, onClose }) {
         <h2 style={{ margin:"0 0 20px", fontSize:18, color:"#e8d5a3" }}>Invite Member</h2>
         {!result ? (
           <>
-            <input
+            <Input
               value={email} onChange={e => setEmail(e.target.value)} type="email"
               placeholder="colleague@company.com"
               onKeyDown={e => e.key === "Enter" && handleInvite()}
-              style={{ width:"100%", padding:"10px 14px", background:"#111", border:"1px solid #333", borderRadius:8, color:"#e8d5a3", fontSize:14, boxSizing:"border-box" }}
+              className="h-11 rounded-lg border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
               autoFocus
             />
             {err && <div style={{ color:"#e05c5c", fontSize:13, marginTop:8 }}>{err}</div>}
             <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
-              <button onClick={onClose} style={{ padding:"8px 18px", background:"none", border:"1px solid #333", borderRadius:8, color:"#888", cursor:"pointer", fontSize:13 }}>Cancel</button>
-              <button onClick={handleInvite} disabled={loading || !email.trim()} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", cursor:"pointer", fontSize:13, fontWeight:600, opacity: loading ? 0.6 : 1 }}>
+              <Button type="button" variant="outline" onClick={onClose} className="h-11 rounded-lg border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
+              <Button type="button" onClick={handleInvite} disabled={loading || !email.trim()} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
                 {loading ? "Sending…" : "Send Invite"}
-              </button>
+              </Button>
             </div>
           </>
         ) : (
@@ -108,7 +110,7 @@ function InviteModal({ workspaceId, onClose }) {
               {`${window.location.origin}/join-team?token=${result.invite_token}&workspace_id=${workspaceId}`}
             </div>
             <div style={{ marginTop:20, textAlign:"right" }}>
-              <button onClick={onClose} style={{ padding:"8px 18px", background:"#c8a96e", border:"none", borderRadius:8, color:"#000", cursor:"pointer", fontSize:13, fontWeight:600 }}>Done</button>
+              <Button type="button" onClick={onClose} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">Done</Button>
             </div>
           </>
         )}

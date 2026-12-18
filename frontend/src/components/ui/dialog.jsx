@@ -16,15 +16,15 @@ function DialogClose({ ...props }) {
     return <DialogPrimitive.Close data-slot="dialog-close" {...props}/>;
 }
 function DialogOverlay({ className, ...props }) {
-    return (<DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn("data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs fixed inset-0 isolate z-50", className)} {...props}/>);
+    return (<DialogPrimitive.Overlay data-slot="dialog-overlay" className={cn("data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/70 duration-150 supports-backdrop-filter:backdrop-blur-sm fixed inset-0 isolate z-50", className)} {...props}/>);
 }
 function DialogContent({ className, children, showCloseButton = true, ...props }) {
     return (<DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content data-slot="dialog-content" className={cn("bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-100 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none", className)} {...props}>
+      <DialogPrimitive.Content data-slot="dialog-content" className={cn("bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 font-sans grid max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-150 sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none", className)} {...props}>
         {children}
         {showCloseButton && (<DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm">
+            <Button variant="ghost" className="absolute top-2 right-2 size-11 rounded-lg focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" size="icon-lg">
               <XIcon />
               <span className="sr-only">Close</span>
             </Button>

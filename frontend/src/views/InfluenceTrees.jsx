@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { select } from "d3-selection";
 import { zoom } from "d3-zoom";
-import {
-  forceSimulation,
-  forceLink,
-  forceManyBody,
-  forceCenter,
-  forceCollide,
-} from "d3-force";
-import { drag } from "d3-drag";
+import { hierarchy, tree } from "d3-hierarchy";
+import { linkRadial } from "d3-shape";
 import { authFetch } from "../auth/authService";
 import { GraphSkeleton, EmptyState } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -68,7 +62,7 @@ export default function InfluenceTrees() {
     if (!data || !svgRef.current) return;
 
     const el = svgRef.current;
-    d3.select(el).selectAll("*").remove();
+    select(el).selectAll("*").remove();
 
     const W = el.clientWidth  || 900;
     const H = el.clientHeight || 600;
@@ -89,16 +83,16 @@ export default function InfluenceTrees() {
       })),
     };
 
-    const root = d3.hierarchy(hierarchyData);
+    const root = hierarchy(hierarchyData);
     const radius = Math.min(W, H) / 2 - 80;
 
-    const treeLayout = d3.tree()
+    const treeLayout = tree()
       .size([2 * Math.PI, radius])
       .separation((a, b) => (a.parent === b.parent ? 1 : 2) / a.depth);
 
     treeLayout(root);
 
-    const svg = d3.select(el)
+    const svg = select(el)
       .attr("width", W).attr("height", H)
       .append("g")
       .attr("transform", `translate(${cx},${cy})`);
@@ -108,8 +102,8 @@ export default function InfluenceTrees() {
     defs.append("style").text(css);
 
     // ── Zoom
-    d3.select(el).call(
-      d3.zoom().scaleExtent([0.3, 3]).on("zoom", e => svg.attr("transform", `translate(${cx + e.transform.x}, ${cy + e.transform.y}) scale(${e.transform.k})`))
+    select(el).call(
+      zoom().scaleExtent([0.3, 3]).on("zoom", e => svg.attr("transform", `translate(${cx + e.transform.x}, ${cy + e.transform.y}) scale(${e.transform.k})`))
     );
 
     // ── Links
@@ -118,7 +112,7 @@ export default function InfluenceTrees() {
       .data(root.links())
       .join("path")
       .attr("class", "inf-link")
-      .attr("d", d3.linkRadial().angle(d => d.x).radius(d => d.y))
+      .attr("d", linkRadial().angle(d => d.x).radius(d => d.y))
       .attr("fill", "none")
       .attr("stroke", d => {
         if (d.target.data.type === "concept") return "rgba(200,169,110,0.2)";
@@ -157,7 +151,7 @@ export default function InfluenceTrees() {
       .attr("dy", "0.35em")
       .attr("fill", C.gold)
       .attr("font-size", 11)
-      .attr("font-family", "'EB Garamond', Georgia, serif")
+      .attr("font-family", "var(--font-sans)")
       .text("You");
 
     // Influence nodes (depth 1)
@@ -175,7 +169,7 @@ export default function InfluenceTrees() {
       .attr("text-anchor", d => d.x < Math.PI ? "start" : "end")
       .attr("fill", d => C.typeColors[d.data.type] || C.gold)
       .attr("font-size", 12)
-      .attr("font-family", "'EB Garamond', Georgia, serif")
+      .attr("font-family", "var(--font-sans)")
       .attr("transform", d => d.x >= Math.PI ? "rotate(180)" : "")
       .text(d => d.data.name || d.data.title);
 
@@ -194,7 +188,7 @@ export default function InfluenceTrees() {
       .attr("text-anchor", d => d.x < Math.PI ? "start" : "end")
       .attr("fill", C.textMuted)
       .attr("font-size", 10)
-      .attr("font-family", "'EB Garamond', Georgia, serif")
+      .attr("font-family", "var(--font-sans)")
       .attr("transform", d => d.x >= Math.PI ? "rotate(180)" : "")
       .text(d => d.data.label);
 
@@ -206,7 +200,7 @@ export default function InfluenceTrees() {
     <div style={{
       display: "flex", flexDirection: isMobile ? "column" : "row", height: "100%",
       overflowY: isMobile ? "auto" : "visible",
-      fontFamily: "'EB Garamond', Georgia, serif",
+      fontFamily: "var(--font-sans)",
       color: C.text, position: "relative",
     }}>
       {/* Controls */}

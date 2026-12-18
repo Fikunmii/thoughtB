@@ -60,7 +60,7 @@ export default function TrialGate() {
       <div style={{
         width: "min(460px, 100%)", maxHeight: "92dvh", overflowY: "auto",
         background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10,
-        padding: "28px 26px", fontFamily: "'EB Garamond', Georgia, serif",
+        padding: "28px 26px", fontFamily: "var(--font-sans)",
       }}>
         <div style={{ color: C.goldMuted, fontSize: 11, letterSpacing: "0.12em", marginBottom: 10 }}>
           {paymentFailed ? "PAYMENT ISSUE" : upgradeNeeded ? "PROFESSIONAL FEATURE" : eligible ? "START YOUR FREE TRIAL" : "SUBSCRIBE TO CONTINUE"}
