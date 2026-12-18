@@ -917,26 +917,7 @@ export default function ThoughtBiography() {
               >
                 Edit
               </button>
-              <select
-                onChange={async e => {
-                  const fid = e.target.value;
-                  if (!fid) return;
-                  await authFetch(`${API}/folders/${fid}/entries/${activeEntry.id}`, { method: "POST" });
-                  await loadFolders();
-                  if (activeFolderId !== null) await selectFolder(activeFolderId);
-                  e.target.value = "";
-                }}
-                defaultValue=""
-                style={{
-                  padding: "5px 10px", background: "rgba(14,13,10,0.8)",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: C.goldMuted, fontSize: 11, cursor: "pointer",
-                  fontFamily: "inherit",
-                }}
-              >
-                <option value="" disabled>Move to folder…</option>
-                {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+
 
               {/* Publish to team */}
               {workspaces && workspaces.length > 0 && (
