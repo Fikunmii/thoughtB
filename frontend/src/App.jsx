@@ -953,7 +953,7 @@ export default function App() {
                   className="tb-quick-link"
                   aria-current={view === n.id ? "page" : undefined}
                   key={n.id}
-                  onClick={() => setActiveView(n.id)}
+                  onClick={() => navigate(n.id)}
                   style={{
                     background: "none",
                     border: "none",
