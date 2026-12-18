@@ -458,14 +458,6 @@ def get_inbound_address(request: Request):
     return {"inbound_email": addr}
 
 
-@router.get("/debug")
-def debug_email(request: Request):
-    """Unauthenticated debug — shows what users have inbound addresses. Remove in prod."""
-    with _driver.session() as s:
-        rows = s.run("MATCH (u:User) RETURN u.id AS id, u.email AS email, u.display_name AS name, u.inbound_email AS addr").data()
-    return {"users": rows, "email_domain": EMAIL_DOMAIN}
-
-
 # Registration hook called from api.py
 
 def register_email_routes(app, driver, extract_fn, write_fn, posthog=None):

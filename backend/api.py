@@ -62,6 +62,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # ── Database + AI clients ─────────────────────────────────────────────────────
 from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+from health_routes import create_health_router
 
 driver     = GraphDatabase.driver(
     NEO4J_URI,
@@ -243,34 +244,7 @@ if TRANSCRIBE_AVAILABLE:
 # email_inbound registered below after extract_with_claude / write_extraction_to_graph are defined
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# HEALTH
-# ─────────────────────────────────────────────────────────────────────────────
-
-@app.get("/health", tags=["system"])
-def health():
-    """Frontend polls this every 30s to show the connection status dot."""
-    try:
-        with driver.session() as s:
-            s.run("RETURN 1")
-        db = "connected"
-    except Exception:
-        db = "unreachable"
-
-    return {
-        "status": "ok",
-        "database": db,
-        "version": "1.0.0",
-        "timestamp": datetime.utcnow().isoformat(),
-    }
-
-
-@app.get("/sentry-debug", tags=["system"])
-def trigger_sentry_test_error():
-    """Temporary — hit this once to confirm Sentry is receiving events, then remove.
-    (force-rebuild marker: previous deploy of this route was skipped by Railway)
-    """
-    return 1 / 0
+app.include_router(create_health_router(driver))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
