@@ -120,20 +120,22 @@ function TeamEntries({ workspaceId, locked }) {
   const [err, setErr]         = useState("");
   const url = `${API}/teams/${workspaceId}/entries`;
 
-  async function readError(res, fallback) {
-    const d = await res.json().catch(() => ({}));
-    return typeof d.detail === "string" ? d.detail : d.detail?.message || fallback;
-  }
-
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const res = await authFetch(url);
-      if (!res.ok) throw new Error(await readError(res, "Could not load shared entries"));
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        const message = typeof d.detail === "string" ? d.detail : d.detail?.message || "Could not load shared entries";
+        throw new Error(message);
+      }
       setEntries(await res.json());
-    } catch (e) { setEntries([]); setErr(e.message); }
-  }
+    } catch (e) {
+      setEntries([]);
+      setErr(e.message);
+    }
+  }, [url]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   async function share() {
     if (!draft.trim() || busy) return;
@@ -289,7 +291,7 @@ function Label({ children }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function TeamWorkspace({
-  user, onNavigate,
+  onNavigate,
   embedded = false,            // true when the account menu / sidebar owns workspace navigation
   workspaces: workspacesProp,  // list from the app shell (embedded mode)
   workspaceId,                 // selected workspace (embedded mode)
@@ -346,13 +348,23 @@ export default function TeamWorkspace({
     authFetch(`${API}/teams/me`).then(r => r.ok ? r.json() : []).then(setWorkspaces);
   }, [embedded]);
 
+  // These effects intentionally synchronize externally controlled workspace navigation
+  // and the create-workspace signal with local UI state.
+  /* eslint-disable react-hooks/set-state-in-effect */
   // Embedded: follow the workspace chosen in the account menu / sidebar.
   useEffect(() => {
     if (!embedded || !workspaceId) return;
     if (active?.id === workspaceId) return;
     const ws = (workspaces || []).find(w => w.id === workspaceId);
-    if (ws) { setActive(ws); setActivity(null); setAuditLog(null); setWsSettings(null); setChatHistory([]); setTab(externalTab || "overview"); }
-  }, [embedded, workspaceId, workspaces]);
+    if (ws) {
+      setActive(ws);
+      setActivity(null);
+      setAuditLog(null);
+      setWsSettings(null);
+      setChatHistory([]);
+      setTab(externalTab || "overview");
+    }
+  }, [embedded, workspaceId, workspaces, active?.id, externalTab]);
 
   // Embedded: apply the tab chosen in the menu.
   useEffect(() => {
@@ -363,6 +375,7 @@ export default function TeamWorkspace({
   useEffect(() => {
     if (createSignal > 0) setShowCreate(true);
   }, [createSignal]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Load workspace detail when active changes
   useEffect(() => {
@@ -940,7 +953,14 @@ export default function TeamWorkspace({
                         <button onClick={async () => {
                           if (!window.confirm(`Delete "${active.name}" permanently? This cannot be undone.`)) return;
                           const res = await authFetch(`${API}/teams/${active.id}`, { method:"DELETE" });
-                          if (res.ok) { setActive(null); setWorkspaces(ws => ws.filter(w => w.id !== active.id)); setMobileShowList(true); }
+                          if (res.ok) {
+                            const removedId = active.id;
+                            setActive(null);
+                            setWorkspaces(ws => (ws || []).filter(w => w.id !== removedId));
+                            setMobileShowList(true);
+                            onWorkspaceRemoved?.(removedId);
+                            onWorkspacesChanged?.();
+                          }
                         }} style={{ padding:"8px 18px", background:"#1a0a0a", border:"1px solid #4a1a1a", borderRadius:8, color:"#e05c5c", fontSize:12, cursor:"pointer" }}>
                           Delete workspace
                         </button>
