@@ -200,8 +200,11 @@ export default function DigestSettings({ user }) {
         enabled: true,
         day_of_week: "sunday",
         hour: 8,
-        timezone: "UTC",
         ...data,
+        timezone:
+          data.timezone ||
+          Intl.DateTimeFormat().resolvedOptions().timeZone ||
+          "UTC",
       });
     } catch {
       setSettings(null);

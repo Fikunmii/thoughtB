@@ -26,11 +26,10 @@ Register in api.py:
 
 import os
 import json
-import smtplib
 import logging
-from datetime import datetime, timedelta
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+import requests
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Optional
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -55,12 +54,8 @@ def configure_digest_clients(database_driver, claude_client):
     claude = claude_client
 
 # ── Email config ──────────────────────────────────────────────────────────────
-SMTP_HOST     = os.getenv("SMTP_HOST",     "smtp.gmail.com")
-SMTP_PORT     = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER     = os.getenv("SMTP_USER",     "")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-EMAIL_FROM    = os.getenv("EMAIL_FROM",    "hello@thoughtbiography.com")
-FRONTEND_URL  = os.getenv("FRONTEND_URL",  "https://thoughtbiography.com")
+POSTMARK_URL = "https://api.postmarkapp.com/email"
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://thoughtbiography.com")
 
 # Digest fires every Sunday at 8am by default — overridable per user
 DEFAULT_DIGEST_DAY  = "sunday"
@@ -73,7 +68,7 @@ router = APIRouter(prefix="/digest", tags=["digest"])
 class DigestSettings(BaseModel):
     enabled:    bool = True
     day_of_week: str = DEFAULT_DIGEST_DAY   # monday … sunday
-    hour:        int = DEFAULT_DIGEST_HOUR  # 0–23 UTC
+    hour:        int = DEFAULT_DIGEST_HOUR  # 0–23 in the selected timezone
     timezone:    str = "UTC"
 
 
@@ -500,33 +495,49 @@ def build_digest_text(data: dict, narrative: str) -> str:
 def send_digest_email(to_email: str, display_name: str,
                       html_body: str, text_body: str) -> bool:
     """
-    Send via SMTP. Returns True on success.
-    In development (no SMTP_USER set), logs the email instead of sending.
+    Send through Postmark. Returns True only when Postmark confirms
+    successful submission. Missing configuration is a delivery failure.
     """
-    if not SMTP_USER:
-        log.info(f"[DEV] Would send digest to {to_email}:\n{text_body[:300]}...")
-        return True
+    token = os.getenv("POSTMARK_SERVER_TOKEN", "").strip()
+    from_address = os.getenv("POSTMARK_FROM_ADDRESS", "").strip()
+
+    if not token or not from_address:
+        log.error("Digest delivery unavailable: Postmark token or sender address is not configured")
+        return False
+
+    if not to_email or not to_email.strip():
+        log.error("Digest delivery failed: recipient email is missing")
+        return False
 
     try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"Your thinking moved this week — Thought Biography"
-        msg["From"]    = f"Thought Biography <{EMAIL_FROM}>"
-        msg["To"]      = to_email
+        response = requests.post(
+            POSTMARK_URL,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "X-Postmark-Server-Token": token,
+            },
+            json={
+                "From": from_address,
+                "To": to_email.strip(),
+                "Subject": "Your thinking moved this week — Thought Biography",
+                "HtmlBody": html_body,
+                "TextBody": text_body,
+            },
+            timeout=15,
+        )
+        response.raise_for_status()
+        result = response.json()
 
-        msg.attach(MIMEText(text_body, "plain"))
-        msg.attach(MIMEText(html_body, "html"))
+        if result.get("ErrorCode") != 0:
+            log.error("Postmark rejected digest delivery (ErrorCode=%s)", result.get("ErrorCode"))
+            return False
 
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(EMAIL_FROM, to_email, msg.as_string())
-
-        log.info(f"Digest sent to {to_email}")
+        log.info("Digest accepted by Postmark (MessageID=%s)", result.get("MessageID", "unknown"))
         return True
 
     except Exception as e:
-        log.error(f"Failed to send digest to {to_email}: {e}")
+        log.error("Postmark digest delivery failed: %s", type(e).__name__)
         return False
 
 
@@ -553,12 +564,13 @@ def process_user_digest(user_id: str, force: bool = False) -> dict:
 
     sent = send_digest_email(data["email"], data["display_name"], html_body, text_body)
 
-    # Record last sent timestamp
-    with driver.session() as s:
-        s.run(
-            "MATCH (u:User {id: $uid}) SET u.digest_last_sent = $ts",
-            uid=user_id, ts=datetime.utcnow().isoformat()
-        )
+    # Record delivery only after Postmark confirms acceptance.
+    if sent:
+        with driver.session() as s:
+            s.run(
+                "MATCH (u:User {id: $uid}) SET u.digest_last_sent = $ts",
+                uid=user_id, ts=datetime.now(timezone.utc).isoformat()
+            )
 
     return {
         "user_id":   user_id,
@@ -631,30 +643,66 @@ def stop_digest_scheduler():
     log.info("Digest scheduler stopped")
 
 
-def _hourly_digest_check():
+def _hourly_digest_check(now=None):
     """
-    Runs at the top of every hour. Fires digest for any user whose
-    configured day_of_week and hour matches the current UTC time.
+    Check each enabled user's preferred local day and hour.
+    A six-day delivery guard prevents duplicate weekly sends after
+    restarts or repeated local hours during daylight-saving changes.
     """
-    now      = datetime.utcnow()
-    day_name = now.strftime("%A").lower()  # "sunday"
-    hour     = now.hour
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
 
     with driver.session() as s:
         users = s.run("""
             MATCH (u:User)
-            WHERE (u.digest_enabled IS NULL OR u.digest_enabled = true)
-              AND coalesce(u.digest_day,  $default_day)  = $day
-              AND coalesce(u.digest_hour, $default_hour) = $hour
-            RETURN u.id AS user_id
-        """, default_day=DEFAULT_DIGEST_DAY, default_hour=DEFAULT_DIGEST_HOUR,
-             day=day_name, hour=hour).data()
+            WHERE u.digest_enabled IS NULL OR u.digest_enabled = true
+            RETURN u.id AS user_id,
+                   coalesce(u.digest_day, $default_day) AS day,
+                   coalesce(u.digest_hour, $default_hour) AS hour,
+                   coalesce(u.digest_tz, 'UTC') AS timezone,
+                   u.digest_last_sent AS last_sent
+        """, default_day=DEFAULT_DIGEST_DAY,
+             default_hour=DEFAULT_DIGEST_HOUR).data()
 
-    for u in users:
+    for user in users:
+        user_id = user["user_id"]
+
         try:
-            process_user_digest(u["user_id"])
+            local_now = now.astimezone(ZoneInfo(user["timezone"]))
+            if local_now.strftime("%A").lower() != str(user["day"]).lower():
+                continue
+            if local_now.hour != int(user["hour"]):
+                continue
+
+            last_sent = user.get("last_sent")
+            if last_sent:
+                if hasattr(last_sent, "to_native"):
+                    last_sent = last_sent.to_native()
+                elif isinstance(last_sent, str):
+                    last_sent = datetime.fromisoformat(
+                        last_sent.replace("Z", "+00:00")
+                    )
+
+                if last_sent.tzinfo is None:
+                    last_sent = last_sent.replace(tzinfo=timezone.utc)
+                else:
+                    last_sent = last_sent.astimezone(timezone.utc)
+
+                if now - last_sent < timedelta(days=6):
+                    log.info("Skipping duplicate weekly digest for %s", user_id)
+                    continue
+
+            result = process_user_digest(user_id)
+            log.info("Scheduled digest result for %s: %s",
+                     user_id, result.get("status", "unknown"))
+
+        except (ZoneInfoNotFoundError, TypeError, ValueError) as e:
+            log.error("Invalid digest schedule for %s: %s", user_id, e)
         except Exception as e:
-            log.error(f"Hourly digest error for {u['user_id']}: {e}")
+            log.error("Hourly digest error for %s: %s", user_id, e)
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
@@ -679,7 +727,7 @@ def get_digest_settings(current_user: dict = _get_current_user_dep()):
                RETURN coalesce(u.digest_enabled, true)    AS enabled,
                       coalesce(u.digest_day,  $def_day)   AS day_of_week,
                       coalesce(u.digest_hour, $def_hour)  AS hour,
-                      coalesce(u.digest_tz,  'UTC')       AS timezone,
+                      u.digest_tz                           AS timezone,
                       u.digest_last_sent                  AS last_sent""",
             uid=current_user["user_id"],
             def_day=DEFAULT_DIGEST_DAY,
@@ -708,6 +756,14 @@ def update_digest_settings(
         raise HTTPException(400, f"day_of_week must be one of: {', '.join(sorted(valid_days))}")
     if not (0 <= settings.hour <= 23):
         raise HTTPException(400, "hour must be 0–23")
+
+    try:
+        ZoneInfo(settings.timezone)
+    except (ZoneInfoNotFoundError, TypeError, ValueError):
+        raise HTTPException(
+            400,
+            "timezone must be a valid IANA timezone, such as Africa/Lagos"
+        )
 
     with driver.session() as s:
         s.run("""
@@ -770,7 +826,7 @@ def send_test_digest(current_user: dict = _subscribed_user_dep()):
     """Send a real test digest email to the current user right now."""
     result = process_user_digest(current_user["user_id"], force=True)
     if result["status"] == "failed":
-        raise HTTPException(500, "Failed to send test digest — check SMTP settings")
+        raise HTTPException(500, "Postmark could not accept the test digest. Check the server logs and Postmark configuration.")
     return {
         "status":    "sent",
         "message":   f"Test digest sent to {result['email']}",
