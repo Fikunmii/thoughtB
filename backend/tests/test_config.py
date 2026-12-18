@@ -53,3 +53,10 @@ def test_database_scripts_do_not_require_jwt_secret(monkeypatch):
 
     assert config.NEO4J_URI == "bolt://test.invalid:7687"
     assert config.NEO4J_USER == "test-user"
+
+
+def test_authentication_requires_jwt_secret(monkeypatch):
+    config = load_config(monkeypatch, include_jwt=False)
+
+    with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
+        config.get_jwt_secret()
