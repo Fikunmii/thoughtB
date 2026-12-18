@@ -22,10 +22,49 @@ const css = `
   .tb-journal-list { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
   .tb-journal-editor { min-width: 0; }
   .tb-journal-writing { flex: 1; min-width: 0; overflow: auto; padding: 36px 60px; max-width: 800px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+  .tb-composer-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 460px;
+    width: 100%;
+    background: rgba(232,220,200,0.035);
+    border: 1px solid rgba(180,140,80,0.24);
+    border-radius: 18px;
+    overflow: hidden;
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .tb-composer-shell:focus-within {
+    border-color: rgba(200,169,110,0.58);
+    background: rgba(232,220,200,0.05);
+    box-shadow: 0 0 0 3px rgba(200,169,110,0.055);
+  }
+  .tb-composer-textarea {
+    flex: 1;
+    width: 100%;
+    min-height: 340px;
+    padding: 24px 26px;
+    background: transparent;
+    border: none !important;
+    border-radius: 0 !important;
+    outline: none;
+    resize: vertical;
+    box-sizing: border-box;
+  }
+  .tb-composer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid rgba(180,140,80,0.14);
+  }
   .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: 2px; }
   @media (max-width: 768px) {
     .tb-journal-writing { padding: 20px 16px; }
     .tb-journal-toolbar { flex-wrap: wrap; }
+    .tb-composer-shell { min-height: 400px; border-radius: 15px; }
+    .tb-composer-textarea { min-height: 280px; padding: 20px 18px; }
+    .tb-composer-footer { padding: 10px 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .tb-entry, .tb-btn, .tb-save { transition: none !important; }
@@ -830,22 +869,7 @@ export default function ThoughtBiography() {
                 {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
                 {wordCount > 0 && <span style={{ marginLeft: 10, color: C.goldMuted }}>{wordCount} words</span>}
               </span>
-              <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
-              <button
-                className="tb-btn tb-save"
-                onClick={saveEntry}
-                disabled={saving || !draft.trim()}
-                style={{
-                  padding: "6px 18px", background: C.goldFaint,
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: draft.trim() ? C.gold : C.textMuted,
-                  fontSize: 11, letterSpacing: "0.1em",
-                  cursor: draft.trim() ? "pointer" : "default",
-                  fontFamily: "inherit", transition: "all 0.2s",
-                }}
-              >
-                {saving ? "Saving…" : "Save  ⌘↵"}
-              </button>
+
             </>
           )}
         </div>
@@ -865,25 +889,45 @@ export default function ThoughtBiography() {
               </div>
             )
           ) : (
-            <textarea
-              ref={textareaRef}
-              className="tb-area"
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
-              }
-              style={{
-                width: "100%", height: "100%", minHeight: 400,
-                background: "none", border: `1px solid ${C.border}`,
-                borderRadius: 3, padding: "20px 24px",
-                color: C.text, fontSize: 17, lineHeight: 1.9,
-                fontFamily: "'EB Garamond', Georgia, serif",
-                resize: "none", boxSizing: "border-box",
-                transition: "border-color 0.2s",
-              }}
-            />
+            <div className="tb-composer-shell">
+              <textarea
+                ref={textareaRef}
+                className="tb-area tb-composer-textarea"
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
+                }
+                style={{
+                  color: C.text, fontSize: 17, lineHeight: 1.9,
+                  fontFamily: "'EB Garamond', Georgia, serif",
+                  caretColor: C.gold,
+                }}
+              />
+              <div className="tb-composer-footer">
+                <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
+                <button
+                  className="tb-btn tb-save"
+                  onClick={saveEntry}
+                  disabled={saving || !draft.trim()}
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: 8,
+                    padding: "9px 18px",
+                    background: draft.trim() ? C.goldFaint : "transparent",
+                    border: `1px solid ${draft.trim() ? C.goldMid : C.border}`,
+                    borderRadius: 20,
+                    color: draft.trim() ? C.gold : C.textMuted,
+                    fontSize: 12, letterSpacing: "0.04em",
+                    cursor: draft.trim() ? "pointer" : "default",
+                    fontFamily: "inherit", transition: "all 0.2s",
+                  }}
+                >
+                  {saving ? "Saving…" : "Save entry"}
+                  <span aria-hidden="true">↵</span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
 

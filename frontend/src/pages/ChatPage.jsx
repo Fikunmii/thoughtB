@@ -27,7 +27,71 @@ const css = `
   .chat-main { min-height:0; }
   .chat-messages { min-height:0; overscroll-behavior:contain; }
   .chat-message { max-width:min(70%, 760px); overflow-wrap:anywhere; }
-  .chat-composer { align-items:flex-end; }
+  .chat-composer { align-items:center; }
+  .chat-composer-shell {
+    display:flex;
+    align-items:flex-end;
+    gap:12px;
+    width:100%;
+    max-width:900px;
+    margin:0 auto;
+    padding:10px 12px 10px 18px;
+    background:rgba(232,220,200,0.045);
+    border:1px solid rgba(180,140,80,0.24);
+    border-radius:24px;
+    box-shadow:0 4px 24px rgba(0,0,0,0.12);
+    transition:border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .chat-composer-shell:focus-within {
+    border-color:rgba(200,169,110,0.58);
+    background:rgba(232,220,200,0.06);
+    box-shadow:0 0 0 3px rgba(200,169,110,0.055);
+  }
+  .chat-composer-shell textarea {
+    display:block;
+    flex:1;
+    width:100%;
+    min-width:0;
+    min-height:26px;
+    max-height:180px;
+    padding:5px 0;
+    overflow-y:auto;
+    resize:none;
+    background:transparent;
+    border:0;
+    outline:none;
+    color:#e8dcc8;
+    font:inherit;
+    font-size:14px;
+    line-height:1.6;
+  }
+  .chat-composer-shell textarea:focus-visible {
+    outline:none;
+  }
+  .chat-send-button {
+    display:grid;
+    place-items:center;
+    flex:0 0 38px;
+    width:38px;
+    height:38px;
+    padding:0;
+    border:1px solid rgba(200,169,110,0.4);
+    border-radius:50%;
+    background:rgba(200,169,110,0.14);
+    color:#c8a96e;
+    font-size:22px;
+    line-height:1;
+    cursor:pointer;
+    transition:background .2s ease, transform .2s ease, opacity .2s ease;
+  }
+  .chat-send-button:not(:disabled):hover {
+    background:rgba(200,169,110,0.28);
+    transform:translateY(-1px);
+  }
+  .chat-send-button:disabled {
+    opacity:.35;
+    cursor:default;
+  }
   .chat-layout button:focus-visible,
   .chat-layout textarea:focus-visible {
     outline:2px solid #c8a96e;
@@ -339,28 +403,39 @@ export default function ChatPage({ onNavigate }) {
           </div>
         ) : (
           <form className="chat-composer" onSubmit={handleSend} style={{
-            display: "flex", gap: 10, padding: "16px 28px",
+            display: "flex", width: "100%", boxSizing: "border-box",
+            padding: isMobile ? "12px 14px" : "16px 28px",
             borderTop: `1px solid ${C.border}`,
           }}>
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-              placeholder="Ask about your thinking…"
-              rows={2}
-              disabled={streaming}
-              style={{
-                flex: 1, resize: "none", background: "rgba(232,220,200,0.03)",
-                border: `1px solid ${C.border}`, borderRadius: 4, padding: "10px 12px",
-                color: C.text, fontFamily: "inherit", fontSize: 14, outline: "none",
-              }}
-            />
-            <button type="submit" disabled={streaming || !input.trim()} style={{
-              padding: "0 20px", background: streaming || !input.trim() ? "rgba(200,169,110,0.08)" : C.goldFaint,
-              border: `1px solid ${C.border}`, borderRadius: 4,
-              color: streaming || !input.trim() ? "rgba(200,169,110,0.3)" : C.gold,
-              fontFamily: "inherit", fontSize: 13, cursor: streaming || !input.trim() ? "default" : "pointer",
-            }}>Send</button>
+            <div className="chat-composer-shell">
+              <textarea
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder="Ask about your thinking…"
+                rows={1}
+                disabled={streaming}
+                aria-label="Message"
+              />
+              <button
+                className="chat-send-button"
+                type="submit"
+                disabled={streaming || !input.trim()}
+                aria-label="Send message"
+                title="Send message"
+              >
+                ↑
+              </button>
+            </div>
           </form>
         )}
       </main>
