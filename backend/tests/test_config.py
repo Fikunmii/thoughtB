@@ -6,11 +6,12 @@ import sys
 import pytest
 
 
-def load_config(monkeypatch):
+def load_config(monkeypatch, include_jwt=True):
     monkeypatch.setenv("NEO4J_URI", "bolt://test.invalid:7687")
     monkeypatch.setenv("NEO4J_USER", "test-user")
     monkeypatch.setenv("NEO4J_PASSWORD", "test-password")
-    monkeypatch.setenv("JWT_SECRET_KEY", "a" * 64)
+    if include_jwt:
+        monkeypatch.setenv("JWT_SECRET_KEY", "a" * 64)
 
     sys.modules.pop("config", None)
     return importlib.import_module("config")
@@ -48,7 +49,7 @@ def test_missing_required_environment_variable_is_rejected(monkeypatch):
 
 def test_database_scripts_do_not_require_jwt_secret(monkeypatch):
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
-    config = load_config(monkeypatch)
+    config = load_config(monkeypatch, include_jwt=False)
 
     assert config.NEO4J_URI == "bolt://test.invalid:7687"
     assert config.NEO4J_USER == "test-user"
