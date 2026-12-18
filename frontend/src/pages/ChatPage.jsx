@@ -28,6 +28,50 @@ const C = {
 
 const css = `
   @keyframes chat-fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+  .tb-title-trigger {
+    display:inline-flex; align-items:center; gap:8px; max-width:min(70vw,520px);
+    padding:8px 10px; border:1px solid transparent; border-radius:10px;
+    background:transparent; color:${C.text}; font:inherit; font-size:14px;
+    font-weight:600; cursor:pointer; transition:background .16s ease,border-color .16s ease,color .16s ease;
+  }
+  .tb-title-trigger:hover,.tb-title-trigger[aria-expanded="true"] {
+    background:rgba(232,220,200,.055); border-color:rgba(180,140,80,.16);
+  }
+  .tb-title-trigger svg { flex-shrink:0; opacity:.58; transition:transform .18s ease,opacity .18s ease; }
+  .tb-title-trigger[aria-expanded="true"] svg { transform:rotate(180deg); opacity:.9; }
+  .tb-title-menu {
+    width:320px; max-width:calc(100vw - 24px); padding:6px;
+    border:1px solid rgba(190,160,112,.2); border-radius:14px;
+    background:rgba(27,25,20,.97); color:#e8dcc8;
+    box-shadow:0 18px 55px rgba(0,0,0,.48),0 2px 8px rgba(0,0,0,.22);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    transform-origin:var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .tb-title-menu[data-state="open"] { animation:tb-title-menu-in .17s cubic-bezier(.2,.8,.2,1) both; }
+  .tb-title-menu[data-state="closed"] { animation:tb-title-menu-out .12s ease both; }
+  @keyframes tb-title-menu-in { from { opacity:0; transform:translateY(-5px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+  @keyframes tb-title-menu-out { from { opacity:1; transform:translateY(0) scale(1); } to { opacity:0; transform:translateY(-3px) scale(.99); } }
+  .tb-title-menu-item {
+    min-height:36px; padding:8px 10px !important; gap:10px !important;
+    border-radius:8px !important; color:rgba(232,220,200,.88);
+    font-size:13px !important; line-height:1.25;
+    transition:background .12s ease,color .12s ease;
+  }
+  .tb-title-menu-item svg { width:15px; height:15px; color:rgba(232,220,200,.52); }
+  .tb-title-menu-item[data-highlighted] { background:rgba(232,220,200,.075) !important; color:#f5ecdf !important; }
+  .tb-title-menu-item[data-highlighted] svg { color:#d6bd91; }
+  .tb-title-menu-item[data-disabled] { opacity:.38; }
+  .tb-title-menu-label {
+    padding:9px 10px 5px; color:rgba(232,220,200,.38);
+    font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase;
+  }
+  .tb-title-menu-separator { height:1px; margin:5px 4px; background:rgba(190,160,112,.13); }
+  .tb-title-menu-scroll { max-height:220px; overflow-y:auto; overscroll-behavior:contain; }
+  .tb-title-menu-scroll::-webkit-scrollbar { width:5px; }
+  .tb-title-menu-scroll::-webkit-scrollbar-thumb { background:rgba(200,169,110,.2); border-radius:99px; }
+  @media (prefers-reduced-motion:reduce) {
+    .tb-title-menu[data-state="open"],.tb-title-menu[data-state="closed"],.tb-title-trigger,.tb-title-trigger svg { animation:none !important; transition:none !important; }
+  }
   @keyframes chat-blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   .chat-bubble { animation: chat-fade 0.2s ease; }
   .chat-session:hover { background: rgba(180,140,80,0.06) !important; }
@@ -327,26 +371,35 @@ export default function ChatPage({ onNavigate }) {
         <div style={{ minHeight: 58, padding: isMobile ? "10px 16px" : "12px 28px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(14,13,10,0.4)" }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Conversation options" style={{ display: "inline-flex", alignItems: "center", gap: 8, maxWidth: "min(70vw, 520px)", padding: "7px 10px", border: `1px solid ${C.border}`, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessions.find((session) => session.id === activeId)?.title || "New conversation"}</span>
-                <ChevronDown size={15} color={C.textMuted} />
+              <button type="button" aria-label="Conversation options" className="tb-title-trigger">
+                <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{sessions.find((session) => session.id === activeId)?.title || "New conversation"}</span>
+                <ChevronDown size={15} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="w-72 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={newChat}><Plus size={15} /> New conversation</DropdownMenuItem>
-              {sessions.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
-              {sessions.map((session) => <DropdownMenuItem key={session.id} className={`cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] ${session.id === activeId ? "text-[#c8a96e]" : ""}`} onSelect={() => openSession(session.id)}><span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>{session.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
+            <DropdownMenuContent align="start" sideOffset={7} collisionPadding={12} className="tb-title-menu">
+              <DropdownMenuItem className="tb-title-menu-item" onSelect={newChat}><Plus /> <span>New conversation</span><span className="ml-auto text-xs text-[#8f8677]">N</span></DropdownMenuItem>
+              {sessions.length > 0 && <>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <div className="tb-title-menu-label">Recent conversations</div>
+                <div className="tb-title-menu-scroll">
+                  {sessions.slice(0, 30).map((session) => <DropdownMenuItem key={session.id} className={`tb-title-menu-item ${session.id === activeId ? "text-[#d9bd8b]" : ""}`} onSelect={() => openSession(session.id)}>
+                    <span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>
+                    {session.id === activeId ? <span className="text-[#c8a96e]" aria-label="Current conversation">✓</span> : null}
+                  </DropdownMenuItem>)}
+                </div>
+              </>}
               {activeId && <>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin <span className="ml-auto text-xs text-[#8f8677]">P</span></DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Share2 size={15} /> Share</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Folder size={15} /> Move to project</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <div className="tb-title-menu-label">Conversation</div>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Pin /> Pin</DropdownMenuItem>
+                <DropdownMenuItem className="tb-title-menu-item" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil /> Rename</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Share2 /> Share</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Copy /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Lock /> Lock</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Folder /> Move to project</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-title-menu-item"><Archive /> Archive</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-title-menu-separator" />
+                <DropdownMenuItem className="tb-title-menu-item text-red-400 data-[highlighted]:bg-red-950/35 data-[highlighted]:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 /> Delete conversation</DropdownMenuItem>
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
