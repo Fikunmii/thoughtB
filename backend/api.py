@@ -397,9 +397,76 @@ def list_entries(
 
 
 
+@app.get("/entries/search", tags=["entries"])
+def search_journal_entries(
+    q: str = Query(..., min_length=1, max_length=200),
+    archived: bool = Query(False),
+    limit: int = Query(100, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: dict = Depends(get_current_user),
+):
+    uid = current_user["user_id"]
+    query = q.strip().lower()
+
+    if not query:
+        return {"entries": [], "total": 0, "offset": offset, "limit": limit}
+
+    with driver.session() as s:
+        result = s.run("""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = $archived
+              AND (
+                toLower(coalesce(e.title, '')) CONTAINS $query
+                OR toLower(coalesce(e.content, '')) CONTAINS $query
+                OR EXISTS {
+                    MATCH (e)-[:SURFACES]->(c:Concept)
+                    WHERE toLower(coalesce(c.label, '')) CONTAINS $query
+                }
+              )
+            OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
+            WITH e, collect(DISTINCT c.label)[0..5] AS concepts
+            RETURN e, concepts
+            ORDER BY e.created_at DESC
+            SKIP $offset LIMIT $limit
+        """, uid=uid, archived=archived, query=query,
+             offset=offset, limit=limit)
+
+        entries = []
+        for r in result:
+            e = dict(r["e"])
+            content = e.get("content") or ""
+            e["created_at"] = serialize_dt(e.get("created_at"))
+            e["concepts"] = r["concepts"]
+            e["excerpt"] = content[:280]
+            e.pop("content", None)
+            entries.append(e)
+
+        total = s.run("""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = $archived
+              AND (
+                toLower(coalesce(e.title, '')) CONTAINS $query
+                OR toLower(coalesce(e.content, '')) CONTAINS $query
+                OR EXISTS {
+                    MATCH (e)-[:SURFACES]->(c:Concept)
+                    WHERE toLower(coalesce(c.label, '')) CONTAINS $query
+                )
+              )
+            RETURN count(e) AS n
+        """, uid=uid, archived=archived, query=query).single()["n"]
+
+    return {
+        "entries": entries,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+    }
+
+
 @app.get("/entries/archived", tags=["entries"])
 def list_archived_entries(
     limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     current_user: dict = Depends(get_current_user),
 ):
     uid = current_user["user_id"]
@@ -411,8 +478,8 @@ def list_archived_entries(
             WITH e, collect(c.label)[0..5] AS concepts
             RETURN e, concepts
             ORDER BY e.created_at DESC
-            LIMIT $limit
-        """, uid=uid, limit=limit)
+            SKIP $offset LIMIT $limit
+        """, uid=uid, offset=offset, limit=limit)
 
         entries = []
         for r in result:
@@ -423,7 +490,18 @@ def list_archived_entries(
             e.pop("content", None)
             entries.append(e)
 
-    return {"entries": entries, "total": len(entries)}
+        total = s.run("""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = true
+            RETURN count(e) AS n
+        """, uid=uid).single()["n"]
+
+    return {
+        "entries": entries,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+    }
 
 
 @app.get("/entries/{entry_id}", tags=["entries"])

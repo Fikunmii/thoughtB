@@ -663,6 +663,8 @@ export default function ThoughtBiography() {
   const [archiveView, setArchiveView] = useState(false);
   const [archivedEntries, setArchivedEntries] = useState([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
+  const [serverSearchEntries, setServerSearchEntries] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -766,15 +768,35 @@ export default function ThoughtBiography() {
   const loadEntries = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await authFetch(`${API}/entries?limit=50`);
-      if (res.ok) {
-        const d = await res.json();
-        setEntries(d.entries || []);
+      const pageSize = 100;
+      let allEntries = [];
+      let total = Infinity;
+
+      while (allEntries.length < total) {
+        const offset = allEntries.length;
+        const res = await authFetch(
+          `${API}/entries?limit=${pageSize}&offset=${offset}`
+        );
+
+        if (!res.ok) {
+          throw new Error(`Failed to load journal entries: ${res.status}`);
+        }
+
+        const data = await res.json();
+        const page = data.entries || [];
+
+        total = Number(data.total ?? page.length);
+        allEntries = [...allEntries, ...page];
+
+        if (page.length === 0) break;
       }
-    } catch {
-      // Offline — keep the current empty-list fallback.
+
+      setEntries(allEntries);
+    } catch (error) {
+      console.error("Unable to load all journal entries:", error);
+    } finally {
+      setLoading(false);
     }
-    finally { setLoading(false); }
   }, []);
 
   useEffect(() => { loadEntries(); }, [loadEntries]);
@@ -782,13 +804,32 @@ export default function ThoughtBiography() {
   const loadArchivedEntries = useCallback(async () => {
     setArchiveLoading(true);
     try {
-      const res = await authFetch(`${API}/entries/archived?limit=100`);
-      if (res.ok) {
+      const pageSize = 100;
+      let allEntries = [];
+      let total = Infinity;
+
+      while (allEntries.length < total) {
+        const offset = allEntries.length;
+        const res = await authFetch(
+          `${API}/entries/archived?limit=${pageSize}&offset=${offset}`
+        );
+
+        if (!res.ok) {
+          throw new Error(`Failed to load archived entries: ${res.status}`);
+        }
+
         const data = await res.json();
-        setArchivedEntries(data.entries || []);
+        const page = data.entries || [];
+
+        total = Number(data.total ?? page.length);
+        allEntries = [...allEntries, ...page];
+
+        if (page.length === 0) break;
       }
-    } catch {
-      // Keep the existing archive results if temporarily offline.
+
+      setArchivedEntries(allEntries);
+    } catch (error) {
+      console.error("Unable to load all archived entries:", error);
     } finally {
       setArchiveLoading(false);
     }
@@ -972,6 +1013,9 @@ export default function ThoughtBiography() {
       setFolderEntries((prev) => prev.map((entry) =>
         entry.id === renameTarget.id ? { ...entry, title } : entry
       ));
+      setArchivedEntries((prev) => prev.map((entry) =>
+        entry.id === renameTarget.id ? { ...entry, title } : entry
+      ));
       setRenameTarget(null);
       setRenameTitle("");
     } catch {
@@ -1026,16 +1070,80 @@ export default function ThoughtBiography() {
     return () => window.removeEventListener("keydown", handleJournalShortcut);
   }, [archiveView, archivedEntries, activeId, activeFolderId, entries, folderEntries]);
 
+  useEffect(() => {
+    const query = searchQuery.trim().slice(0, 200);
+
+    // Folder entries already contain their full content, so keep folder
+    // searches local. All Entries and Archive use the backend search.
+    if (!query || (!archiveView && activeFolderId !== null)) {
+      setSearchLoading(false);
+      setServerSearchEntries([]);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const pageSize = 100;
+        let allEntries = [];
+        let total = Infinity;
+
+        while (allEntries.length < total) {
+          const offset = allEntries.length;
+          const params = new URLSearchParams({
+            q: query,
+            archived: String(archiveView),
+            limit: String(pageSize),
+            offset: String(offset),
+          });
+
+          const res = await authFetch(`${API}/entries/search?${params}`);
+
+          if (!res.ok) {
+            throw new Error(`Journal search failed: ${res.status}`);
+          }
+
+          const data = await res.json();
+          const page = data.entries || [];
+
+          total = Number(data.total ?? page.length);
+          allEntries = [...allEntries, ...page];
+
+          if (page.length === 0) break;
+        }
+
+        if (!cancelled) {
+          setServerSearchEntries(allEntries);
+        }
+      } catch (error) {
+        console.error("Unable to search journal entries:", error);
+        if (!cancelled) setServerSearchEntries([]);
+      } finally {
+        if (!cancelled) setSearchLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, archiveView, activeFolderId]);
+
   const visibleEntries = archiveView
     ? archivedEntries
     : (activeFolderId === null ? entries : folderEntries);
 
-  const searchedEntries = visibleEntries.filter(entry => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return [entry.title, entry.excerpt, entry.content, ...(entry.concepts || [])]
-      .filter(Boolean).join(" ").toLowerCase().includes(q);
-  });
+  const useServerSearch = archiveView || activeFolderId === null;
+  const searchedEntries = searchQuery.trim() && useServerSearch
+    ? serverSearchEntries
+    : visibleEntries.filter(entry => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        return [entry.title, entry.excerpt, entry.content, ...(entry.concepts || [])]
+          .filter(Boolean).join(" ").toLowerCase().includes(q);
+      });
 
   const displayGroups = archiveView
     ? [{ title: "Archived", entries: searchedEntries }]
@@ -1194,7 +1302,7 @@ export default function ThoughtBiography() {
 
         {/* List */}
         <div style={{ flex: 1, overflowY: "auto" }}>
-          {(archiveView ? archiveLoading : (loading || folderLoading)) ? (
+          {(searchLoading || (archiveView ? archiveLoading : (loading || folderLoading))) ? (
             <div style={{ padding: "24px 16px", color: C.textMuted, fontSize: 13, textAlign: "center" }}>
               Loading…
             </div>
