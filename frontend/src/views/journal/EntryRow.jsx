@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent,
+  DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent,
   DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -120,7 +120,8 @@ export default function EntryRow({
                       <DropdownMenuSubTrigger className={ROW}>
                         <FolderInput size={15} /> Move to folder
                       </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="tb-menu-surface w-52">
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent className="tb-menu-surface w-52">
                         <DropdownMenuItem className={ROW} onSelect={() => onMove(null)}>
                           Unfiled
                         </DropdownMenuItem>
@@ -131,6 +132,7 @@ export default function EntryRow({
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
                     </DropdownMenuSub>
                     <DropdownMenuItem className={ROW} onSelect={onArchive}>
                       <Archive size={15} /> Archive

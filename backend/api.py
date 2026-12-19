@@ -36,15 +36,19 @@ from datetime import datetime
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 def serialize_dt(val):
-    """Convert Neo4j DateTime or string to clean ISO format JS can parse."""
+    """Convert a Neo4j DateTime (or string) to an ISO string browsers can parse."""
     if val is None:
         return None
-    s = str(val)
-    # Neo4j DateTime str: "2026-06-17T16:13:18.594149000+00:00" — strip nanoseconds
+    if hasattr(val, "to_native"):  # neo4j.time.DateTime -> datetime (nanoseconds truncated)
+        try:
+            return val.to_native().isoformat()
+        except Exception:
+            pass
     import re
-    s = re.sub(r'(\.\d{3})\d+([\+\-Z])', r'', s)
-    s = re.sub(r'(\.\d{3})\d+$', r'', s)
-    return s
+    # "2026-06-17T16:13:18.594149000+00:00" -> keep milliseconds only
+    return re.sub(r"(\.\d{3})\d+", r"\1", str(val))
+
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Depends, HTTPException, Query, Body

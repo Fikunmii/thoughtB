@@ -13,7 +13,11 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Search, ChevronDown, X } from "lucide-react";
+import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import EntryRow from "./journal/EntryRow";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
 
@@ -1094,7 +1098,7 @@ export default function ThoughtBiography() {
         <header style={{
           display: "flex", alignItems: "center",
           minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
-          borderBottom: `1px solid ${C.border}`, flexShrink: 0,
+          flexShrink: 0,
         }}>
           <Popover
             open={showBrowsePanel}
@@ -1307,105 +1311,80 @@ export default function ThoughtBiography() {
 
         {/* Toolbar */}
         <div className="tb-journal-toolbar" style={{
-          padding: isMobile ? "10px 16px" : "10px 28px",
-          borderBottom: `1px solid ${C.border}`,
+          padding: isMobile ? "2px 12px 10px" : "2px 24px 10px",
           display: "flex", alignItems: "center", gap: 10,
-          background: "rgba(14,13,10,0.4)",
         }}>
           {mode === "view" && activeEntry ? (
             <>
-              <span style={{ color: C.goldMuted, fontSize: 12, flex: 1 }}>
+              <span style={{ color: C.goldMuted, fontSize: 12, flex: 1, minWidth: 0, paddingLeft: 12 }}>
                 {fmtDate(activeEntry.created_at, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </span>
-              <button
-                className="tb-btn"
-                onClick={() => { setMode("new"); }}
-                style={{
-                  padding: "5px 12px", background: "none",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: C.goldMuted, fontSize: 11, cursor: "pointer",
-                  fontFamily: "inherit", transition: "all 0.2s",
-                }}
-              >
-                Edit
-              </button>
-              <select
-                onChange={async e => {
-                  const select = e.target;
-                  const fid = select.value === "__none__" || !select.value ? null : select.value;
-                  await moveEntryToFolder(activeEntry, fid);
-                  select.value = "";
-                }}
-                defaultValue=""
-                style={{
-                  padding: "5px 10px", background: "rgba(14,13,10,0.8)",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: C.goldMuted, fontSize: 11, cursor: "pointer",
-                  fontFamily: "inherit",
-                }}
-              >
-                <option value="" disabled>Move to folder…</option>
-                <option value="__unfiled__" disabled> </option>
-                <option value="__none__">Unfiled</option>
-                {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
-              <button
-                className="tb-btn"
-                onClick={() => requestDelete(activeEntry)}
-                disabled={deleting}
-                style={{
-                  padding: "5px 12px", background: "none",
-                  border: `1px solid ${C.border}`, borderRadius: 3,
-                  color: "rgba(192,57,43,0.6)", fontSize: 11, cursor: "pointer",
-                  fontFamily: "inherit", transition: "all 0.2s",
-                }}
-              >
-                {deleting ? "Deleting…" : "Delete"}
-              </button>
-              {/* Publish to team */}
-              {workspaces && workspaces.length > 0 && (
-                <div style={{ position: "relative" }}>
-                  <button
-                    className="tb-btn"
-                    onClick={() => setShowPublish(p => !p)}
-                    style={{
-                      padding: "5px 12px", background: publishedTo[activeEntry?.id] ? "rgba(200,169,110,0.15)" : "none",
-                      border: `1px solid ${publishedTo[activeEntry?.id] ? C.gold : C.border}`, borderRadius: 3,
-                      color: publishedTo[activeEntry?.id] ? C.gold : C.goldMuted,
-                      fontSize: 11, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s",
-                    }}
-                  >
-                    {publishedTo[activeEntry?.id] ? "✓ Shared" : "Share to team"}
-                  </button>
-                  {showPublish && (
-                    <div style={{
-                      position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 100,
-                      background: "#1a1a1a", border: `1px solid ${C.border}`, borderRadius: 8,
-                      minWidth: 180, boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-                    }}>
-                      <div style={{ padding: "8px 14px 6px", fontSize: 10, color: C.textMuted, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-                        Publish to workspace
-                      </div>
-                      {workspaces.map(ws => (
-                        <button key={ws.id} onClick={() => handlePublish(ws.id)}
-                          style={{
-                            display: "block", width: "100%", padding: "9px 14px",
-                            background: publishedTo[activeEntry?.id] === ws.id ? "rgba(200,169,110,0.1)" : "none",
-                            border: "none", borderTop: `1px solid ${C.border}`,
-                            color: publishedTo[activeEntry?.id] === ws.id ? C.gold : C.text,
-                            fontSize: 12, cursor: "pointer", textAlign: "left", fontFamily: "inherit",
-                          }}
-                        >
-                          {publishedTo[activeEntry?.id] === ws.id ? "✓ " : ""}{ws.name}
-                          {publishedTo[activeEntry?.id] === ws.id && (
-                            <span style={{ float: "right", fontSize: 10, color: C.textMuted }}>Unpublish</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                <Button type="button" variant="ghost" className="tb-ghost-action" onClick={() => setMode("new")}>
+                  <Pencil aria-hidden="true" /><span className="tb-ghost-label">Edit</span>
+                </Button>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="ghost" className="tb-ghost-action" aria-label="Move to folder">
+                      <FolderInput aria-hidden="true" /><span className="tb-ghost-label">Folder</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={6} className="tb-menu-surface w-60">
+                    <DropdownMenuLabel className="tb-menu-head normal-case tracking-normal">
+                      <div className="tb-menu-head-title">Move to folder</div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="tb-menu-sep" />
+                    <DropdownMenuItem className="tb-menu-row" onSelect={() => moveEntryToFolder(activeEntry, null)}>
+                      Unfiled
+                    </DropdownMenuItem>
+                    {folders.map(f => (
+                      <DropdownMenuItem key={f.id} className="tb-menu-row" onSelect={() => moveEntryToFolder(activeEntry, f.id)}>
+                        <span className="truncate">{f.name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Publish to team */}
+                {workspaces && workspaces.length > 0 && (
+                  <DropdownMenu open={showPublish} onOpenChange={setShowPublish}>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button" variant="ghost" className="tb-ghost-action"
+                        data-active={publishedTo[activeEntry?.id] ? "true" : "false"}
+                        aria-label="Share to team"
+                      >
+                        {publishedTo[activeEntry?.id] ? <Check aria-hidden="true" /> : <Users aria-hidden="true" />}
+                        <span className="tb-ghost-label">{publishedTo[activeEntry?.id] ? "Shared" : "Share"}</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={6} className="tb-menu-surface w-64">
+                      <DropdownMenuLabel className="tb-menu-head normal-case tracking-normal">
+                        <div className="tb-menu-head-title">Publish to workspace</div>
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator className="tb-menu-sep" />
+                      {workspaces.map(ws => {
+                        const isPublished = publishedTo[activeEntry?.id] === ws.id;
+                        return (
+                          <DropdownMenuItem key={ws.id} className="tb-menu-row" onSelect={() => handlePublish(ws.id)}>
+                            {isPublished ? <Check aria-hidden="true" /> : <Users aria-hidden="true" />}
+                            <span className="truncate">{ws.name}</span>
+                            {isPublished && <DropdownMenuShortcut className="tb-menu-hint">Unpublish</DropdownMenuShortcut>}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+
+                <Button
+                  type="button" variant="ghost" className="tb-ghost-action" data-tone="danger"
+                  onClick={() => requestDelete(activeEntry)} disabled={deleting} aria-label="Delete entry"
+                >
+                  <Trash2 aria-hidden="true" /><span className="tb-ghost-label">{deleting ? "Deleting…" : "Delete"}</span>
+                </Button>
+              </div>
               {publishStatus && (
                 <span style={{ fontSize: 11, color: publishStatus.startsWith("✓") ? C.gold : "#e07070", marginLeft: 4 }}>
                   {publishStatus}
@@ -1516,34 +1495,43 @@ export default function ThoughtBiography() {
           }
         }}
       >
-        <DialogContent className="tb-dialog-surface sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Rename journal entry</DialogTitle>
+        <DialogContent className="tb-dialog-surface gap-5 p-6 sm:max-w-md">
+          <DialogHeader className="gap-1.5">
+            <DialogTitle className="text-lg font-medium leading-snug">Rename journal entry</DialogTitle>
             <DialogDescription>
               Give this entry a short title. Its original writing will remain unchanged.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={saveEntryRename} className="space-y-4">
-            <input
-              autoFocus
-              maxLength={80}
-              value={renameTitle}
-              onChange={(e) => setRenameTitle(e.target.value)}
-              placeholder="Entry title"
-              aria-label="Journal entry title"
-              className="h-10 w-full rounded-md border border-[#393328] bg-[#100f0c] px-3 text-sm text-[#e8dcc8] outline-none focus:border-[#c8a96e]"
-            />
-            {renameError && <p className="text-sm text-red-400">{renameError}</p>}
-            <DialogFooter>
+          <form onSubmit={saveEntryRename} className="grid gap-5">
+            <div className="grid gap-2">
+              <div className="flex items-baseline justify-between text-[11px] tracking-wide" style={{ color: "rgba(200,169,110,0.55)" }}>
+                <label htmlFor="tb-rename-title" className="uppercase tracking-[0.1em]">Title</label>
+                <span aria-hidden="true">{renameTitle.length}/80</span>
+              </div>
+              <Input
+                id="tb-rename-title"
+                autoFocus
+                maxLength={80}
+                value={renameTitle}
+                onChange={(e) => setRenameTitle(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                placeholder="Entry title"
+                aria-label="Journal entry title"
+                className="tb-dialog-input px-3.5"
+              />
+              {renameError && <p className="text-sm" style={{ color: "#e07070" }}>{renameError}</p>}
+            </div>
+            <DialogFooter className="-mx-6 -mb-6 px-6 py-4">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
+                className="h-9 px-4"
                 disabled={renaming}
                 onClick={() => setRenameTarget(null)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={renaming || !renameTitle.trim()}>
+              <Button type="submit" className="h-9 px-4" disabled={renaming || !renameTitle.trim()}>
                 {renaming ? "Saving…" : "Save changes"}
               </Button>
             </DialogFooter>
@@ -1555,17 +1543,18 @@ export default function ThoughtBiography() {
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}
       >
-        <AlertDialogContent className="tb-dialog-surface sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+        <AlertDialogContent className="tb-dialog-surface gap-5 p-6 sm:max-w-md">
+          <AlertDialogHeader className="gap-1.5">
+            <AlertDialogTitle className="text-lg font-medium leading-snug">Delete this entry?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.title ? `“${deleteTarget.title}” will be` : "This entry will be"} permanently deleted along with its extracted concepts. This can't be undone. To keep it but hide it, archive it instead.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="-mx-6 -mb-6 px-6 py-4">
+            <AlertDialogCancel variant="ghost" className="h-9 px-4" disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              className="h-9 px-4"
               disabled={deleting}
               onClick={async (event) => {
                 event.preventDefault();
