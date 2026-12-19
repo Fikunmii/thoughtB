@@ -30,7 +30,7 @@ const css = `
   .tb-btn:hover   { border-color: rgba(200,169,110,0.6) !important; color: #c8a96e !important; }
   .tb-save:hover  { background: rgba(200,169,110,0.18) !important; }
   textarea.tb-area:focus { outline: none; border-color: rgba(180,140,80,0.4) !important; }
-  .tb-journal-list { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
+  .tb-journal-list { min-width: 0; }
   .tb-journal-title-trigger {
     display:flex; align-items:center; gap:9px;
     max-width:min(520px,70vw); padding:8px 11px;
@@ -49,12 +49,16 @@ const css = `
   .tb-journal-title-trigger svg { flex-shrink:0; color:rgba(232,220,200,.55); }
   .tb-journal-title-menu {
     width:min(340px,calc(100vw - 24px));
-    max-height:min(440px,70vh); overflow-y:auto; padding:7px;
-    border:1px solid rgba(180,140,80,.22); border-radius:13px;
-    background:rgba(25,23,17,.98); color:#e8dcc8;
-    box-shadow:0 18px 55px rgba(0,0,0,.48);
-    backdrop-filter:blur(18px);
+    max-height:none; overflow:hidden; padding:0;
+    border:1px solid rgba(180,140,80,.28); border-radius:14px;
+    background:rgba(21,19,15,.985); color:#e8dcc8;
+    box-shadow:0 24px 64px rgba(0,0,0,.58), 0 4px 14px rgba(0,0,0,.24);
+    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+    transform-origin:var(--radix-popover-content-transform-origin, top left);
   }
+  .tb-journal-title-menu[data-state="open"] { animation: tb-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .tb-journal-title-menu[data-state="closed"] { animation: tb-menu-exit 140ms cubic-bezier(0.4, 0, 1, 1) both; }
+  @media (prefers-reduced-motion: reduce) { .tb-journal-title-menu { animation: none !important; } }
   .tb-journal-title-menu [role="menuitem"] {
     min-height:38px; gap:10px; border-radius:7px;
     color:#e8dcc8; cursor:pointer;
@@ -1118,13 +1122,12 @@ export default function ThoughtBiography() {
                 event.currentTarget.focus();
               }}
             >
-              <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, color: C.goldMuted, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid rgba(180,140,80,0.12)", color: "rgba(200,169,110,0.55)", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
                 Browse your journal
               </div>
               <div className="tb-journal-list" style={{
-        width: "min(420px, calc(100vw - 32px))", height: "min(70vh, 680px)", maxHeight: "70vh", flexShrink: 0,
+        width: "100%", height: "min(62vh, 560px)", flexShrink: 0,
         display: "flex", flexDirection: "column",
-        background: "rgba(14,13,10,0.6)",
       }}>
         {/* Header */}
         <div style={{
@@ -1513,10 +1516,10 @@ export default function ThoughtBiography() {
           }
         }}
       >
-        <DialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
+        <DialogContent className="tb-dialog-surface sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Rename journal entry</DialogTitle>
-            <DialogDescription className="text-[#a69a85]">
+            <DialogDescription>
               Give this entry a short title. Its original writing will remain unchanged.
             </DialogDescription>
           </DialogHeader>
@@ -1552,10 +1555,10 @@ export default function ThoughtBiography() {
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}
       >
-        <AlertDialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
+        <AlertDialogContent className="tb-dialog-surface sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
-            <AlertDialogDescription className="text-[#a69a85]">
+            <AlertDialogDescription>
               {deleteTarget?.title ? `“${deleteTarget.title}” will be` : "This entry will be"} permanently deleted along with its extracted concepts. This can't be undone. To keep it but hide it, archive it instead.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1581,14 +1584,20 @@ export default function ThoughtBiography() {
         <div
           role="status"
           aria-live="polite"
+          className="tb-toast"
           style={{
-            position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 2000,
-            padding: "10px 16px", borderRadius: 8, fontSize: 13,
-            background: "#191711", color: notice.tone === "ok" ? C.text : "#e07070",
-            border: `1px solid ${notice.tone === "ok" ? C.border : "rgba(192,57,43,0.45)"}`,
-            boxShadow: "0 12px 40px rgba(0,0,0,0.5)",
+            position: "fixed", bottom: 24, left: "50%", translate: "-50% 0", zIndex: 2000,
+            display: "flex", alignItems: "center", gap: 10,
+            padding: "11px 16px", borderRadius: 12, fontSize: 13,
+            background: "rgba(21,19,15,0.985)", color: notice.tone === "ok" ? C.text : "#e07070",
+            border: `1px solid ${notice.tone === "ok" ? "rgba(180,140,80,0.28)" : "rgba(224,112,112,0.4)"}`,
+            boxShadow: "0 24px 64px rgba(0,0,0,0.58), 0 4px 14px rgba(0,0,0,0.24)",
+            WebkitBackdropFilter: "blur(18px)", backdropFilter: "blur(18px)",
           }}
         >
+          <span aria-hidden="true" style={{ color: notice.tone === "ok" ? C.gold : "#e07070" }}>
+            {notice.tone === "ok" ? "✦" : "!"}
+          </span>
           {notice.text}
         </div>
       )}

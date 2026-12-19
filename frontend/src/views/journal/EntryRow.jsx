@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
-  DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent,
   DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -9,8 +9,15 @@ import {
 } from "lucide-react";
 import { C, fmtDate } from "./shared";
 
-const ITEM = "cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]";
-const BOX  = "border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl";
+// Look and feel comes from the shared .tb-menu-* classes in index.css (same as AccountMenu).
+const ROW = "tb-menu-row";
+const HINT = "tb-menu-hint";
+const SEP = "tb-menu-sep";
+
+function menuHeading(entry) {
+  const text = (entry.title || entry.excerpt || entry.content || "").trim().replace(/\s+/g, " ");
+  return text ? text.slice(0, 60) : "Journal entry";
+}
 
 /**
  * One row in the journal browser. The ⋯ menu mirrors ChatGPT's chat menu:
@@ -41,11 +48,11 @@ export default function EntryRow({
       onFocus={(e) => { if (e.target === e.currentTarget) onHover?.(entry.id); }}
       onBlur={(e) => { if (e.target === e.currentTarget) onHover?.(null); }}
       style={{
-        padding: "12px 16px",
+        padding: "12px 16px 12px 14px",
         borderBottom: `1px solid ${C.border}`,
         cursor: "pointer",
-        background: isActive ? C.goldFaint : "transparent",
-        borderLeft: isActive ? `3px solid ${C.gold}` : "3px solid transparent",
+        background: isActive ? "rgba(180,140,80,0.12)" : "transparent",
+        borderLeft: isActive ? `2px solid ${C.gold}` : "2px solid transparent",
         transition: "all 0.15s",
       }}
     >
@@ -80,60 +87,64 @@ export default function EntryRow({
               <DropdownMenuContent
                 align="end"
                 sideOffset={5}
-                className={`w-56 ${BOX}`}
+                className="tb-menu-surface w-64"
                 onClick={(e) => e.stopPropagation()}
               >
+                <DropdownMenuLabel className="tb-menu-head normal-case tracking-normal">
+                  <div className="tb-menu-head-title">{menuHeading(entry)}</div>
+                  <div className="tb-menu-head-sub">
+                    {fmtDate(entry.created_at)}{entry.pinned ? " · Pinned" : ""}{entry.archived ? " · Archived" : ""}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className={SEP} />
                 {!archivedView && (
                   <>
-                    <DropdownMenuItem className={ITEM} onSelect={onTogglePin}>
+                    <DropdownMenuItem className={ROW} onSelect={onTogglePin}>
                       {entry.pinned ? <PinOff size={15} /> : <Pin size={15} />}
                       {entry.pinned ? "Unpin" : "Pin"}
-                      <DropdownMenuShortcut>P</DropdownMenuShortcut>
+                      <DropdownMenuShortcut className={HINT}>P</DropdownMenuShortcut>
                     </DropdownMenuItem>
-                    <DropdownMenuItem className={ITEM} onSelect={onRename}>
+                    <DropdownMenuItem className={ROW} onSelect={onRename}>
                       <Pencil size={15} /> Rename
-                      <DropdownMenuShortcut>R</DropdownMenuShortcut>
+                      <DropdownMenuShortcut className={HINT}>R</DropdownMenuShortcut>
                     </DropdownMenuItem>
                   </>
                 )}
-                <DropdownMenuItem className={ITEM} onSelect={onCopy}>
+                <DropdownMenuItem className={ROW} onSelect={onCopy}>
                   <Copy size={15} /> Copy text
                 </DropdownMenuItem>
                 {!archivedView && (
                   <>
-                    <DropdownMenuSeparator className="bg-[#393328]" />
+                    <DropdownMenuSeparator className={SEP} />
                     <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className={ITEM}>
+                      <DropdownMenuSubTrigger className={ROW}>
                         <FolderInput size={15} /> Move to folder
                       </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className={`w-48 ${BOX}`}>
-                        <DropdownMenuItem className={ITEM} onSelect={() => onMove(null)}>
+                      <DropdownMenuSubContent className="tb-menu-surface w-52">
+                        <DropdownMenuItem className={ROW} onSelect={() => onMove(null)}>
                           Unfiled
                         </DropdownMenuItem>
-                        {folders.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
+                        {folders.length > 0 && <DropdownMenuSeparator className={SEP} />}
                         {folders.map((f) => (
-                          <DropdownMenuItem key={f.id} className={ITEM} onSelect={() => onMove(f.id)}>
+                          <DropdownMenuItem key={f.id} className={ROW} onSelect={() => onMove(f.id)}>
                             <span className="truncate">{f.name}</span>
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
-                    <DropdownMenuItem className={ITEM} onSelect={onArchive}>
+                    <DropdownMenuItem className={ROW} onSelect={onArchive}>
                       <Archive size={15} /> Archive
-                      <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                      <DropdownMenuShortcut className={HINT}>A</DropdownMenuShortcut>
                     </DropdownMenuItem>
                   </>
                 )}
                 {archivedView && (
-                  <DropdownMenuItem className={ITEM} onSelect={onRestore}>
+                  <DropdownMenuItem className={ROW} onSelect={onRestore}>
                     <RotateCcw size={15} /> Restore
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300"
-                  onSelect={onDelete}
-                >
+                <DropdownMenuSeparator className={SEP} />
+                <DropdownMenuItem className={ROW} variant="destructive" onSelect={onDelete}>
                   <Trash2 size={15} /> Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
