@@ -794,33 +794,47 @@ export default function ThoughtBiography() {
     }
   }, []);
 
-  async function updateEntryFlag(entry, field, value) {
+  const startNew = useCallback(() => {
+    setMode("new");
+    setActiveId(null);
+    setDraft("");
+    setSaveResult(null);
+    setShowBrowsePanel(false);
+  }, []);
+
+  const updateEntryFlag = useCallback(async (entry, field, value) => {
     const response = await authFetch(`${API}/entries/${entry.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [field]: value }),
     });
+
     if (!response.ok) return false;
 
-    const update = item => item.id === entry.id ? { ...item, [field]: value } : item;
+    const update = item =>
+      item.id === entry.id ? { ...item, [field]: value } : item;
+
     setEntries(prev => prev.map(update));
     setFolderEntries(prev => prev.map(update));
     setArchivedEntries(prev => prev.map(update));
+
     return true;
-  }
+  }, []);
 
-  async function toggleEntryPin(entry) {
+  const toggleEntryPin = useCallback(async (entry) => {
     await updateEntryFlag(entry, "pinned", !entry.pinned);
-  }
+  }, [updateEntryFlag]);
 
-  async function archiveEntry(entry) {
+  const archiveEntry = useCallback(async (entry) => {
     if (await updateEntryFlag(entry, "archived", true)) {
       setEntries(prev => prev.filter(item => item.id !== entry.id));
       setFolderEntries(prev => prev.filter(item => item.id !== entry.id));
+
       if (activeId === entry.id) startNew();
+
       await loadFolders();
     }
-  }
+  }, [updateEntryFlag, activeId, startNew, loadFolders]);
 
   async function restoreEntry(entry) {
     if (await updateEntryFlag(entry, "archived", false)) {
@@ -839,13 +853,6 @@ export default function ThoughtBiography() {
     if (mode === "new" && textareaRef.current) textareaRef.current.focus();
   }, [mode]);
 
-  function startNew() {
-    setMode("new");
-    setActiveId(null);
-    setDraft("");
-    setSaveResult(null);
-    setShowBrowsePanel(false);
-  }
 
   const [openEntryLoading, setOpenEntryLoading] = useState(false);
   const [workspaces, setWorkspaces]         = useState(null); // null = not loaded yet
@@ -858,7 +865,6 @@ export default function ThoughtBiography() {
     setActiveId(entry.id);
     setSaveResult(null);
     setShowBrowsePanel(false);
-    setMobileShowList(false);
     setShowPublish(false);
     setPublishStatus("");
     // Lazy-load workspaces for the publish dropdown
@@ -1024,7 +1030,16 @@ export default function ThoughtBiography() {
 
     window.addEventListener("keydown", handleJournalShortcut);
     return () => window.removeEventListener("keydown", handleJournalShortcut);
-  }, [archiveView, archivedEntries, activeId, activeFolderId, entries, folderEntries]);
+  }, [
+    archiveView,
+    archivedEntries,
+    activeId,
+    activeFolderId,
+    entries,
+    folderEntries,
+    toggleEntryPin,
+    archiveEntry,
+  ]);
 
   const visibleEntries = archiveView
     ? archivedEntries

@@ -103,18 +103,30 @@ export default function AccountMenu({
   // Place the menu above the trigger. Rendered in a portal so the sidebar's overflow never clips it.
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
-    const r = triggerRef.current.getBoundingClientRect();
-    const width = Math.min(304, window.innerWidth - 16);
-    const preferredLeft = collapsed ? r.right + 8 : r.left + 8;
-    const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
-    const availableAbove = r.top - 24;
-    const availableBelow = window.innerHeight - r.bottom - 24;
-    const openAbove = availableAbove >= 240 || availableAbove >= availableBelow;
-    const maxHeight = Math.max(120, Math.min(window.innerHeight - 24, openAbove ? availableAbove : availableBelow));
-    const verticalPosition = openAbove
-      ? { bottom: window.innerHeight - r.top + 8, top: undefined }
-      : { top: r.bottom + 8, bottom: undefined };
-    setPos({ left, width, maxHeight, ...verticalPosition });
+
+    const frame = window.requestAnimationFrame(() => {
+      if (!triggerRef.current) return;
+
+      const r = triggerRef.current.getBoundingClientRect();
+      const width = Math.min(304, window.innerWidth - 16);
+      const preferredLeft = collapsed ? r.right + 8 : r.left + 8;
+      const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
+      const availableAbove = r.top - 24;
+      const availableBelow = window.innerHeight - r.bottom - 24;
+      const openAbove = availableAbove >= 240 || availableAbove >= availableBelow;
+      const maxHeight = Math.max(
+        120,
+        Math.min(window.innerHeight - 24, openAbove ? availableAbove : availableBelow)
+      );
+
+      const verticalPosition = openAbove
+        ? { bottom: window.innerHeight - r.top + 8, top: undefined }
+        : { top: r.bottom + 8, bottom: undefined };
+
+      setPos({ left, width, maxHeight, ...verticalPosition });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, [open, collapsed]);
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
