@@ -288,6 +288,8 @@ class UpdateEntryRequest(BaseModel):
     content: str | None = None
     is_indexed: bool | None = None
     title: str | None = None
+    pinned: bool | None = None
+    archived: bool | None = None
 
 
 @app.post("/entries", tags=["entries"])
@@ -367,6 +369,7 @@ def list_entries(
     with driver.session() as s:
         result = s.run("""
             MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = false
             OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
             WITH e, collect(c.label)[0..5] AS concepts
             RETURN e, concepts
@@ -386,10 +389,41 @@ def list_entries(
         # Total count
         total = s.run("""
             MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = false
             RETURN count(e) AS n
         """, uid=uid).single()["n"]
 
     return {"entries": entries, "total": total, "offset": offset, "limit": limit}
+
+
+
+@app.get("/entries/archived", tags=["entries"])
+def list_archived_entries(
+    limit: int = Query(50, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    uid = current_user["user_id"]
+    with driver.session() as s:
+        result = s.run("""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+            WHERE coalesce(e.archived, false) = true
+            OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
+            WITH e, collect(c.label)[0..5] AS concepts
+            RETURN e, concepts
+            ORDER BY e.created_at DESC
+            LIMIT $limit
+        """, uid=uid, limit=limit)
+
+        entries = []
+        for r in result:
+            e = dict(r["e"])
+            e["created_at"] = serialize_dt(e.get("created_at"))
+            e["concepts"] = r["concepts"]
+            e["excerpt"] = (e.get("content") or "")[:280]
+            e.pop("content", None)
+            entries.append(e)
+
+    return {"entries": entries, "total": len(entries)}
 
 
 @app.get("/entries/{entry_id}", tags=["entries"])
@@ -415,6 +449,7 @@ def get_entry(
 
 
 @app.put("/entries/{entry_id}", tags=["entries"])
+@app.patch("/entries/{entry_id}", tags=["entries"])
 def update_entry(
     entry_id: str,
     req: UpdateEntryRequest,
