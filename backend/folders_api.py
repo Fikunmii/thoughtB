@@ -67,6 +67,11 @@ class DismissSuggestionRequest(BaseModel):
     permanent: bool = False  # if true, suppress future suggestions for this concept cluster
 
 
+class MoveEntryRequest(BaseModel):
+    target_folder_id: str | None = None
+
+
+
 # ── Core clustering logic (called from api.py after entry extraction) ────────
 def process_entry_for_folders(user_id: str, entry_id: str, concept_labels: list[str]):
     """
@@ -338,11 +343,15 @@ def get_folder_entries(folder_id: str, current_user: dict = Depends(get_current_
             raise HTTPException(404, "Folder not found")
         rows = s.run("""
             MATCH (e:Entry)-[:IN_FOLDER]->(f:Folder {id: $id, user_id: $uid})
+            WHERE coalesce(e.archived, false) = false
             OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
             WITH e, collect(c.label)[0..5] AS concepts
             RETURN e.id AS id, e.title AS title, e.content AS content, e.created_at AS created_at,
                    e.emotional_tone AS emotional_tone, e.significance_score AS significance_score,
-                   e.word_count AS word_count, concepts
+                   e.word_count AS word_count,
+                   coalesce(e.pinned, false) AS pinned,
+                   coalesce(e.archived, false) AS archived,
+                   concepts
             ORDER BY e.created_at DESC
         """, id=folder_id, uid=uid).data()
     entries = []
@@ -356,6 +365,37 @@ def get_folder_entries(folder_id: str, current_user: dict = Depends(get_current_
         "entries": entries,
     }
 
+
+
+
+@router.put("/folders/entries/{entry_id}/move")
+def move_entry_between_folders(
+    entry_id: str,
+    req: MoveEntryRequest,
+    current_user: dict = Depends(require_subscription),
+):
+    """Move an entry to one folder, or unfile it when target_folder_id is null."""
+    uid = current_user["user_id"]
+
+    with _driver().session() as s:
+        record = s.run("""
+            MATCH (e:Entry {id: $eid})-[:BELONGS_TO]->(:User {id: $uid})
+            OPTIONAL MATCH (f:Folder {id: $fid, user_id: $uid})
+            WITH e, f
+            WHERE $fid IS NULL OR f IS NOT NULL
+            OPTIONAL MATCH (e)-[r:IN_FOLDER]->(:Folder {user_id: $uid})
+            DELETE r
+            WITH e, f
+            FOREACH (_ IN CASE WHEN f IS NULL THEN [] ELSE [1] END |
+                MERGE (e)-[:IN_FOLDER]->(f)
+            )
+            RETURN e.id AS id
+        """, eid=entry_id, uid=uid, fid=req.target_folder_id).single()
+
+    if not record:
+        raise HTTPException(404, "Entry or destination folder not found")
+
+    return {"ok": True, "entry_id": entry_id, "folder_id": req.target_folder_id}
 
 @router.post("/folders/{folder_id}/entries/{entry_id}")
 def add_entry_to_folder(folder_id: str, entry_id: str, current_user: dict = Depends(require_subscription)):
