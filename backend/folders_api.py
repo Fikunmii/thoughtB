@@ -385,7 +385,7 @@ def move_entry_between_folders(
             WHERE $fid IS NULL OR f IS NOT NULL
             OPTIONAL MATCH (e)-[r:IN_FOLDER]->(:Folder {user_id: $uid})
             DELETE r
-            WITH e, f
+            WITH DISTINCT e, f
             FOREACH (_ IN CASE WHEN f IS NULL THEN [] ELSE [1] END |
                 MERGE (e)-[:IN_FOLDER]->(f)
             )

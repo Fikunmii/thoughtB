@@ -36,15 +36,19 @@ from datetime import datetime
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 def serialize_dt(val):
-    """Convert Neo4j DateTime or string to clean ISO format JS can parse."""
+    """Convert a Neo4j DateTime (or string) to an ISO string browsers can parse."""
     if val is None:
         return None
-    s = str(val)
-    # Neo4j DateTime str: "2026-06-17T16:13:18.594149000+00:00" — strip nanoseconds
+    if hasattr(val, "to_native"):  # neo4j.time.DateTime -> datetime (nanoseconds truncated)
+        try:
+            return val.to_native().isoformat()
+        except Exception:
+            pass
     import re
-    s = re.sub(r'(\.\d{3})\d+([\+\-Z])', r'', s)
-    s = re.sub(r'(\.\d{3})\d+$', r'', s)
-    return s
+    # "2026-06-17T16:13:18.594149000+00:00" -> keep milliseconds only
+    return re.sub(r"(\.\d{3})\d+", r"\1", str(val))
+
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Depends, HTTPException, Query, Body
@@ -359,71 +363,75 @@ def create_entry(
     }
 
 
+def _query_entries(uid: str, archived: bool, q: str | None, limit: int, offset: int) -> dict:
+    """Shared by /entries and /entries/archived. Pinned entries sort first in the active list."""
+    needle = (q or "").strip().lower() or None
+    order = (
+        "ORDER BY e.created_at DESC"
+        if archived
+        else "ORDER BY coalesce(e.pinned, false) DESC, e.created_at DESC"
+    )
+    where = """
+        WHERE coalesce(e.archived, false) = $archived
+          AND (
+            $q IS NULL
+            OR toLower(coalesce(e.title, ''))   CONTAINS $q
+            OR toLower(coalesce(e.content, '')) CONTAINS $q
+            OR EXISTS {
+                MATCH (e)-[:SURFACES]->(sc:Concept)
+                WHERE toLower(sc.label) CONTAINS $q
+            }
+          )
+    """
+    with driver.session() as s:
+        result = s.run(f"""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {{id: $uid}})
+            {where}
+            OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
+            WITH e, collect(c.label)[0..5] AS concepts
+            RETURN e, concepts
+            {order}
+            SKIP $offset LIMIT $limit
+        """, uid=uid, archived=archived, q=needle, offset=offset, limit=limit)
+
+        entries = []
+        for r in result:
+            e = dict(r["e"])
+            content = e.pop("content", None) or ""
+            e["created_at"] = serialize_dt(e.get("created_at"))
+            e["concepts"]   = r["concepts"]
+            e["pinned"]     = bool(e.get("pinned", False))
+            e["archived"]   = bool(e.get("archived", False))
+            e["excerpt"]    = content[:280]
+            entries.append(e)
+
+        total = s.run(f"""
+            MATCH (e:Entry)-[:BELONGS_TO]->(:User {{id: $uid}})
+            {where}
+            RETURN count(e) AS n
+        """, uid=uid, archived=archived, q=needle).single()["n"]
+
+    return {"entries": entries, "total": total, "offset": offset, "limit": limit, "q": needle}
+
+
 @app.get("/entries", tags=["entries"])
 def list_entries(
     limit:  int = Query(20, ge=1, le=100),
     offset: int = Query(0,  ge=0),
+    q: str | None = Query(None, max_length=200),
     current_user: dict = Depends(get_current_user),
 ):
-    uid = current_user["user_id"]
-    with driver.session() as s:
-        result = s.run("""
-            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE coalesce(e.archived, false) = false
-            OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
-            WITH e, collect(c.label)[0..5] AS concepts
-            RETURN e, concepts
-            ORDER BY e.created_at DESC
-            SKIP $offset LIMIT $limit
-        """, uid=uid, offset=offset, limit=limit)
-
-        entries = []
-        for r in result:
-            e = dict(r["e"])
-            e["created_at"] = serialize_dt(e.get("created_at"))
-            e["concepts"]   = r["concepts"]
-            e.pop("content", None)  # don't send full content in list
-            e["excerpt"] = (dict(r["e"]).get("content") or "")[:280]
-            entries.append(e)
-
-        # Total count
-        total = s.run("""
-            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE coalesce(e.archived, false) = false
-            RETURN count(e) AS n
-        """, uid=uid).single()["n"]
-
-    return {"entries": entries, "total": total, "offset": offset, "limit": limit}
-
+    return _query_entries(current_user["user_id"], False, q, limit, offset)
 
 
 @app.get("/entries/archived", tags=["entries"])
 def list_archived_entries(
-    limit: int = Query(50, ge=1, le=100),
+    limit:  int = Query(50, ge=1, le=100),
+    offset: int = Query(0,  ge=0),
+    q: str | None = Query(None, max_length=200),
     current_user: dict = Depends(get_current_user),
 ):
-    uid = current_user["user_id"]
-    with driver.session() as s:
-        result = s.run("""
-            MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE coalesce(e.archived, false) = true
-            OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
-            WITH e, collect(c.label)[0..5] AS concepts
-            RETURN e, concepts
-            ORDER BY e.created_at DESC
-            LIMIT $limit
-        """, uid=uid, limit=limit)
-
-        entries = []
-        for r in result:
-            e = dict(r["e"])
-            e["created_at"] = serialize_dt(e.get("created_at"))
-            e["concepts"] = r["concepts"]
-            e["excerpt"] = (e.get("content") or "")[:280]
-            e.pop("content", None)
-            entries.append(e)
-
-    return {"entries": entries, "total": len(entries)}
+    return _query_entries(current_user["user_id"], True, q, limit, offset)
 
 
 @app.get("/entries/{entry_id}", tags=["entries"])
@@ -453,10 +461,15 @@ def get_entry(
 def update_entry(
     entry_id: str,
     req: UpdateEntryRequest,
-    current_user: dict = Depends(require_subscription),
+    current_user: dict = Depends(get_current_user),
 ):
     uid = current_user["user_id"]
     props = {k: v for k, v in req.dict().items() if v is not None}
+
+    # Organising your own entries (pin / archive) is never paywalled, matching delete.
+    # Editing content, title or indexing still requires an active subscription.
+    if set(props) - {"pinned", "archived"}:
+        require_subscription(current_user)
 
     if "title" in props:
         props["title"] = props["title"].strip()

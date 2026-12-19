@@ -28,7 +28,7 @@ const T = {
 // ── Global styles ─────────────────────────────────────────────────────────────
 const GLOBAL_CSS = `
   ${FONTS}
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  .lp-root, .lp-root *, .lp-root *::before, .lp-root *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
   .lp-root { background: ${T.bg}; color: ${T.cream}; font-family: ${T.body}; }
 
