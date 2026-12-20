@@ -1,3 +1,4 @@
+import { Icon } from "./nav-icons";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { WORKSPACE_TABS, isAdminRole } from "./workspace-tabs";
@@ -47,7 +48,9 @@ function Item({ icon, label, hint, active, danger, onClick }) {
         cursor: "pointer",
       }}
     >
-      <span style={{ width: 16, textAlign: "center", fontSize: 13, flexShrink: 0 }}>{icon}</span>
+      <span style={{ width: 18, display: "grid", placeItems: "center", flexShrink: 0 }}>
+        <Icon name={icon} size={17} />
+      </span>
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {label}
       </span>
@@ -175,12 +178,12 @@ export default function AccountMenu({
     ownPlan === "professional" || ownPlan === "team" ? "Billing & plan" : "Upgrade plan";
 
   const settingsItems = [
-    { id: "billing", icon: "✦", label: billingLabel },
-    { id: "share", icon: "⊕", label: "Shared access" },
-    { id: "export", icon: "↗", label: "Export" },
-    { id: "import", icon: "⇩", label: "Import data" },
-    { id: "digest", icon: "✉", label: "Weekly digest" },
-    { id: "email", icon: "@", label: "Email capture" },
+    { id: "billing", icon: billingLabel === "Upgrade plan" ? "upgrade" : "billing", label: billingLabel },
+    { id: "share", icon: "share", label: "Shared access" },
+    { id: "export", icon: "export", label: "Export" },
+    { id: "import", icon: "import", label: "Import data" },
+    { id: "digest", icon: "digest", label: "Weekly digest" },
+    { id: "email", icon: "email", label: "Email capture" },
   ];
 
   const wsItems = WORKSPACE_TABS.filter((t) => !t.adminOnly || isAdminRole(wsRole));
@@ -247,8 +250,8 @@ export default function AccountMenu({
                 </span>
               )}
             </span>
-            <span aria-hidden="true" style={{ color: FAINT, fontSize: 10 }}>
-              {open ? "▾" : "▴"}
+            <span aria-hidden="true" style={{ color: FAINT, display: "grid", placeItems: "center" }}>
+              <Icon name="chevrons-updown" size={15} />
             </span>
           </>
         )}
@@ -310,7 +313,7 @@ export default function AccountMenu({
                 {list.map((w) => (
                   <Item
                     key={w.id}
-                    icon={w.id === activeWs?.id ? "✓" : "⬡"}
+                    icon={w.id === activeWs?.id ? "check" : "workspace"}
                     label={w.name}
                     active={w.id === activeWs?.id}
                     onClick={act(() => onSelectWorkspace(w.id))}
@@ -345,7 +348,7 @@ export default function AccountMenu({
                   list.map((w) => (
                     <Item
                       key={w.id}
-                      icon={w.id === activeWs?.id ? "✓" : "⬡"}
+                      icon={w.id === activeWs?.id ? "check" : "workspace"}
                       label={w.name}
                       active={false}
                       onClick={act(() => onSelectWorkspace(w.id))}
@@ -362,9 +365,9 @@ export default function AccountMenu({
                     />
                   ))}
                 {activeWs && wsRole === "owner" && (
-                  <Item icon="✦" label="Billing & seats" onClick={act(() => onOpenView("billing"))} />
+                  <Item icon="billing" label="Billing & seats" onClick={act(() => onOpenView("billing"))} />
                 )}
-                {ownsTeamPlan && <Item icon="+" label="New workspace" onClick={act(onCreateWorkspace)} />}
+                {ownsTeamPlan && <Item icon="plus" label="New workspace" onClick={act(onCreateWorkspace)} />}
               </>
             )}
 
@@ -373,7 +376,7 @@ export default function AccountMenu({
               <>
                 <Divider />
                 <Item
-                  icon="✦"
+                  icon="upgrade"
                   label="Upgrade to Personal or Professional"
                   active={activeView === "billing"}
                   onClick={act(() => onOpenView("billing"))}
@@ -382,7 +385,7 @@ export default function AccountMenu({
             )}
 
             <Divider />
-            <Item icon="⊗" label="Log out" danger onClick={act(onLogout)} />
+            <Item icon="logout" label="Log out" danger onClick={act(onLogout)} />
           </div>,
           document.body
         )}

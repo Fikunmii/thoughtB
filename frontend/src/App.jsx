@@ -1,3 +1,4 @@
+import { Icon } from "./components/nav-icons";
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import Auth from "./auth/Auth";
 import { AuthStorage, authFetch } from "./auth/authService";
@@ -90,24 +91,24 @@ const APP_SHELL_STYLES = `
 // ── Navigation config ─────────────────────────────────────────────────────────
 
 const NAV = [
-  { id: "home", label: "Home", icon: "⌂", shortcut: "H", group: "main" },
-  { id: "billing", label: "Upgrade", icon: "✦", shortcut: "U", group: "account" },
-  { id: "journal", label: "Journal", icon: "✦", shortcut: "J", group: "main" },
-  { id: "chat", label: "Chat", icon: "☰", shortcut: "K", group: "main" },
-  { id: "graph", label: "Graph", icon: "◉", shortcut: "G", group: "explore" },
-  { id: "influence", label: "Influence Trees", icon: "→", shortcut: "I", group: "explore" },
-  { id: "temporal", label: "Time Travel", icon: "◌", shortcut: "T", group: "explore" },
-  { id: "contradictions", label: "Contradictions", icon: "⟷", shortcut: "C", group: "reflect" },
-  { id: "drift", label: "Concept Drift", icon: "~", shortcut: "D", group: "reflect" },
-  { id: "biography", label: "Biography", icon: "≡", shortcut: "B", group: "reflect" },
-  { id: "search", label: "Search", icon: "⌕", shortcut: "S", group: "tools" },
-  { id: "reminders", label: "Reminders", icon: "◑", shortcut: "R", group: "tools" },
-  { id: "export", label: "Export", icon: "↗", shortcut: "E", group: "account" },
-  { id: "share", label: "Shared Access", icon: "⊕", shortcut: null, group: "account" },
-  { id: "email", label: "Email Capture", icon: "@", shortcut: null, group: "account" },
-  { id: "team", label: "Workspace", icon: "⬡", shortcut: null, group: "account" },
-  { id: "digest", label: "Weekly Digest", icon: "✉", shortcut: null, group: "account" },
-  { id: "import", label: "Import Data", icon: "⇩", shortcut: null, group: "account" },
+  { id: "home", label: "Home", icon: "home", shortcut: "H", group: "main" },
+  { id: "billing", label: "Upgrade", icon: "upgrade", shortcut: "U", group: "account" },
+  { id: "journal", label: "Journal", icon: "journal", shortcut: "J", group: "main" },
+  { id: "chat", label: "Chat", icon: "chat", shortcut: "K", group: "main" },
+  { id: "graph", label: "Graph", icon: "graph", shortcut: "G", group: "explore" },
+  { id: "influence", label: "Influence Trees", icon: "influence", shortcut: "I", group: "explore" },
+  { id: "temporal", label: "Time Travel", icon: "temporal", shortcut: "T", group: "explore" },
+  { id: "contradictions", label: "Contradictions", icon: "contradictions", shortcut: "C", group: "reflect" },
+  { id: "drift", label: "Concept Drift", icon: "drift", shortcut: "D", group: "reflect" },
+  { id: "biography", label: "Biography", icon: "biography", shortcut: "B", group: "reflect" },
+  { id: "search", label: "Search", icon: "search", shortcut: "S", group: "tools" },
+  { id: "reminders", label: "Reminders", icon: "reminders", shortcut: "R", group: "tools" },
+  { id: "export", label: "Export", icon: "export", shortcut: "E", group: "account" },
+  { id: "share", label: "Shared Access", icon: "share", shortcut: null, group: "account" },
+  { id: "email", label: "Email Capture", icon: "email", shortcut: null, group: "account" },
+  { id: "team", label: "Workspace", icon: "team", shortcut: null, group: "account" },
+  { id: "digest", label: "Weekly Digest", icon: "digest", shortcut: null, group: "account" },
+  { id: "import", label: "Import Data", icon: "import", shortcut: null, group: "account" },
 ];
 
 const GROUPS = [
@@ -499,7 +500,7 @@ export default function App() {
   };
   const currentNav =
     view === "team" && activeWs
-      ? { icon: "⬡", label: activeWs.name }
+      ? { icon: "workspace", label: activeWs.name }
       : NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
@@ -629,7 +630,7 @@ export default function App() {
               minHeight: isMobile ? 44 : "auto",
             }}
           >
-            {isMobile ? "×" : collapsed ? "▶" : "◀"}
+            <Icon name={isMobile ? "close" : collapsed ? "sidebar-open" : "sidebar-close"} size={isMobile ? 22 : 18} />
           </button>
         </div>
 
@@ -698,7 +699,7 @@ export default function App() {
                         justifyContent: sidebarCollapsed
                           ? "center"
                           : "flex-start",
-                        gap: 10,
+                        gap: 12,
                         background: active
                           ? "rgba(180,140,80,0.12)"
                           : "none",
@@ -716,9 +717,7 @@ export default function App() {
                         position: "relative",
                       }}
                     >
-                      <span style={{ fontSize: 14, lineHeight: 1 }}>
-                        {item.icon}
-                      </span>
+                      <Icon name={item.icon} size={sidebarCollapsed ? 20 : 18} />
 
                       {!sidebarCollapsed && (
                         <>
@@ -913,7 +912,7 @@ export default function App() {
                 justifyContent: "center",
               }}
             >
-              ☰
+              <Icon name="menu" size={20} />
             </button>
           )}
 
@@ -926,8 +925,8 @@ export default function App() {
               overflow: "hidden",
             }}
           >
-            <span style={{ color: "#c8a96e", fontSize: 16, flexShrink: 0 }}>
-              {currentNav?.icon}
+            <span style={{ color: "#c8a96e", display: "grid", placeItems: "center", flexShrink: 0 }}>
+              <Icon name={currentNav?.icon} size={18} />
             </span>
 
             <span
@@ -1083,7 +1082,7 @@ export default function App() {
                     fontSize: 16,
                   }}
                 >
-                  ×
+                  <Icon name="close" size={16} />
                 </button>
               </div>
             )}
