@@ -525,7 +525,9 @@ def get_graph(current_user: dict = Depends(get_current_user)):
                 n.label          AS label,
                 'Concept'        AS type,
                 coalesce(n.entry_count, 1)     AS frequency,
+                coalesce(n.entry_count, 1)     AS entry_count,
                 coalesce(n.stability_score, 1) AS stability,
+                coalesce(n.stability_score, 1) AS stability_score,
                 coalesce(n.is_core, false)      AS is_core,
                 n.first_seen     AS first_seen
         """, uid=uid)
@@ -806,15 +808,29 @@ def get_concept(
             for r in snapshots_r
         ]
 
-        # Related concepts
+        # Connected concepts (same edge types and filters as /graph)
         related_r = s.run("""
-            MATCH (c:Concept {label: $label})-[r]-(other:Concept)
-            WHERE c.user_id = $uid
+            MATCH (c:Concept {label: $label, user_id: $uid})-[r:REINFORCES|CONTRADICTS|EVOLVED_INTO]-(other:Concept {user_id: $uid})
+            WHERE NOT coalesce(r.resolved, false) AND other.label <> c.label
             RETURN other.label AS label, type(r) AS relationship,
-                   coalesce(r.strength, r.tension_score, 1.0) AS weight
+                   coalesce(r.strength, r.tension_score, r.shift_magnitude, r.weight, 1.0) AS weight
+            ORDER BY weight DESC
             LIMIT 10
         """, label=label, uid=uid)
-        concept["related"] = [dict(r) for r in related_r]
+        concept["connected_concepts"] = [dict(r) for r in related_r]
+        concept["related"] = concept["connected_concepts"]  # deprecated alias
+
+        # Influences: people/sources that introduced or catalyzed this concept
+        infl_r = s.run("""
+            MATCH (p)-[:INTRODUCED|CATALYZED]->(c:Concept {label: $label, user_id: $uid})
+            WHERE (p:Person OR p:Source) AND (p.user_id = $uid OR p.user_id IS NULL)
+            RETURN DISTINCT coalesce(p.name, p.title) AS name,
+                   labels(p)[0] AS type,
+                   coalesce(p.influence_weight, 0.0) AS weight
+            ORDER BY weight DESC
+            LIMIT 10
+        """, label=label, uid=uid)
+        concept["influences"] = [dict(r) for r in infl_r if r["name"]]
 
         # Source entries
         entries_r = s.run("""
