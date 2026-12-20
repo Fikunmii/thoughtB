@@ -72,7 +72,7 @@ def assemble_biography_data(user_id: str) -> dict:
     # Edges
     edges = db("""
         MATCH (a:Concept {user_id: $uid})-[r:REINFORCES|CONTRADICTS|EVOLVED_INTO]->(b:Concept {user_id: $uid})
-        WHERE a.label <> b.label
+        WHERE a.label <> b.label AND coalesce(r.status,'unreviewed') <> 'rejected'
         RETURN
             a.label AS source,
             b.label AS target,
@@ -102,7 +102,7 @@ def assemble_biography_data(user_id: str) -> dict:
     # Contradictions with actual entry content
     contradictions = db("""
         MATCH (c1:Concept {user_id: $uid})-[r:CONTRADICTS]->(c2:Concept {user_id: $uid})
-        WHERE c1.label <> c2.label AND NOT coalesce(r.resolved, false)
+        WHERE c1.label <> c2.label AND NOT coalesce(r.resolved, false) AND coalesce(r.status,'unreviewed') <> 'rejected'
         OPTIONAL MATCH (e1:Entry {user_id: $uid})-[:SURFACES]->(c1)
         OPTIONAL MATCH (e2:Entry {user_id: $uid})-[:SURFACES]->(c2)
         RETURN

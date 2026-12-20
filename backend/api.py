@@ -541,12 +541,15 @@ def get_graph(current_user: dict = Depends(get_current_user)):
         # Edges — filter by user_id on concepts, use label for D3 matching
         edges_r = s.run("""
             MATCH (a:Concept {user_id: $uid})-[r:REINFORCES|CONTRADICTS|EVOLVED_INTO]->(b:Concept {user_id: $uid})
-            WHERE NOT coalesce(r.resolved, false) AND a.label <> b.label
+            WHERE NOT coalesce(r.resolved, false) AND a.label <> b.label AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN
                 a.label AS source,
                 b.label AS target,
                 type(r) AS type,
                 coalesce(r.strength, r.tension_score, r.shift_magnitude, r.weight, 1.0) AS weight,
+                coalesce(r.status, 'unreviewed') AS status,
+                coalesce(r.confidence, r.tension_score) AS confidence,
+                size(coalesce(r.evidence_entry_ids, [])) AS evidence_count,
                 r.first_observed AS first_observed
         """, uid=uid)
 
@@ -610,6 +613,54 @@ def resolve_contradiction(
         except Exception as _ph:
             print(f"[posthog] capture failed: {_ph}")
     return {"status": "resolved", "concept_a": ca, "concept_b": cb}
+
+
+@app.post("/relationships/review", tags=["graph"])
+def review_relationship(body: dict, current_user: dict = Depends(require_subscription)):
+    """Confirm or reject an AI-inferred CONTRADICTS/REINFORCES edge. Rejected edges are hidden everywhere."""
+    uid = current_user["user_id"]
+    a, b = body.get("concept_a", ""), body.get("concept_b", "")
+    typ = str(body.get("type", "")).upper()
+    status = body.get("status", "")
+    if typ not in REL_TYPES or status not in ("confirmed", "rejected", "unreviewed"):
+        raise HTTPException(status_code=400, detail="type must be CONTRADICTS|REINFORCES; status confirmed|rejected|unreviewed")
+    with driver.session() as s:
+        n = s.run(f"""
+            MATCH (a:Concept {{label: $a, user_id: $uid}})-[r:{typ}]-(b:Concept {{label: $b, user_id: $uid}})
+            SET r.status = $status, r.reviewed_at = datetime()
+            RETURN count(r) AS n
+        """, a=a, b=b, uid=uid, status=status).single()["n"]
+    if n == 0:
+        raise HTTPException(status_code=404, detail="Relationship not found")
+    return {"status": status, "concept_a": a, "concept_b": b, "type": typ}
+
+
+@app.get("/relationships/evidence", tags=["graph"])
+def relationship_evidence(concept_a: str, concept_b: str, type: str,
+                          current_user: dict = Depends(require_subscription)):
+    """The entries and quotes that justify one relationship."""
+    uid = current_user["user_id"]
+    typ = type.upper()
+    if typ not in REL_TYPES:
+        raise HTTPException(status_code=400, detail="invalid type")
+    with driver.session() as s:
+        rec = s.run(f"""
+            MATCH (a:Concept {{label: $a, user_id: $uid}})-[r:{typ}]-(b:Concept {{label: $b, user_id: $uid}})
+            RETURN coalesce(r.status,'unreviewed') AS status, r.confidence AS confidence,
+                   coalesce(r.evidence_entry_ids, []) AS ids, coalesce(r.evidence_quotes, []) AS quotes
+            LIMIT 1
+        """, a=concept_a, b=concept_b, uid=uid).single()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Relationship not found")
+        dates = {r["id"]: r["created_at"] for r in s.run(
+            "MATCH (e:Entry {user_id: $uid}) WHERE e.id IN $ids RETURN e.id AS id, e.created_at AS created_at",
+            uid=uid, ids=rec["ids"])}
+    evidence = [{
+        "entry_id": eid,
+        "quote": rec["quotes"][i] if i < len(rec["quotes"]) else "",
+        "created_at": serialize_dt(dates.get(eid)) if dates.get(eid) else None,
+    } for i, eid in enumerate(rec["ids"])]
+    return {"status": rec["status"], "confidence": rec["confidence"], "evidence": evidence}
 
 
 @app.post("/contradictions/analyze", tags=["graph"])
@@ -687,7 +738,7 @@ def get_graph_stats(current_user: dict = Depends(get_current_user)):
         queries = {
             "entries":        "MATCH (e:Entry)-[:BELONGS_TO]->(:User {id:$uid}) RETURN count(e) AS n",
             "concepts":       "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id:$uid}) RETURN count(c) AS n",
-            "contradictions": "MATCH ()-[r:CONTRADICTS {user_id:$uid}]->() RETURN count(r) AS n",
+            "contradictions": "MATCH ()-[r:CONTRADICTS {user_id:$uid}]->() WHERE coalesce(r.status,'unreviewed') <> 'rejected' RETURN count(r) AS n",
             "resolved":       "MATCH ()-[r:CONTRADICTS {user_id:$uid, resolved:true}]->() RETURN count(r) AS n",
             "influences":     "MATCH (p)-[:INTRODUCED|CATALYZED]->(:Concept {user_id:$uid}) RETURN count(DISTINCT p) AS n",
         }
@@ -992,18 +1043,33 @@ Return this exact shape:
   ],
   "people_mentioned": ["Name1", "Name2"],
   "sources_referenced": ["Book/Article Title"],
-  "contradicts_concepts": ["Concept1"],
-  "reinforces_concepts": ["Concept2"],
+  "relationships": [
+    {
+      "from": "ConceptA",
+      "to": "ConceptB",
+      "type": "CONTRADICTS|REINFORCES",
+      "quote": "an exact, verbatim sentence or fragment copied from the entry that shows this relationship",
+      "confidence": 0.0-1.0
+    }
+  ],
   "open_question": "a single question the entry raises but doesn't answer, or null",
   "life_context_hint": "a short label for the life period, or null"
-}"""
+}
+
+Rules for "relationships":
+- "from" and "to" MUST each exactly match a "label" in your "concepts" list, and must differ.
+- Only include a relationship the entry itself shows. Do not infer from general knowledge.
+- "quote" must be copied word for word from the entry. If you cannot quote it, omit the relationship.
+- CONTRADICTS = the author expresses two beliefs/values that pull against each other. REINFORCES = one supports the other.
+- "confidence": how clearly the entry shows it (0.9 explicit, 0.5 implied, below 0.4 do not include).
+- Return an empty list if there are none."""
 
 
 def extract_with_claude(content: str) -> dict:
     try:
         response = claude.messages.create(
             model="claude-sonnet-4-5",
-            max_tokens=1000,
+            max_tokens=1800,
             system=EXTRACTION_PROMPT,
             messages=[{"role": "user", "content": content}],
         )
@@ -1025,11 +1091,89 @@ def extract_with_claude(content: str) -> dict:
             "concepts": [],
             "people_mentioned": [],
             "sources_referenced": [],
-            "contradicts_concepts": [],
-            "reinforces_concepts": [],
+            "relationships": [],
             "open_question": None,
             "life_context_hint": None,
         }
+
+
+REL_TYPES = {"CONTRADICTS", "REINFORCES"}
+UNVERIFIED_QUOTE_CAP = 0.4
+
+
+def _norm(t: str) -> str:
+    return " ".join((t or "").lower().split())
+
+
+def clean_relationships(extraction: dict, entry_text: str) -> list:
+    """Validate model-proposed relationships against the extracted concepts and the entry text."""
+    canon = {}
+    for c in extraction.get("concepts", []):
+        lab = (c.get("label") or "").strip()
+        if lab:
+            canon[lab.lower()] = lab
+    text = _norm(entry_text)
+    out, seen = [], set()
+    for r in extraction.get("relationships") or []:
+        if not isinstance(r, dict):
+            continue
+        a = canon.get(str(r.get("from", "")).strip().lower())
+        b = canon.get(str(r.get("to", "")).strip().lower())
+        typ = str(r.get("type", "")).strip().upper()
+        if not a or not b or a == b or typ not in REL_TYPES:
+            continue
+        try:
+            conf = max(0.0, min(1.0, float(r.get("confidence", 0.5))))
+        except (TypeError, ValueError):
+            conf = 0.5
+        quote = str(r.get("quote") or "").strip()
+        if quote and _norm(quote) in text:
+            verified = True
+        else:
+            verified, quote = False, ""
+            conf = min(conf, UNVERIFIED_QUOTE_CAP)
+        key = (typ, *sorted([a, b]))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"from": a, "to": b, "type": typ, "quote": quote[:400], "confidence": conf})
+    return out
+
+
+def upsert_relationship(s, uid: str, entry_id: str, rel: dict):
+    """Create or update one CONTRADICTS/REINFORCES edge, appending this entry as evidence."""
+    typ = rel["type"]  # validated against REL_TYPES, safe to interpolate
+    found = s.run(f"""
+        MATCH (a:Concept {{label: $a, user_id: $uid}})-[r:{typ}]-(b:Concept {{label: $b, user_id: $uid}})
+        RETURN elementId(r) AS rid LIMIT 1
+    """, a=rel["from"], b=rel["to"], uid=uid).single()
+    if found:
+        rid = found["rid"]
+    else:
+        lo, hi = sorted([rel["from"], rel["to"]])
+        created = s.run(f"""
+            MATCH (a:Concept {{label: $lo, user_id: $uid}})
+            MATCH (b:Concept {{label: $hi, user_id: $uid}})
+            CREATE (a)-[r:{typ} {{
+                user_id: $uid, first_observed: datetime(), status: 'unreviewed',
+                confidence: 0.0, resolved: false,
+                evidence_entry_ids: [], evidence_quotes: []
+            }}]->(b)
+            RETURN elementId(r) AS rid
+        """, lo=lo, hi=hi, uid=uid).single()
+        if not created:
+            return
+        rid = created["rid"]
+    s.run("""
+        MATCH ()-[r]->() WHERE elementId(r) = $rid
+        WITH r, coalesce(r.evidence_entry_ids, []) AS ids
+        SET r.confidence = CASE WHEN $conf > coalesce(r.confidence, 0.0) THEN $conf ELSE coalesce(r.confidence, 0.0) END,
+            r.status = coalesce(r.status, 'unreviewed')
+        FOREACH (_ IN CASE WHEN $eid IN ids THEN [] ELSE [1] END |
+            SET r.evidence_entry_ids = ids + $eid,
+                r.evidence_quotes = coalesce(r.evidence_quotes, []) + $quote)
+        SET r.strength = r.confidence, r.tension_score = r.confidence
+    """, rid=rid, conf=rel["confidence"], eid=entry_id, quote=rel["quote"])
 
 
 def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
@@ -1085,34 +1229,13 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                  weight=concept.get("weight", 0.5),
                  snippet=concept.get("context_snippet", ""))
 
-        # Contradiction edges
-        for c_label in extraction.get("contradicts_concepts", []):
-            s.run("""
-                MATCH (c1:Concept {label: $l1, user_id: $uid})
-                MATCH (c2:Concept {label: $l2, user_id: $uid})
-                MERGE (c1)-[r:CONTRADICTS]->(c2)
-                ON CREATE SET
-                    r.first_observed = datetime(),
-                    r.tension_score  = 0.6,
-                    r.resolved       = false,
-                    r.user_id        = $uid
-            """, l1=extraction["concepts"][0]["label"] if extraction.get("concepts") else "",
-                 l2=c_label, uid=user_id)
-
-        # Reinforces edges
-        for r_label in extraction.get("reinforces_concepts", []):
-            s.run("""
-                MATCH (c1:Concept {label: $l1, user_id: $uid})
-                MATCH (c2:Concept {label: $l2, user_id: $uid})
-                MERGE (c1)-[r:REINFORCES]->(c2)
-                ON CREATE SET
-                    r.first_observed = datetime(),
-                    r.strength       = 0.5,
-                    r.user_id        = $uid
-                ON MATCH SET
-                    r.strength = r.strength + 0.05
-            """, l1=extraction["concepts"][0]["label"] if extraction.get("concepts") else "",
-                 l2=r_label, uid=user_id)
+        # Relationship edges, each carrying the entry + quote that justify it
+        entry_text = ""
+        row = s.run("MATCH (e:Entry {id: $eid}) RETURN e.content AS c", eid=entry_id).single()
+        if row and row["c"]:
+            entry_text = row["c"]
+        for rel in clean_relationships(extraction, entry_text):
+            upsert_relationship(s, user_id, entry_id, rel)
 
         # People nodes
         for name in extraction.get("people_mentioned", []):

@@ -145,7 +145,7 @@ def retrieve_context(uid: str, question: str) -> dict:
                 UNWIND labels AS a
                 UNWIND labels AS b
                 MATCH (c1:Concept {label: a, user_id: $uid})-[r:CONTRADICTS]-(c2:Concept {label: b, user_id: $uid})
-                WHERE a < b AND NOT coalesce(r.resolved, false)
+                WHERE a < b AND NOT coalesce(r.resolved, false) AND coalesce(r.status,'unreviewed') <> 'rejected'
                 RETURN DISTINCT a AS c1, b AS c2
                 LIMIT 5
                 """,

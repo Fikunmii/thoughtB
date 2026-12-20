@@ -155,6 +155,37 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
   const [resolved,    setResolved]    = useState(false);
   const [chosenPath,  setChosenPath]  = useState(null);
   const [customNote,  setCustomNote]  = useState("");
+  const [evidence,    setEvidence]    = useState(null);   // {status, confidence, evidence:[{quote,created_at}]}
+  const [reviewing,   setReviewing]   = useState(false);
+
+  // Fetch the quotes/entries the AI based this tension on
+  useEffect(() => {
+    setEvidence(null);
+    if (!pair) return;
+    const qs = new URLSearchParams({ concept_a: pair.concept_a, concept_b: pair.concept_b, type: "CONTRADICTS" });
+    authFetch(`${API}/relationships/evidence?${qs}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => setEvidence(d))
+      .catch(() => setEvidence(null));
+  }, [pair]);
+
+  const handleReview = async (status) => {
+    setReviewing(true);
+    try {
+      const r = await authFetch(`${API}/relationships/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ concept_a: pair.concept_a, concept_b: pair.concept_b, type: "CONTRADICTS", status }),
+      });
+      if (!r.ok) throw new Error("review failed");
+      if (status === "rejected") onResolved?.(pair);          // rejected tensions disappear from the list
+      else setEvidence(ev => ({ ...(ev || {}), status }));
+    } catch (e) {
+      console.error("Review failed", e);
+    } finally {
+      setReviewing(false);
+    }
+  };
 
   // Fetch analysis whenever pair changes
   useEffect(() => {
@@ -230,6 +261,44 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
         {pair.concept_b}
       </div>
       <div style={{ marginBottom: 20 }}><TensionBar score={pair.tension_score} /></div>
+
+      {/* Evidence: what the AI based this on */}
+      {evidence && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+            <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em" }}>WHAT YOU WROTE</div>
+            <span style={{ fontSize: 10, letterSpacing: "0.08em", color: evidence.status === "confirmed" ? C.gold : C.textMuted }}>
+              {evidence.status === "confirmed" ? "✓ CONFIRMED BY YOU" : "AI-DETECTED · UNREVIEWED"}
+            </span>
+          </div>
+          {evidence.evidence?.filter(x => x.quote).length > 0 ? (
+            evidence.evidence.filter(x => x.quote).map((x, i) => (
+              <div key={i} style={{ padding: "10px 14px", marginBottom: 8, background: C.goldFaint, border: `1px solid ${C.border}`, borderRadius: 3 }}>
+                <div style={{ color: C.text, fontSize: 13, lineHeight: 1.6, fontStyle: "italic" }}>“{x.quote}”</div>
+                {x.created_at && (
+                  <div style={{ color: C.textMuted, fontSize: 11, marginTop: 4 }}>
+                    {new Date(x.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                  </div>
+                )}
+              </div>
+            ))
+          ) : (
+            <div style={{ color: C.textMuted, fontSize: 12, fontStyle: "italic" }}>No direct quote was recorded for this tension.</div>
+          )}
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            {evidence.status !== "confirmed" && (
+              <button onClick={() => handleReview("confirmed")} disabled={reviewing} style={{
+                flex: 1, padding: "8px 0", background: "transparent", border: `1px solid ${C.gold}`,
+                borderRadius: 3, color: C.gold, fontSize: 12, cursor: "pointer", fontFamily: "var(--font-sans)",
+              }}>This is a real tension</button>
+            )}
+            <button onClick={() => handleReview("rejected")} disabled={reviewing} style={{
+              flex: 1, padding: "8px 0", background: "transparent", border: `1px solid ${C.border}`,
+              borderRadius: 3, color: C.textMuted, fontSize: 12, cursor: "pointer", fontFamily: "var(--font-sans)",
+            }}>Not a real tension</button>
+          </div>
+        </div>
+      )}
 
       {/* Why it contradicts */}
       <div style={{ marginBottom: 20 }}>
