@@ -954,8 +954,8 @@ export default function App() {
             paddingTop: isMobile
               ? "env(safe-area-inset-top, 0px)"
               : 0,
-            borderBottom: "1px solid rgba(180,140,80,0.15)",
-            background: "rgba(12,11,9,0.7)",
+            borderBottom: isMobile ? "1px solid rgba(180,140,80,0.15)" : "none",
+            background: isMobile ? "rgba(12,11,9,0.7)" : "transparent",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -997,22 +997,27 @@ export default function App() {
               overflow: "hidden",
             }}
           >
-            <span style={{ color: "#c8a96e", display: "grid", placeItems: "center", flexShrink: 0 }}>
-              <Icon name={currentNav?.icon} size={18} />
-            </span>
+            {/* The page title shows on phones only; on desktop the sidebar already says where you are. */}
+            {isMobile && (
+              <>
+                <span style={{ color: "#c8a96e", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                  <Icon name={currentNav?.icon} size={18} />
+                </span>
 
-            <span
-              style={{
-                color: "#c8a96e",
-                fontSize: 15,
-                fontStyle: "italic",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {currentNav?.label}
-            </span>
+                <span
+                  style={{
+                    color: "#c8a96e",
+                    fontSize: 15,
+                    fontStyle: "italic",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {currentNav?.label}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Quick-nav pills */}
