@@ -7,6 +7,7 @@ import { useIsMobile } from "./hooks/useIsMobile";
 import SplitPane from "./components/SplitPane";
 import AccountMenu from "./components/AccountMenu";
 import { Tooltip } from "./components/ui/tooltip";
+import { TopbarSlotContext } from "./components/topbar-context";
 import { WORKSPACE_TABS, isAdminRole } from "./components/workspace-tabs";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
@@ -246,6 +247,7 @@ export default function App() {
   const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
+  const [topbarSlot, setTopbarSlot] = useState(null);
   const [peek, setPeek] = useState(null); // view id the hover-peek was opened on
   const peekTimer = useRef(null);
   const peekMenuOpen = useRef(false);
@@ -989,12 +991,13 @@ export default function App() {
           )}
 
           <div
+            ref={setTopbarSlot}
             style={{
               display: "flex",
               alignItems: "center",
               gap: 10,
               minWidth: 0,
-              overflow: "hidden",
+              overflow: isMobile ? "hidden" : "visible",
             }}
           >
             {/* The page title shows on phones only; on desktop the sidebar already says where you are. */}
@@ -1181,6 +1184,7 @@ export default function App() {
                 </div>
               }
             >
+              <TopbarSlotContext.Provider value={topbarSlot}>
               <ViewRouter
                 view={view}
                 teamOnly={teamOnly}
@@ -1202,6 +1206,7 @@ export default function App() {
                     setWorkspaces((prev) => (prev || []).filter((w) => w.id !== id)),
                 }}
               />
+              </TopbarSlotContext.Provider>
             </Suspense>
           </ErrorBoundary>
         </div>
