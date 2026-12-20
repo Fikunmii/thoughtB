@@ -1,0 +1,19 @@
+# Trust in AI-derived meaning
+
+## Entries
+
+- An entry's text MUST NOT be altered by any automated process after the user saves it.
+
+## Inferred relationships
+
+- A relationship between concepts that the AI inferred MUST be presented as unconfirmed until the user confirms it.
+- A relationship the user has rejected MUST NOT appear in any view, search count, chat answer or generated biography.
+- A rejected relationship MUST NOT reappear when later entries mention the same concepts.
+- A relationship shown to the user MUST be traceable to at least one entry that supports it, when such an entry exists.
+- A quote presented as evidence MUST appear verbatim in the entry it is attributed to.
+
+## Claims about the user
+
+- Chat answers and generated biographies MUST NOT state a claim about the user that the user's entries do not support.
+- Every citation MUST identify the specific entry it refers to.
+- The AI MUST NOT present a diagnosis, a clinical assessment or a prediction about the user's mental health.
