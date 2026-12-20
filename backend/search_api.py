@@ -142,7 +142,7 @@ def get_dashboard_data(user_id: str) -> dict:
         for label, cypher in [
             ("entries",       "MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid}) RETURN count(e) AS n"),
             ("concepts",      "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid}) RETURN count(c) AS n"),
-            ("contradictions","MATCH (a:Concept)-[r:CONTRADICTS]->(b:Concept) WHERE r.user_id = $uid AND NOT coalesce(r.resolved,false) AND a.label <> b.label RETURN count(r) AS n"),
+            ("contradictions","MATCH (a:Concept)-[r:CONTRADICTS]->(b:Concept) WHERE r.user_id = $uid AND NOT coalesce(r.resolved,false) AND a.label <> b.label AND coalesce(r.status,'unreviewed') <> 'rejected' RETURN count(r) AS n"),
             ("resolved",      "MATCH (:Concept)-[r:CONTRADICTS]-(:Concept) WHERE r.user_id = $uid AND r.resolved = true RETURN count(r) AS n"),
             ("influences",    "MATCH (p)-[:INTRODUCED|CATALYZED]->(:Concept) WHERE p.user_id = $uid RETURN count(DISTINCT p) AS n"),
         ]:
@@ -191,7 +191,7 @@ def get_dashboard_data(user_id: str) -> dict:
         # Contradictions
         contra = session.run("""
             MATCH (c1:Concept)-[r:CONTRADICTS]->(c2:Concept)
-            WHERE r.user_id = $uid AND r.resolved = false
+            WHERE r.user_id = $uid AND r.resolved = false AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN c1.label AS c1, c2.label AS c2, r.tension_score AS tension_score
             ORDER BY r.tension_score DESC LIMIT 5
         """, uid=user_id)
