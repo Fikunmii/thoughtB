@@ -4,13 +4,10 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+import RenameDialog from "@/components/RenameDialog";
 import { ChevronDown, Pencil, Trash2, Plus, Pin, Share2, Copy, Lock, Folder, Archive } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -324,37 +321,53 @@ export default function ChatPage({ onNavigate }) {
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
       {/* ── Conversation ─────────────────────────────────────────────────── */}
       <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <div style={{ minHeight: 58, padding: isMobile ? "10px 16px" : "12px 28px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(14,13,10,0.4)" }}>
+        <div style={{ minHeight: 58, padding: isMobile ? "8px 12px" : "10px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Conversation options" style={{ display: "inline-flex", alignItems: "center", gap: 8, maxWidth: "min(70vw, 520px)", padding: "7px 10px", border: `1px solid ${C.border}`, borderRadius: 7, background: "transparent", color: C.text, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessions.find((session) => session.id === activeId)?.title || "New conversation"}</span>
-                <ChevronDown size={15} color={C.textMuted} />
+              <button type="button" className="tb-title-trigger" aria-label="Conversation options">
+                <span>{sessions.find((session) => session.id === activeId)?.title || "New conversation"}</span>
+                <ChevronDown size={15} aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="w-72 max-h-[70vh] overflow-y-auto border border-[#393328] bg-[#191711] text-[#e8dcc8] shadow-xl">
-              <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={newChat}><Plus size={15} /> New conversation</DropdownMenuItem>
-              {sessions.length > 0 && <DropdownMenuSeparator className="bg-[#393328]" />}
-              {sessions.map((session) => <DropdownMenuItem key={session.id} className={`cursor-pointer focus:bg-[#302a20] focus:text-[#f1e5d1] ${session.id === activeId ? "text-[#c8a96e]" : ""}`} onSelect={() => openSession(session.id)}><span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>{session.id === activeId ? <span aria-hidden="true">✓</span> : null}</DropdownMenuItem>)}
+            <DropdownMenuContent align="start" sideOffset={8} className="tb-menu-surface w-72 max-h-[70vh] overflow-y-auto">
+              <DropdownMenuLabel className="tb-menu-head normal-case tracking-normal">
+                <div className="tb-menu-head-title">Conversations</div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator className="tb-menu-sep" />
+              <DropdownMenuItem className="tb-menu-row" onSelect={newChat}><Plus size={15} /> New conversation</DropdownMenuItem>
+              {sessions.length > 0 && <DropdownMenuSeparator className="tb-menu-sep" />}
+              {sessions.map((session) => (
+                <DropdownMenuItem
+                  key={session.id}
+                  className="tb-menu-row"
+                  style={session.id === activeId ? { color: C.gold } : undefined}
+                  onSelect={() => openSession(session.id)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{session.title || "Untitled conversation"}</span>
+                  {session.id === activeId ? <span aria-hidden="true">✓</span> : null}
+                </DropdownMenuItem>
+              ))}
               {activeId && <>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Pin size={15} /> Pin <span className="ml-auto text-xs text-[#8f8677]">P</span></DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer gap-2 focus:bg-[#302a20] focus:text-[#f1e5d1]" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <span className="ml-auto text-xs text-[#8f8677]">R</span></DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Share2 size={15} /> Share</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Copy size={15} /> Copy link</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Lock size={15} /> Lock</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Folder size={15} /> Move to project</DropdownMenuItem>
-                <DropdownMenuItem disabled className="gap-2 opacity-50"><Archive size={15} /> Archive <span className="ml-auto text-xs text-[#8f8677]">A</span></DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#393328]" />
-                <DropdownMenuItem className="cursor-pointer gap-2 text-red-400 focus:bg-red-950/40 focus:text-red-300" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-menu-sep" />
+                <DropdownMenuItem disabled className="tb-menu-row"><Pin size={15} /> Pin <DropdownMenuShortcut className="tb-menu-hint">P</DropdownMenuShortcut></DropdownMenuItem>
+                <DropdownMenuItem className="tb-menu-row" onSelect={() => { const session = sessions.find((item) => item.id === activeId); if (session) { setRenameTarget(session); setRenameTitle(session.title || ""); setRenameError(""); } }}><Pencil size={15} /> Rename <DropdownMenuShortcut className="tb-menu-hint">R</DropdownMenuShortcut></DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-menu-row"><Share2 size={15} /> Share</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-menu-row"><Copy size={15} /> Copy link</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-menu-row"><Lock size={15} /> Lock</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-menu-row"><Folder size={15} /> Move to project</DropdownMenuItem>
+                <DropdownMenuItem disabled className="tb-menu-row"><Archive size={15} /> Archive <DropdownMenuShortcut className="tb-menu-hint">A</DropdownMenuShortcut></DropdownMenuItem>
+                <DropdownMenuSeparator className="tb-menu-sep" />
+                <DropdownMenuItem className="tb-menu-row" variant="destructive" onSelect={() => removeSession(activeId)}><Trash2 size={15} /> Delete</DropdownMenuItem>
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
-          <button type="button" onClick={newChat} title="New conversation" aria-label="New conversation" style={{ display: "grid", placeItems: "center", width: 34, height: 34, border: `1px solid ${C.border}`, borderRadius: 7, background: C.goldFaint, color: C.gold, cursor: "pointer" }}><Plus size={17} /></button>
+          <Button type="button" variant="ghost" className="tb-ghost-action" onClick={newChat} title="New conversation" aria-label="New conversation">
+            <Plus aria-hidden="true" /><span className="tb-ghost-label">New chat</span>
+          </Button>
         </div>
         {quota?.remaining != null && quota.remaining > 0 && (
           <div style={{
-            padding: "8px 24px", borderBottom: `1px solid ${C.border}`,
+            padding: "0 28px 8px",
             color: C.textMuted, fontSize: 12,
             display: "flex", alignItems: "center", gap: 10,
           }}>
@@ -364,7 +377,7 @@ export default function ChatPage({ onNavigate }) {
 
         {quota?.remaining === 0 && (
           <div style={{
-            padding: "8px 24px", borderBottom: `1px solid ${C.border}`,
+            padding: "0 28px 8px",
             color: "#e07070", fontSize: 12,
             display: "flex", alignItems: "center", gap: 10,
           }}>
@@ -423,7 +436,7 @@ export default function ChatPage({ onNavigate }) {
         {quota?.remaining === 0 ? (
           <div style={{
             display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
-            padding: "18px 28px", borderTop: `1px solid ${C.border}`,
+            padding: "18px 28px",
           }}>
             <span style={{ color: C.textMuted, fontSize: 13 }}>
               {quota.trial_ended
@@ -439,7 +452,6 @@ export default function ChatPage({ onNavigate }) {
           <form className="chat-composer" onSubmit={handleSend} style={{
             display: "flex", width: "100%", boxSizing: "border-box",
             padding: isMobile ? "12px 14px" : "16px 28px",
-            borderTop: `1px solid ${C.border}`,
           }}>
             <div className="chat-composer-shell">
               <Textarea
@@ -475,7 +487,7 @@ export default function ChatPage({ onNavigate }) {
           </form>
         )}
       </main>
-      <Dialog
+      <RenameDialog
         open={!!renameTarget}
         onOpenChange={(open) => {
           if (!open && !renaming) {
@@ -483,37 +495,18 @@ export default function ChatPage({ onNavigate }) {
             setRenameError("");
           }
         }}
-      >
-        <DialogContent className="border-[#393328] bg-[#191711] text-[#e8dcc8] sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Rename conversation</DialogTitle>
-            <DialogDescription className="text-[#a69a85]">
-              Choose a clear name so you can find this conversation later.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={saveSessionRename} className="space-y-4">
-            <input
-              autoFocus
-              maxLength={80}
-              value={renameTitle}
-              onChange={(e) => setRenameTitle(e.target.value)}
-              placeholder="Conversation name"
-              aria-label="Conversation name"
-              className="h-10 w-full rounded-md border border-[#393328] bg-[#100f0c] px-3 text-sm text-[#e8dcc8] outline-none focus:border-[#c8a96e]"
-            />
-            {renameError && <p className="text-sm text-red-400">{renameError}</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={renaming}
-                onClick={() => setRenameTarget(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={renaming || !renameTitle.trim()}>
-                {renaming ? "Saving…" : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        title="Rename conversation"
+        description="Choose a clear name so you can find this conversation later."
+        label="Name"
+        inputLabel="Conversation name"
+        placeholder="Conversation name"
+        value={renameTitle}
+        onChange={setRenameTitle}
+        onSubmit={saveSessionRename}
+        onCancel={() => setRenameTarget(null)}
+        saving={renaming}
+        error={renameError}
+      />
     </div>
   );
 }

@@ -441,3 +441,17 @@ select:disabled {
   color: #e8dcc8; font-size: 14px;
 }
 .tb-dialog-input:focus-visible { border-color: rgba(200, 169, 110, 0.7); box-shadow: 0 0 0 3px rgba(200, 169, 110, 0.14); }
+
+/* Borderless page-title dropdown trigger (journal / chat headers) */
+.tb-title-trigger {
+  display: inline-flex; align-items: center; gap: 9px;
+  max-width: min(70vw, 520px); padding: 8px 12px;
+  border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: #e8dcc8;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.tb-title-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-title-trigger svg { flex-shrink: 0; color: rgba(232, 220, 200, 0.55); }
+.tb-title-trigger:hover, .tb-title-trigger[data-state="open"] { background: rgba(232, 220, 200, 0.055); }
+.tb-title-trigger:focus-visible { outline: 2px solid rgba(200, 169, 110, 0.6); outline-offset: 1px; }

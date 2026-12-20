@@ -9,16 +9,13 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
 import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import EntryRow from "./journal/EntryRow";
+import RenameDialog from "@/components/RenameDialog";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -1486,7 +1483,7 @@ export default function ThoughtBiography() {
         )}
       </div>
 
-      <Dialog
+      <RenameDialog
         open={!!renameTarget}
         onOpenChange={(open) => {
           if (!open && !renaming) {
@@ -1494,50 +1491,17 @@ export default function ThoughtBiography() {
             setRenameError("");
           }
         }}
-      >
-        <DialogContent className="tb-dialog-surface gap-5 p-6 sm:max-w-md">
-          <DialogHeader className="gap-1.5">
-            <DialogTitle className="text-lg font-medium leading-snug">Rename journal entry</DialogTitle>
-            <DialogDescription>
-              Give this entry a short title. Its original writing will remain unchanged.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={saveEntryRename} className="grid gap-5">
-            <div className="grid gap-2">
-              <div className="flex items-baseline justify-between text-[11px] tracking-wide" style={{ color: "rgba(200,169,110,0.55)" }}>
-                <label htmlFor="tb-rename-title" className="uppercase tracking-[0.1em]">Title</label>
-                <span aria-hidden="true">{renameTitle.length}/80</span>
-              </div>
-              <Input
-                id="tb-rename-title"
-                autoFocus
-                maxLength={80}
-                value={renameTitle}
-                onChange={(e) => setRenameTitle(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                placeholder="Entry title"
-                aria-label="Journal entry title"
-                className="tb-dialog-input px-3.5"
-              />
-              {renameError && <p className="text-sm" style={{ color: "#e07070" }}>{renameError}</p>}
-            </div>
-            <DialogFooter className="-mx-6 -mb-6 px-6 py-4">
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-9 px-4"
-                disabled={renaming}
-                onClick={() => setRenameTarget(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" className="h-9 px-4" disabled={renaming || !renameTitle.trim()}>
-                {renaming ? "Saving…" : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        title="Rename journal entry"
+        description="Give this entry a short title. Its original writing will remain unchanged."
+        inputLabel="Journal entry title"
+        placeholder="Entry title"
+        value={renameTitle}
+        onChange={setRenameTitle}
+        onSubmit={saveEntryRename}
+        onCancel={() => setRenameTarget(null)}
+        saving={renaming}
+        error={renameError}
+      />
 
       <AlertDialog
         open={!!deleteTarget}
