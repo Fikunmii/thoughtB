@@ -81,6 +81,8 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   button, a[role="button"], input[type="button"], input[type="submit"] {
     min-height: var(--tb-touch-min) !important;
   }
+  /* Icon-only buttons are pills/circles: keep them square at the touch minimum so they never turn oval. */
+  button[data-size^="icon"] { min-width: var(--tb-touch-min); }
   input, select, textarea {
     font-size: max(16px, 1em) !important; /* prevents iOS Safari auto-zoom on focus; inline styles set smaller px values so this needs !important, scoped to mobile only */
   }
