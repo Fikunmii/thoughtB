@@ -24,6 +24,8 @@ function SectionLabel({ children }) {
   );
 }
 
+const SETTINGS_VIEW_IDS = ["settings", "billing", "import", "export", "share", "digest", "email"];
+
 function Item({ icon, label, hint, active, danger, onClick }) {
   return (
     <button
@@ -177,15 +179,6 @@ export default function AccountMenu({
   const billingLabel =
     ownPlan === "professional" || ownPlan === "team" ? "Billing & plan" : "Upgrade plan";
 
-  const settingsItems = [
-    { id: "billing", icon: billingLabel === "Upgrade plan" ? "upgrade" : "billing", label: billingLabel },
-    { id: "share", icon: "share", label: "Shared access" },
-    { id: "export", icon: "export", label: "Export" },
-    { id: "import", icon: "import", label: "Import data" },
-    { id: "digest", icon: "digest", label: "Weekly digest" },
-    { id: "email", icon: "email", label: "Email capture" },
-  ];
-
   const wsItems = WORKSPACE_TABS.filter((t) => !t.adminOnly || isAdminRole(wsRole));
   const inWorkspaceView = activeView === "team";
 
@@ -327,15 +320,20 @@ export default function AccountMenu({
               <>
                 <Divider />
                 <SectionLabel>Settings</SectionLabel>
-                {settingsItems.map((s) => (
+                {billingLabel === "Upgrade plan" && (
                   <Item
-                    key={s.id}
-                    icon={s.icon}
-                    label={s.label}
-                    active={activeView === s.id}
-                    onClick={act(() => onOpenView(s.id))}
+                    icon="upgrade"
+                    label="Upgrade plan"
+                    active={activeView === "billing"}
+                    onClick={act(() => onOpenView("billing"))}
                   />
-                ))}
+                )}
+                <Item
+                  icon="settings"
+                  label="Settings"
+                  active={SETTINGS_VIEW_IDS.includes(activeView) && !(billingLabel === "Upgrade plan" && activeView === "billing")}
+                  onClick={act(() => onOpenView("settings"))}
+                />
               </>
             )}
 

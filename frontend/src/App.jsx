@@ -30,6 +30,8 @@ const ImportHistory = lazy(() => import("./pages/ImportHistory"));
 const EmailCapture = lazy(() => import("./pages/EmailCapture"));
 
 const Billing = lazy(() => import("./pages/Billing"));
+const Settings = lazy(() => import("./pages/Settings"));
+const SETTINGS_IDS = ["settings", "billing", "import", "export", "share", "digest", "email"];
 const TeamWorkspace = lazy(() => import("./pages/TeamWorkspace"));
 
 const ChatPage = lazy(() => import("./pages/ChatPage"));
@@ -106,6 +108,7 @@ const NAV = [
   { id: "export", label: "Export", icon: "export", shortcut: "E", group: "account" },
   { id: "share", label: "Shared Access", icon: "share", shortcut: null, group: "account" },
   { id: "email", label: "Email Capture", icon: "email", shortcut: null, group: "account" },
+  { id: "settings", label: "Settings", icon: "settings", shortcut: null, group: "account" },
   { id: "team", label: "Workspace", icon: "team", shortcut: null, group: "account" },
   { id: "digest", label: "Weekly Digest", icon: "digest", shortcut: null, group: "account" },
   { id: "import", label: "Import Data", icon: "import", shortcut: null, group: "account" },
@@ -139,8 +142,12 @@ function teamTabFromPath() {
 
 // ── View router ────────────────────────────────────────────────────────────────
 
-function ViewRouter({ view, user, onNavigate, team }) {
+function ViewRouter({ view, user, onNavigate, team, teamOnly }) {
   const props = { user, onNavigate };
+
+  if (SETTINGS_IDS.includes(view)) {
+    return <Settings section={view} teamOnly={teamOnly} {...props} />;
+  }
 
   switch (view) {
     case "home":
@@ -175,24 +182,6 @@ function ViewRouter({ view, user, onNavigate, team }) {
 
     case "reminders":
       return <Reminders {...props} />;
-
-    case "export":
-      return <Export {...props} />;
-
-    case "share":
-      return <TherapistMode {...props} />;
-
-    case "digest":
-      return <DigestSettings {...props} />;
-
-    case "import":
-      return <ImportHistory {...props} />;
-
-    case "email":
-      return <EmailCapture {...props} />;
-
-    case "billing":
-      return <Billing {...props} />;
 
     case "team":
       return <TeamWorkspace {...props} {...team} />;
@@ -473,7 +462,7 @@ export default function App() {
   // Invited members with no plan of their own only see the team workspace.
   // Past subscribers (trial_eligible false) keep read access to their journal.
   const teamOnly = !!(sub?.team_member && !sub.subscribed && sub.trial_eligible !== false);
-  const allowed = (id) => !teamOnly || id === "team" || id === "billing";
+  const allowed = (id) => !teamOnly || id === "team" || id === "billing" || id === "settings";
   const view = allowed(activeView) ? activeView : "team";
   const activeWs = (workspaces || []).find(
     (w) => w.id === effectiveActiveWsId
@@ -501,7 +490,9 @@ export default function App() {
   const currentNav =
     view === "team" && activeWs
       ? { icon: "workspace", label: activeWs.name }
-      : NAV.find((n) => n.id === view);
+      : SETTINGS_IDS.includes(view)
+        ? NAV.find((n) => n.id === "settings")
+        : NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
   const sidebarCollapsed = isMobile ? false : collapsed;
@@ -1106,6 +1097,7 @@ export default function App() {
             >
               <ViewRouter
                 view={view}
+                teamOnly={teamOnly}
                 user={user}
                 onNavigate={navigate}
                 team={{

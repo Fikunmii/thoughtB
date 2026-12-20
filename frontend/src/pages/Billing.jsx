@@ -77,7 +77,7 @@ export default function Billing() {
   const trialEligible = status?.trial_eligible !== false;   // one trial per account
 
   return (
-    <div style={{ minHeight: "100dvh", background: C.bg, padding: "clamp(24px,6vw,40px) clamp(14px,4vw,24px)", fontFamily: "var(--font-sans)" }}>
+    <div style={{ minHeight: "100%", background: C.bg, padding: "clamp(24px,6vw,40px) clamp(14px,4vw,24px)", fontFamily: "var(--font-sans)" }}>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
         {paymentFailed && (
           <div style={{
