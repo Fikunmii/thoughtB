@@ -6,6 +6,7 @@ import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
 import SplitPane from "./components/SplitPane";
 import AccountMenu from "./components/AccountMenu";
+import { Tooltip } from "./components/ui/tooltip";
 import { WORKSPACE_TABS, isAdminRole } from "./components/workspace-tabs";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ const APP_SHELL_STYLES = `
     background: rgba(200,169,110,0.065) !important;
     color: rgba(232,220,200,0.88) !important;
   }
-  .tb-menu-item { outline: none; transition: background 120ms ease, color 120ms ease; }
+  .tb-menu-item { outline: none; border-radius: 8px !important; transition: background 120ms ease, color 120ms ease; }
   .tb-menu-item:hover:not([data-active="true"]), .tb-menu-item:focus-visible { background: rgba(200,169,110,0.08) !important; color: rgba(232,220,200,0.92) !important; }
   .tb-account-trigger { outline: none; }
   .tb-account-trigger:hover { background: rgba(200,169,110,0.06) !important; }
@@ -602,13 +603,15 @@ export default function App() {
             </div>
           )}
 
+          <Tooltip label={isMobile ? "Close menu" : collapsed ? "Open sidebar" : "Close sidebar"} shortcut={isMobile ? undefined : "["}>
           <button
+            type="button"
+            aria-label={isMobile ? "Close menu" : collapsed ? "Open sidebar" : "Close sidebar"}
             onClick={() =>
               isMobile
                 ? setDrawerOpen(false)
                 : toggleSidebar()
             }
-            title={isMobile ? "Close menu" : "[ to toggle"}
             style={{
               background: "none",
               border: "none",
@@ -623,6 +626,7 @@ export default function App() {
           >
             <Icon name={isMobile ? "close" : collapsed ? "sidebar-open" : "sidebar-close"} size={isMobile ? 22 : 18} />
           </button>
+          </Tooltip>
         </div>
 
         {/* Nav groups */}
@@ -832,7 +836,7 @@ export default function App() {
             workspaces={workspaces}
             activeWorkspaceId={activeWs?.id}
             activeView={view}
-            workspaceTab={teamTab}
+           
             teamOnly={teamOnly}
             collapsed={sidebarCollapsed}
             onOpenView={navigate}
