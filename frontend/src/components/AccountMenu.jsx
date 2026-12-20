@@ -85,11 +85,15 @@ export default function AccountMenu({
   onSelectWorkspace,
   onCreateWorkspace,
   onLogout,
+  onOpenChange,
 }) {
   const [menuState, setMenuState] = useState("closed");
   const [pos, setPos] = useState(null);
   const closeTimerRef = useRef(null);
   const open = menuState === "open";
+  useEffect(() => {
+    onOpenChange?.(menuState !== "closed");
+  }, [menuState]); // eslint-disable-line react-hooks/exhaustive-deps
   const mounted = menuState !== "closed";
   const openMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("open"); };
   const closeMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("closing"); closeTimerRef.current = window.setTimeout(() => setMenuState("closed"), 160); };

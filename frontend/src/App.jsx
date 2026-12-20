@@ -246,6 +246,9 @@ export default function App() {
   const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
+  const [peek, setPeek] = useState(null); // view id the hover-peek was opened on
+  const peekTimer = useRef(null);
+  const peekMenuOpen = useRef(false);
   const toggleSidebar = () => {
     const panel = sidebarRef.current;
     if (!panel) return;
@@ -496,47 +499,21 @@ export default function App() {
         : NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
-  const sidebarCollapsed = isMobile ? false : collapsed;
+  const sidebarCollapsed = false; // the old icon rail is gone: the sidebar is either open or fully hidden
 
-  return (
-    <div
-      style={{
-        display: "flex",
-        height: "100dvh",
-        width: "100vw",
-        background: "#0f0e0b",
-        overflow: "hidden",
-        fontFamily: "var(--font-sans)",
-        color: "#e8dcc8",
-      }}
-    >
-      {/* ── Mobile drawer backdrop ─────────────────────────────────────────── */}
+  const openPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(view);
+  };
+  const schedulePeekClose = () => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => {
+      if (!peekMenuOpen.current) setPeek(null);
+    }, 200);
+  };
+  const showPeek = !isMobile && collapsed && peek === view;
 
-      {isMobile && drawerOpen && (
-        <div
-          className="tb-drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.55)",
-            zIndex: 190,
-          }}
-        />
-      )}
-
-      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
-
-      <SplitPane
-        id="app"
-        disabled={isMobile}
-        defaultSize={220}
-        minSize={180}
-        maxSize={360}
-        collapsedSize={56}
-        panelRef={sidebarRef}
-        onCollapsedChange={setCollapsed}
-        left={
+  const sidebarEl = (
 
       <div
         className="tb-sidebar-shell"
@@ -610,7 +587,7 @@ export default function App() {
             onClick={() =>
               isMobile
                 ? setDrawerOpen(false)
-                : toggleSidebar()
+                : (toggleSidebar(), setPeek(null))
             }
             style={{
               background: "none",
@@ -847,11 +824,110 @@ export default function App() {
               openWorkspace("overview");
             }}
             onLogout={handleLogout}
+            onOpenChange={(isOpen) => {
+              const wasOpen = peekMenuOpen.current;
+              peekMenuOpen.current = isOpen;
+              if (wasOpen && !isOpen) schedulePeekClose();
+            }}
           />
         </div>
       </div>
+  );
 
-        }
+  return (
+    <div
+      style={{
+        display: "flex",
+        height: "100dvh",
+        width: "100vw",
+        background: "#0f0e0b",
+        overflow: "hidden",
+        fontFamily: "var(--font-sans)",
+        color: "#e8dcc8",
+      }}
+    >
+      {/* ── Mobile drawer backdrop ─────────────────────────────────────────── */}
+
+      {isMobile && drawerOpen && (
+        <div
+          className="tb-drawer-backdrop"
+          onClick={() => setDrawerOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.55)",
+            zIndex: 190,
+          }}
+        />
+      )}
+
+      {/* ── Hidden sidebar: icon at top-left, hover to peek, click to open ───── */}
+
+      {!isMobile && collapsed && (
+        <>
+          {!showPeek && (
+            <button
+              type="button"
+              aria-label="Open sidebar"
+              className="tb-shell-control"
+              onClick={() => {
+                toggleSidebar();
+                setPeek(null);
+              }}
+              onPointerEnter={(e) => e.pointerType === "mouse" && openPeek()}
+              onPointerLeave={schedulePeekClose}
+              style={{
+                position: "fixed",
+                top: 8,
+                left: 12,
+                zIndex: 210,
+                width: 36,
+                height: 36,
+                display: "grid",
+                placeItems: "center",
+                background: "none",
+                border: "none",
+                borderRadius: 8,
+                color: "rgba(200,169,110,0.7)",
+                cursor: "pointer",
+              }}
+            >
+              <Icon name="sidebar-open" size={18} />
+            </button>
+          )}
+          {showPeek && (
+            <div
+              onPointerEnter={() => window.clearTimeout(peekTimer.current)}
+              onPointerLeave={schedulePeekClose}
+              style={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: 260,
+                zIndex: 205,
+                boxShadow: "12px 0 40px rgba(0,0,0,0.55)",
+                animation: "tb-drawer-fade 160ms ease both",
+              }}
+            >
+              {sidebarEl}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
+
+      <SplitPane
+        id="app-v2"
+        disabled={isMobile}
+        defaultSize={220}
+        minSize={180}
+        maxSize={360}
+        collapsedSize={0}
+        panelRef={sidebarRef}
+        onCollapsedChange={setCollapsed}
+        left={collapsed && !isMobile ? null : sidebarEl}
       >
       {/* ── Main content area ──────────────────────────────────────────────── */}
 
@@ -874,6 +950,7 @@ export default function App() {
               : 52,
             flexShrink: 0,
             padding: isMobile ? "0 10px" : "0 28px",
+            paddingLeft: !isMobile && collapsed ? 64 : undefined,
             paddingTop: isMobile
               ? "env(safe-area-inset-top, 0px)"
               : 0,
