@@ -370,7 +370,7 @@ def view_shared_graph(share_token: str):
             MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid})
             WHERE c.is_core = true OR c.frequency >= 3
             RETURN c.label AS label, coalesce(c.frequency, 0) AS frequency,
-                   coalesce(c.stability_score, 0.0) AS stability
+                   c.stability_score AS stability
             ORDER BY c.frequency DESC LIMIT 20
         """, uid=uid)]
 

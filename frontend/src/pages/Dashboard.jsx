@@ -141,7 +141,7 @@ function ContraRow({ c1, c2, tension_score }) {
 
 // ── Concept drift pill ───────────────────────────────────────────────────────
 function DriftPill({ label, stability }) {
-  const stable = (stability || 1) > 0.7;
+  const stable = (stability ?? 1) > 0.7;
   return (
     <div style={{
       display: "inline-flex", alignItems: "center", gap: 6,

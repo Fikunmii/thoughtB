@@ -802,27 +802,16 @@ def get_concept_drift(
         points = [p for p in (result["raw_points"] or []) if p and p.get("date")]
         points.sort(key=lambda p: p["date"])
 
-        stability = concept.get("stability_score")
-        stability = 1.0 if stability is None else stability
-        if stability >= 0.75:
-            direction = "stable"
-        elif stability >= 0.45:
-            direction = "shifting"
-        else:
-            direction = "transforming"
-
-        narratives = {
-            "stable": f"Your framing of {label} has been remarkably consistent across your entries.",
-            "shifting": f"Your understanding of {label} has been moving in one direction across your entries.",
-            "transforming": f"{label} has undergone a significant reframing across your entries.",
-        }
+        direction = concept.get("drift_direction") or "unassessed"
+        narrative = concept.get("drift_narrative") or (
+            "Not assessed yet. Drift is judged once a concept appears in at least 3 entries.")
 
     return {
         "concept": label,
         "points": points,
         "overall_direction": direction,
-        "narrative": narratives[direction],
-        "inflection_points": [],
+        "narrative": narrative,
+        "inflection_points": json.loads(concept.get("drift_inflections") or "[]"),
     }
 
 
@@ -1208,7 +1197,6 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     c.first_seen      = datetime($when),
                     c.last_seen       = datetime($when),
                     c.frequency       = 1,
-                    c.stability_score = 1.0,
                     c.is_core         = false,
                     c.user_id         = $uid
                 ON MATCH SET
@@ -1296,6 +1284,14 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     WITH src
                     SET src.influence_weight = coalesce(src.influence_weight, 0.0) + 0.1
                 """, title=title, label=clabel, uid=user_id, eid=entry_id, when=when)
+
+        # Drift (non-fatal)
+        try:
+            from drift import update_drift
+            update_drift(driver, claude, user_id,
+                         [c.get("label", "").strip() for c in extraction.get("concepts", [])])
+        except Exception as e:
+            print(f"[drift] skipped for entry {entry_id}: {e}")
 
         # Life context
         if extraction.get("life_context_hint"):

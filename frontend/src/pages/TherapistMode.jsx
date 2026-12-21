@@ -270,7 +270,7 @@ export function SharedGraphViewer({ shareToken }) {
             }}>
               <div style={{ color: C.gold, fontSize: 14 }}>{c.label}</div>
               <div style={{ color: C.textMuted, fontSize: 11, marginTop: 2 }}>
-                stability {Math.round(c.stability * 100)}% · freq {c.frequency}
+                {c.stability != null && `stability ${Math.round(c.stability * 100)}% · `}freq {c.frequency}
               </div>
             </div>
           ))}
