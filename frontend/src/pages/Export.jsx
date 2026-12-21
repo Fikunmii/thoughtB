@@ -126,12 +126,7 @@ export default function Export() {
 
       setLastExport({ format, time: new Date().toLocaleTimeString(), size: data.size_hint });
     } catch {
-      // Demo mode
-      setError("Backend offline — connect the server to export your real data.");
-      if (format === "markdown") {
-        downloadBlob(DEMO_MARKDOWN, `thought-biography-demo-${now()}.md`, "text/markdown");
-        setLastExport({ format, time: new Date().toLocaleTimeString(), size: "demo" });
-      }
+      setError("Couldn't export your data. Check your connection and try again.");
     } finally {
       setLoadingFormat(null);
     }
@@ -216,28 +211,3 @@ export default function Export() {
     </div>
   );
 }
-
-const DEMO_MARKDOWN = `# Thought Biography — Export
-*Generated ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}*
-
----
-
-## March 15, 2024
-**Tone:** searching | **Concepts:** Freedom, Belonging, Identity
-
-I keep returning to the question of whether freedom is something you move toward or away from. 
-The word carries so much weight when I write it now — heavier than it did five years ago, 
-when I thought of it as simply the absence of obligation.
-
----
-
-## January 22, 2024
-**Tone:** resolved | **Concepts:** Ambition, Success, Work
-
-Success used to mean being seen. Now I'm not sure it means anything I can point to. 
-There's something relieving about that uncertainty, and something terrifying.
-
----
-
-*This is a demo export. Connect the backend to export your real data.*
-`;
