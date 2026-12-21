@@ -20,7 +20,7 @@ const C = {
   text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
   border: "rgba(180,140,80,0.18)", surface: "rgba(22,20,15,0.98)",
   nodeTypes: { Concept: "#c8a96e", Person: "#c8908a", Source: "#8ab8d0", LifeContext: "#90c890" },
-  edgeTypes: { REINFORCES: "rgba(120,180,120,0.5)", CONTRADICTS: "rgba(180,100,100,0.5)", EVOLVED_INTO: "rgba(200,169,110,0.5)", INTRODUCED: "rgba(138,184,208,0.5)" },
+  edgeTypes: { REINFORCES: "rgba(120,180,120,0.5)", CONTRADICTS: "rgba(180,100,100,0.5)", EVOLVED_INTO: "rgba(200,169,110,0.5)", INTRODUCED: "rgba(138,184,208,0.5)", CATALYZED: "rgba(138,184,208,0.5)" },
 };
 
 const css = `
@@ -82,9 +82,10 @@ export default function TemporalPlayback() {
 
     const activeNodes = allData.nodes.filter(n => n.first_seen <= cutoff);
     const activeNodeIds = new Set(activeNodes.map(n => n.id));
-    const activeEdges   = allData.edges.filter(e =>
-      e.first_observed <= cutoff && activeNodeIds.has(e.source) && activeNodeIds.has(e.target)
-    );
+    // Copies: d3 forceLink replaces source/target ids with node objects.
+    const activeEdges   = allData.edges
+      .filter(e => e.first_observed <= cutoff && activeNodeIds.has(e.source) && activeNodeIds.has(e.target))
+      .map(e => ({ ...e }));
     return { nodes: activeNodes, edges: activeEdges };
   }, [allData]);
 

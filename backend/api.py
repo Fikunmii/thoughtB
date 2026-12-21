@@ -991,26 +991,26 @@ def get_temporal_data(current_user: dict = Depends(get_current_user)):
     uid = current_user["user_id"]
     with driver.session() as s:
         nodes_r = s.run("""
-            MATCH (n)-[:BELONGS_TO]->(:User {id: $uid})
+            MATCH (n {user_id: $uid})
             WHERE n:Concept OR n:Person OR n:Source
             RETURN
                 n.id       AS id,
                 coalesce(n.label, n.name, n.title) AS label,
                 labels(n)[0] AS type,
                 coalesce(n.frequency, 1) AS frequency,
-                toString(coalesce(n.first_seen, n.first_mentioned, datetime())) AS first_seen
+                toString(coalesce(n.first_seen, n.first_mentioned, n.consumed_at, datetime())) AS first_seen
         """, uid=uid)
         nodes = [dict(r) for r in nodes_r]
 
         edges_r = s.run("""
             MATCH (a)-[r]->(b)
             WHERE r.user_id = $uid
-              AND type(r) IN ['REINFORCES','CONTRADICTS','EVOLVED_INTO','INTRODUCED']
+              AND type(r) IN ['REINFORCES','CONTRADICTS','EVOLVED_INTO','INTRODUCED','CATALYZED']
               AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN
                 a.id AS source, b.id AS target,
                 type(r) AS type,
-                toString(coalesce(r.first_observed, datetime())) AS first_observed
+                toString(coalesce(r.first_observed, r.at, datetime())) AS first_observed
         """, uid=uid)
         edges = [dict(r) for r in edges_r]
 
