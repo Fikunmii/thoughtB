@@ -862,7 +862,7 @@ def get_concept(
         # Connected concepts (same edge types and filters as /graph)
         related_r = s.run("""
             MATCH (c:Concept {label: $label, user_id: $uid})-[r:REINFORCES|CONTRADICTS|EVOLVED_INTO]-(other:Concept {user_id: $uid})
-            WHERE NOT coalesce(r.resolved, false) AND other.label <> c.label
+            WHERE NOT coalesce(r.resolved, false) AND other.label <> c.label AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN other.label AS label, type(r) AS relationship,
                    coalesce(r.strength, r.tension_score, r.shift_magnitude, r.weight, 1.0) AS weight
             ORDER BY weight DESC
@@ -1006,6 +1006,7 @@ def get_temporal_data(current_user: dict = Depends(get_current_user)):
             MATCH (a)-[r]->(b)
             WHERE r.user_id = $uid
               AND type(r) IN ['REINFORCES','CONTRADICTS','EVOLVED_INTO','INTRODUCED']
+              AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN
                 a.id AS source, b.id AS target,
                 type(r) AS type,
