@@ -284,7 +284,8 @@ export default function ThoughtGraph({ onNavigate }) {
     svg.selectAll("*").remove();
 
     // Filter edges
-    let edges = graphData.edges || [];
+    // Copies: d3 forceLink replaces source/target ids with node objects.
+    let edges = (graphData.edges || []).map(e => ({ ...e }));
     if (filterType !== "all") {
       edges = edges.filter(e => e.type.toLowerCase().includes(filterType));
     }
