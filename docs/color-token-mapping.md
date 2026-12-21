@@ -62,12 +62,13 @@ State colors are for status only. Gold marks action and selection, not state.
 
 | Utility | Value | Use |
 | --- | --- | --- |
-| `shadow-card` | `0 2px 8px` black 35% | Hover on interactive cards |
-| `shadow-elevated` | `0 3px 12px` black 45% | Raised panels |
-| `shadow-popover` | `0 8px 30px` black 55% | Menus and popovers |
-| `shadow-modal` | `0 20px 60px` black 65% | Dialogs |
-| `rounded-xs` | 4px | Badges, dense controls |
-| `rounded-sm` / `md` / `lg` / `xl` | 6 / 8 / 10 / 14px | Scale from `--radius` (0.625rem) |
+| `shadow-card` | `0 2px 8px` black 28% | Hover on interactive cards |
+| `shadow-elevated` | `0 3px 12px` black 40% | Raised panels |
+| `shadow-popover` | `0 8px 30px` black 45% | Menus and popovers |
+| `shadow-modal` | `0 20px 60px` black 60% | Dialogs |
+| `rounded-xs` | 6px | Badges, dense controls |
+| `rounded-sm` / `md` / `lg` | 12 / 18 / 24px | Nested surfaces drop one step |
+| `rounded-input` / `overlay` / `modal` | 12 / 18 / 24px | Inputs, popovers and menus, dialogs |
 | `rounded-composer` | 28px | The writing surface only |
 | `rounded-full` | 999px | Buttons, avatars, pills (see DESIGN.md) |
 

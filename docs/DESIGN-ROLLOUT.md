@@ -34,7 +34,7 @@ Use primitives from `frontend/src/components/ui/` and semantic tokens. Do not ad
 | Need | Use |
 | --- | --- |
 | Button | `<Button>`; one `default` per view; same size per zone; icon-only needs `aria-label`; `type="button"` unless it submits. Never set a radius on it. |
-| Static label or state tag | `<Badge variant="secondary\|outline\|success\|info\|warning\|destructive">` (6px corners, never looks like a button) |
+| Static label or state tag | `<Badge variant="default\|outline\|primary\|success\|info\|warning\|destructive">` (6px corners, never looks like a button) |
 | Object boundary (entry, tension, decision) | `<Card>` (18px). Never nest. Lists are divided rows, not card grids. |
 | Text field | `<Input>` / `<Textarea>` (12px, h-9) |
 | Menu / popover | `DropdownMenu` / `Popover` (18px, `shadow-popover`) |

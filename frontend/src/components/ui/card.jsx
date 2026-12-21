@@ -7,7 +7,7 @@ function Card({ className, interactive = false, ...props }) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground",
+        "flex flex-col gap-4 rounded-md border border-border bg-card p-6 text-card-foreground",
         interactive && "transition-shadow hover:shadow-card",
         className
       )}
