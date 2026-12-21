@@ -85,7 +85,7 @@ def generate_prompts(user_id: str, force: bool = False) -> list[dict]:
         # Gather signals from the graph
         contradictions = list(session.run("""
             MATCH (c1:Concept)-[r:CONTRADICTS]->(c2:Concept)
-            WHERE r.user_id = $uid AND r.resolved = false
+            WHERE r.user_id = $uid AND r.resolved = false AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN c1.label AS c1, c2.label AS c2, r.tension_score AS score
             ORDER BY r.tension_score DESC LIMIT 3
         """, uid=user_id))
@@ -172,7 +172,7 @@ def build_digest(user_id: str) -> dict:
 
         open_tensions = session.run("""
             MATCH (:Concept)-[r:CONTRADICTS]->(:Concept)
-            WHERE r.user_id = $uid AND r.resolved = false
+            WHERE r.user_id = $uid AND r.resolved = false AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN count(r) AS n
         """, uid=user_id).single()["n"]
 
@@ -376,7 +376,7 @@ def view_shared_graph(share_token: str):
 
         contradictions = [dict(r) for r in session.run("""
             MATCH (c1:Concept)-[r:CONTRADICTS]->(c2:Concept)
-            WHERE r.user_id = $uid AND coalesce(r.resolved, false) = false AND c1.label <> c2.label
+            WHERE r.user_id = $uid AND coalesce(r.resolved, false) = false AND c1.label <> c2.label AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN c1.label AS c1, c2.label AS c2, coalesce(r.tension_score, 0.0) AS tension_score
             ORDER BY r.tension_score DESC LIMIT 5
         """, uid=uid)]
