@@ -7,21 +7,21 @@ import { useIsMobile } from "../hooks/useIsMobile";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  bg: "#0f0e0b",
-  gold: "#c8a96e",
-  goldFaint: "rgba(200,169,110,0.12)",
-  goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
-  border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
+  bg: "var(--background)",
+  gold: "var(--primary)",
+  goldFaint: "color-mix(in srgb, var(--primary) 12%, transparent)",
+  goldMuted: "var(--muted-foreground)",
+  text: "var(--foreground)",
+  textMuted: "var(--muted-foreground)",
+  border: "var(--border)",
+  surface: "var(--card)",
 };
 
 const css = `
   @keyframes dash-fade { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
-  @keyframes dash-glow { 0%,100% { box-shadow: 0 0 0 rgba(200,169,110,0); } 50% { box-shadow: 0 0 24px rgba(200,169,110,0.08); } }
-  .dash-card:hover { border-color: rgba(180,140,80,0.35) !important; background: rgba(26,23,17,0.98) !important; }
-  .dash-entry:hover { background: rgba(180,140,80,0.06) !important; }
+  @keyframes dash-glow { 0%,100% { box-shadow: 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); } 50% { box-shadow: 0 0 24px color-mix(in srgb, var(--primary) 8%, transparent); } }
+  .dash-card:hover { border-color: color-mix(in srgb, var(--primary) 35%, transparent) !important; background: var(--popover) !important; }
+  .dash-entry:hover { background: color-mix(in srgb, var(--primary) 6%, transparent) !important; }
 
   .dash-card {
     border-radius: 10px !important;
@@ -35,7 +35,7 @@ const css = `
     border-radius: 10px !important;
     transition: border-color 180ms ease, background 180ms ease;
   }
-  .dash-section:hover { border-color: rgba(180,140,80,0.28) !important; }
+  .dash-section:hover { border-color: color-mix(in srgb, var(--primary) 28%, transparent) !important; }
   .dash-section__header { min-height: 54px; gap: 12px; flex-wrap: wrap; }
   .dash-section__body { padding: 18px 20px !important; }
   .dash-main-grid { align-items: start; }
@@ -93,7 +93,7 @@ function QuestionCard({ question, entry_date, concept }) {
   return (
     <div className="dash-question" style={{
       padding: "14px 16px",
-      background: "rgba(180,140,80,0.04)",
+      background: "color-mix(in srgb, var(--primary) 4%, transparent)",
       border: `1px solid ${C.border}`,
       borderLeft: `3px solid ${C.gold}`,
       borderRadius: 3,
@@ -126,11 +126,11 @@ function ContraRow({ c1, c2, tension_score }) {
       </div>
       <div style={{
         width: 80, height: 4,
-        background: "rgba(180,140,80,0.15)", borderRadius: 2, overflow: "hidden",
+        background: "color-mix(in srgb, var(--primary) 15%, transparent)", borderRadius: 2, overflow: "hidden",
       }}>
         <div style={{
           height: "100%", width: `${pct}%`,
-          background: pct > 70 ? "#e07070" : pct > 40 ? "#c8a96e" : "#7ab87a",
+          background: pct > 70 ? "var(--destructive)" : pct > 40 ? "var(--primary)" : "var(--success)",
           borderRadius: 2, transition: "width 0.8s ease",
         }} />
       </div>
@@ -146,10 +146,10 @@ function DriftPill({ label, stability }) {
     <div style={{
       display: "inline-flex", alignItems: "center", gap: 6,
       padding: "5px 12px",
-      background: stable ? "rgba(120,180,120,0.08)" : "rgba(180,140,80,0.1)",
-      border: `1px solid ${stable ? "rgba(120,180,120,0.25)" : "rgba(180,140,80,0.3)"}`,
+      background: stable ? "color-mix(in srgb, var(--success) 8%, transparent)" : "color-mix(in srgb, var(--primary) 10%, transparent)",
+      border: `1px solid ${stable ? "color-mix(in srgb, var(--success) 25%, transparent)" : "color-mix(in srgb, var(--primary) 30%, transparent)"}`,
       borderRadius: 12, fontSize: 12,
-      color: stable ? "#8aba8a" : C.gold,
+      color: stable ? "var(--success)" : C.gold,
       marginRight: 6, marginBottom: 6,
     }}>
       <span style={{ fontSize: 8 }}>{stable ? "●" : "◉"}</span>
@@ -265,7 +265,7 @@ export default function Dashboard({ onNavigate, user }) {
                   {d.latest_entry.concepts?.map(c => (
                     <span key={c} style={{
                       padding: "3px 10px",
-                      background: "rgba(180,140,80,0.1)",
+                      background: "color-mix(in srgb, var(--primary) 10%, transparent)",
                       border: `1px solid ${C.border}`,
                       borderRadius: 10, fontSize: 11, color: C.gold,
                     }}>{c}</span>
@@ -316,9 +316,9 @@ export default function Dashboard({ onNavigate, user }) {
             <Section title="Today's reflection">
               <div className="dash-prompt" style={{
                 padding: "14px 16px",
-                background: "rgba(180,140,80,0.05)",
+                background: "color-mix(in srgb, var(--primary) 5%, transparent)",
                 border: `1px solid ${C.border}`,
-                borderLeft: `3px solid rgba(180,140,80,0.6)`,
+                borderLeft: `3px solid color-mix(in srgb, var(--primary) 60%, transparent)`,
                 borderRadius: 3,
                 color: C.text, fontSize: 14, lineHeight: 1.7, fontStyle: "italic",
               }}>
