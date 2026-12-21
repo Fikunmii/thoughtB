@@ -248,72 +248,6 @@ def filter_duplicates(sessions: list[dict], user_id: str) -> list[dict]:
     return new_sessions
 
 
-# ── Concept extraction (reuses same Claude pipeline as typed entries) ─────────
-
-def extract_concepts_from_session(text: str, date: str) -> dict:
-    """
-    Run Claude concept extraction on one session transcript.
-    Returns structured concept data identical to what a typed entry produces.
-    """
-    prompt = f"""You are analysing a journal entry or spoken transcript to extract its core concepts.
-
-Date: {date}
-Text:
-\"\"\"
-{text[:4000]}
-\"\"\"
-
-Extract the intellectual concepts, beliefs, values, and ideas present in this text.
-For each concept, identify:
-1. The concept name (2-5 words, specific)
-2. How it is framed in this text (1 sentence)
-3. Sentiment: positive / negative / neutral / ambivalent
-4. Importance: core / supporting / peripheral
-
-Also identify:
-- Any people mentioned as intellectual influences (authors, thinkers, etc.)
-- Any books, articles, or works referenced
-
-Return ONLY valid JSON in exactly this structure:
-{{
-  "concepts": [
-    {{
-      "label": "string",
-      "framing": "string",
-      "sentiment": "positive|negative|neutral|ambivalent",
-      "importance": "core|supporting|peripheral"
-    }}
-  ],
-  "influences": [
-    {{
-      "name": "string",
-      "type": "person|book|article|podcast|film|other"
-    }}
-  ],
-  "summary": "One sentence summary of the main idea in this entry."
-}}"""
-
-    response = claude.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=1000,
-        messages=[{"role": "user", "content": prompt}]
-    )
-
-    raw = response.content[0].text.strip()
-    # Strip markdown fences if present
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-    raw = raw.strip()
-
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        log.warning(f"Could not parse concept extraction JSON: {raw[:200]}")
-        return {"concepts": [], "influences": [], "summary": ""}
-
-
 # ── Neo4j write pipeline ──────────────────────────────────────────────────────
 
 def write_session_to_graph(session: dict, user_id: str,
@@ -322,11 +256,11 @@ def write_session_to_graph(session: dict, user_id: str,
     Write one imported session as an Entry node and connect its concepts.
     Returns the new entry_id.
     """
+    from api import write_extraction_to_graph
+
     entry_id = str(uuid.uuid4())
 
     with driver.session() as s:
-
-        # Create Entry node — identical schema to typed entries
         s.run("""
             MATCH (u:User {id: $uid})
             CREATE (e:Entry {
@@ -334,82 +268,21 @@ def write_session_to_graph(session: dict, user_id: str,
                 user_id:                $uid,
                 content:                $content,
                 word_count:             $wc,
-                created_at:             $created_at,
+                created_at:             datetime($created_at),
                 source:                 'limitless_import',
                 limitless_original_id:  $original_id,
                 import_batch_id:        $batch_id,
-                ai_summary:             $summary
+                is_indexed:             false
             })
-            CREATE (u)-[:AUTHORED]->(e)
+            CREATE (e)-[:BELONGS_TO]->(u)
         """,
-            uid=user_id,
-            eid=entry_id,
-            content=session["text"][:10000],   # cap at 10k chars
-            wc=len(session["text"].split()),
-            created_at=session["date"],
-            original_id=session["original_id"],
+            uid=user_id, eid=entry_id,
+            content=session["text"], wc=len(session["text"].split()),
+            created_at=session["date"], original_id=session["original_id"],
             batch_id=import_batch_id,
-            summary=extraction.get("summary", ""),
         )
 
-        # Create/merge Concept nodes and CONTAINS relationships
-        for concept in extraction.get("concepts", []):
-            label = concept.get("label", "").strip()
-            if not label:
-                continue
-
-            s.run("""
-                MATCH (u:User {id: $uid}), (e:Entry {id: $eid})
-                MERGE (c:Concept {label: $label, user_id: $uid})
-                ON CREATE SET
-                    c.id           = $cid,
-                    c.first_seen   = $date,
-                    c.last_seen    = $date,
-                    c.entry_count  = 1,
-                    c.stability_score = 0
-                ON MATCH SET
-                    c.previous_seen = c.last_seen,
-                    c.last_seen     = $date,
-                    c.entry_count   = coalesce(c.entry_count, 0) + 1
-                MERGE (u)-[:OWNS]->(c)
-                CREATE (e)-[:CONTAINS {
-                    sentiment:  $sentiment,
-                    importance: $importance,
-                    framing:    $framing
-                }]->(c)
-            """,
-                uid=user_id,
-                eid=entry_id,
-                cid=str(uuid.uuid4()),
-                label=label,
-                date=session["date"],
-                sentiment=concept.get("sentiment", "neutral"),
-                importance=concept.get("importance", "supporting"),
-                framing=concept.get("framing", ""),
-            )
-
-        # Create/merge influence (Person/Book) nodes
-        for influence in extraction.get("influences", []):
-            name = influence.get("name", "").strip()
-            if not name:
-                continue
-            itype = influence.get("type", "person")
-            node_label = "Person" if itype == "person" else "Source"
-
-            s.run(f"""
-                MATCH (e:Entry {{id: $eid}})
-                MERGE (src:{node_label} {{name: $name, user_id: $uid}})
-                ON CREATE SET src.id = $sid, src.type = $itype, src.first_seen = $date
-                MERGE (e)-[:REFERENCES]->(src)
-            """,
-                eid=entry_id,
-                uid=user_id,
-                name=name,
-                sid=str(uuid.uuid4()),
-                itype=itype,
-                date=session["date"],
-            )
-
+    write_extraction_to_graph(user_id, entry_id, extraction)
     return entry_id
 
 
@@ -420,6 +293,8 @@ def run_import_job(sessions: list[dict], user_id: str, import_batch_id: str):
     Process all sessions for one import job.
     Updates the ImportJob node in Neo4j with progress.
     """
+    from api import extract_with_claude
+
     total    = len(sessions)
     imported = 0
     failed   = 0
@@ -438,7 +313,7 @@ def run_import_job(sessions: list[dict], user_id: str, import_batch_id: str):
 
     for i, session in enumerate(sessions):
         try:
-            extraction = extract_concepts_from_session(session["text"], session["date"])
+            extraction = extract_with_claude(session["text"])
             write_session_to_graph(session, user_id, import_batch_id, extraction)
             imported += 1
         except Exception as e:
