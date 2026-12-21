@@ -123,7 +123,7 @@ def assemble_biography_data(user_id: str) -> dict:
                 summary: e2.summary,
                 concept: c2.label
             })[0..3] AS snippets_b
-        ORDER BY r.tension_score DESC
+        ORDER BY tension_score DESC
         LIMIT 6
     """, {"uid": user_id})
 
