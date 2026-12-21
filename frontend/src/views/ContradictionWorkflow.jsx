@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { useState, useEffect, useRef } from "react";
 import { select } from "d3-selection";
 import { authFetch } from "../auth/authService";
@@ -267,9 +268,9 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
             <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em" }}>WHAT YOU WROTE</div>
-            <span style={{ fontSize: 10, letterSpacing: "0.08em", color: evidence.status === "confirmed" ? C.gold : C.textMuted }}>
-              {evidence.status === "confirmed" ? "✓ CONFIRMED BY YOU" : "AI-DETECTED · UNREVIEWED"}
-            </span>
+            <Badge variant={evidence.status === "confirmed" ? "primary" : "outline"}>
+              {evidence.status === "confirmed" ? "Confirmed by you" : "AI-detected · unreviewed"}
+            </Badge>
           </div>
           {evidence.evidence?.filter(x => x.quote).length > 0 ? (
             evidence.evidence.filter(x => x.quote).map((x, i) => (
