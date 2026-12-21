@@ -58,11 +58,10 @@ typography:
     letterSpacing: "tracking-wider"
     textTransform: "uppercase"
 rounded:
-  rounded-xs: "4px"
-  rounded-sm: "6px"
-  rounded-md: "8px"
-  rounded-lg: "10px"
-  rounded-xl: "14px"
+  rounded-xs: "6px"
+  rounded-sm: "12px"
+  rounded-md: "18px"
+  rounded-lg: "24px"
   rounded-composer: "28px"
   rounded-full: "999px"
 spacing:
@@ -78,18 +77,18 @@ components:
     backgroundColor: "{colors.bg-primary}"
     textColor: "{colors.text-primary-foreground}"
     rounded: "{rounded.rounded-full}"
-    height: "2rem"
-    padding: "0 0.625rem"
+    height: "2.25rem"
+    padding: "0 1rem"
   button-ghost-icon:
     backgroundColor: "transparent"
     textColor: "{colors.text-muted-foreground}"
     rounded: "{rounded.rounded-full}"
-    height: "2rem"
-    width: "2rem"
+    height: "2.25rem"
+    width: "2.25rem"
   input-default:
     backgroundColor: "transparent"
     textColor: "{colors.text-foreground}"
-    rounded: "{rounded.rounded-lg}"
+    rounded: "{rounded.rounded-sm}"
     height: "2.25rem"
   writing-surface:
     backgroundColor: "{colors.bg-surface-composer}"
@@ -99,12 +98,12 @@ components:
   card-default:
     backgroundColor: "{colors.bg-card}"
     textColor: "{colors.text-foreground}"
-    rounded: "{rounded.rounded-xl}"
-    padding: "1.25rem"
+    rounded: "{rounded.rounded-md}"
+    padding: "1.5rem"
   nav-item-active:
     backgroundColor: "{colors.bg-accent}"
     textColor: "{colors.text-foreground}"
-    rounded: "{rounded.rounded-md}"
+    rounded: "{rounded.rounded-sm}"
     padding: "0.375rem 0.75rem"
   badge-secondary:
     backgroundColor: "{colors.bg-muted}"
@@ -139,7 +138,7 @@ Reject the anti-references in `PRODUCT.md`: not a generic chatbot wrapper, not a
 
 - **Palette.** Dark with gold is the default. A light theme may be added later from the same token names.
 - **Button shape.** Pills (`rounded-full`) for all buttons. Badges and status chips use `rounded-xs`, so a control never looks like a label.
-- **Radii.** One scale from `--radius`, and nested surfaces follow the concentric rule below.
+- **Radii.** Berd's 6px-step scale (6, 12, 18, 24px), with the nesting rule below. Applied in PR #24.
 - **Signature component.** The writing surface (the journal entry area). The chat composer follows its pattern.
 
 ### Implementation status
@@ -149,7 +148,7 @@ Reject the anti-references in `PRODUCT.md`: not a generic chatbot wrapper, not a
 | Semantic tokens, state colors, shadows, radii | In `index.css` |
 | Primitives: button, input, textarea, dialog, alert-dialog, dropdown-menu, popover, tooltip, resizable, card, badge, tabs, switch | Exist |
 | Select, writing surface | Not built yet |
-| Pill buttons | Decided, not yet applied (buttons are `rounded-lg` today) |
+| Pill buttons, radius scale, overlay and dialog shapes | Applied (PR #24) |
 | Screens built on tokens and primitives | Journal list, chat, settings shell, account menu. Most other screens still use hard-coded colors (about 700 values) |
 
 ## 2. Colors
@@ -229,10 +228,10 @@ Surfaces are flat at rest and separated by tonal steps and `border-border`. Shad
 
 ### Shadow vocabulary
 
-- **`shadow-card`** (`0 2px 8px` black 35%): hover on interactive cards.
-- **`shadow-elevated`** (`0 3px 12px` black 45%): raised panels.
-- **`shadow-popover`** (`0 8px 30px` black 55%): menus and popovers.
-- **`shadow-modal`** (`0 20px 60px` black 65%): dialogs.
+- **`shadow-card`** (`0 2px 8px` black 28%): hover on interactive cards.
+- **`shadow-elevated`** (`0 3px 12px` black 40%): raised panels.
+- **`shadow-popover`** (`0 8px 30px` black 45%): menus and popovers.
+- **`shadow-modal`** (`0 20px 60px` black 60%): dialogs.
 
 ### Named rules
 
@@ -242,9 +241,9 @@ Surfaces are flat at rest and separated by tonal steps and `border-border`. Shad
 
 ## 5. Shape
 
-The corner scale derives from `--radius` (0.625rem): `rounded-xs` 4px, `rounded-sm` 6px, `rounded-md` 8px, `rounded-lg` 10px, `rounded-xl` 14px. `rounded-full` is 999px. `rounded-composer` is 28px.
+The corner scale has 6px steps so nested radii stay concentric: `rounded-xs` 6px, `rounded-sm` 12px, `rounded-md` 18px, `rounded-lg` 24px. Named shapes: `rounded-input` 12px (inputs, textareas), `rounded-overlay` 18px (popovers, dropdowns), `rounded-modal` 24px (dialogs), `rounded-composer` 28px, `rounded-full` 999px.
 
-**The Concentric Rule.** When a rounded surface sits inside another, the inner radius is the outer radius minus the padding between them. A 14px card with 6px of padding holds 8px inner surfaces.
+**The Nesting Rule.** When a rounded surface sits inside another, drop one step on the scale and keep 6px of padding between them: an 18px card holds 12px surfaces, which hold 6px surfaces. Cards inside dialogs nest as `md` inside `lg`.
 
 **The Control-Versus-Label Rule.** Buttons are pills (`rounded-full`). Badges and status chips are `rounded-xs`. Controls look pressable and labels do not.
 
@@ -260,10 +259,6 @@ Use the primitives in `frontend/src/components/ui/` before writing feature-level
 - **Sizes:** `xs` h-7, `sm` h-8, `default` h-9, `lg` h-10; icon sizes `icon-xs` 7, `icon-sm` 8, `icon` 9, `icon-lg` 10.
 - **Rules:** one `default` button per view; all buttons in one zone share one size; icon-only buttons have an accessible label; every `<button>` has `type="button"` unless it submits. Ghost icon buttons have no hover fill, only muted to foreground text.
 
-- **Variants:** `default` (the one main action, gold), `outline`, `secondary`, `ghost`, `destructive`, `link`.
-- **Sizes:** `xs` 24px, `sm` 28px, `default` 32px, `lg` 36px, and `icon`, `icon-xs`, `icon-sm`, `icon-lg`.
-- **Shape:** pill. (Today the primitive is `rounded-lg`. Applying the decision above changes the base class once.)
-- **Rules:** one `default` button per view. Buttons in one zone share one size. Icon-only buttons need an accessible name. Every `<button>` has `type="button"` unless it submits.
 
 ### Inputs and textareas
 
@@ -272,11 +267,10 @@ Use the primitives in `frontend/src/components/ui/` before writing feature-level
 ### Cards
 `Card` is `bg-card`, `border-border`, `rounded-md`, `p-6`. Only for a real object boundary (an entry, a tension, a decision). `interactive` adds `hover:shadow-card`. Never nest cards. Lists of items are divided rows, not grids of identical cards.
 
-Use `Card` (`components/ui/card.jsx`): `bg-card text-card-foreground border border-border rounded-xl`, `shadow-card` on hover only when interactive. Use a card only for a real object boundary (an entry, a tension, a decision), never nested, and never as a grid of identical tiles.
 
 ### Badges
 
-Use `Badge` (`components/ui/badge.jsx`): `bg-muted text-foreground rounded-xs px-2 py-0.5 text-xs`. State variants use the state tokens at 10% for the background.
+Use `Badge` (`components/ui/badge.jsx`): `bg-muted text-foreground rounded-xs px-2 py-0.5 text-xs`. Variants: `default`, `outline`, `primary` (gold), `success`, `info`, `warning`, `destructive`; state variants use the state token at 10% for the background.
 
 ### Navigation
 
