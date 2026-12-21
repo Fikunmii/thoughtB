@@ -1,9 +1,9 @@
-import { Badge } from "@/components/ui/badge";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { select } from "d3-selection";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import SplitPane from "../components/SplitPane";
+import { Button } from "@/components/ui/button";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -385,11 +385,12 @@ export default function ContradictionWorkflow() {
   const [pairs,   setPairs]   = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [view,    setView]    = useState("map"); // map | list
 
-  useEffect(() => {
+  const fetchPairs = useCallback(() => {
     authFetch(`${API}/graph`)
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error("graph request failed"); return r.json(); })
       .then(d => {
         // Extract contradiction pairs from full graph
         const contradictions = (d.edges || [])
@@ -407,14 +408,35 @@ export default function ContradictionWorkflow() {
           seen.add(key);
           return true;
         });
-        setPairs(unique.length ? unique : MOCK_PAIRS);
+        setPairs(unique);
       })
-      .catch(() => setPairs(MOCK_PAIRS))
+      .catch(() => { setPairs([]); setLoadError(true); })
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => { fetchPairs(); }, [fetchPairs]);
+
+  const retry = () => { setLoading(true); setLoadError(false); fetchPairs(); };
+
   if (loading) {
     return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>Loading contradictions…</div>;
+  }
+
+  // Real data only: an empty list or a failed request is stated plainly, never replaced by sample tensions.
+  if (loadError || pairs.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+        <div className="font-editorial text-xl italic text-primary">
+          {loadError ? "Couldn't load your tensions" : "No tensions yet"}
+        </div>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {loadError
+            ? "Something went wrong reaching the server. Your entries are safe."
+            : "A tension appears when your entries pull in opposite directions, for example wanting freedom while valuing commitment. Keep writing and they will surface here, each with the words that raised it."}
+        </p>
+        {loadError && <Button type="button" variant="outline" onClick={retry}>Try again</Button>}
+      </div>
+    );
   }
 
   return (
@@ -498,10 +520,3 @@ export default function ContradictionWorkflow() {
     </div>
   );
 }
-
-const MOCK_PAIRS = [
-  { concept_a: "Freedom",    concept_b: "Commitment",  tension_score: 0.85, evidence: "You frame freedom as the absence of obligation, but your deepest commitments are the things you say give your life meaning. These framings cannot both be fully true.", detected_at: "2023-04-10" },
-  { concept_a: "Ambition",   concept_b: "Contentment", tension_score: 0.72, evidence: "Ambition requires wanting more than you have. Contentment requires being satisfied with what you have. You have been writing about both as virtues without addressing the contradiction.", detected_at: "2023-06-22" },
-  { concept_a: "Solitude",   concept_b: "Belonging",   tension_score: 0.60, evidence: "Your most productive thinking happens alone, but you describe loneliness as your most recurring difficulty.", detected_at: "2023-09-01" },
-  { concept_a: "Discipline", concept_b: "Spontaneity", tension_score: 0.45, evidence: "You value systems and routines but frequently write about the loss of aliveness that comes with over-structuring your days.", detected_at: "2024-01-14" },
-];
