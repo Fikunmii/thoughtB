@@ -69,7 +69,8 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
 
   const dirColor = direction === "stable" ? C.stable
                  : direction === "transforming" ? C.transforming
-                 : C.gold;
+                 : direction === "shifting" ? C.gold
+                 : C.textMuted;
 
   const pathD = sorted
     .map((p, i) => `${i === 0 ? "M" : "L"}${xScale(i)},${yScale(p.score || 0)}`)
@@ -158,10 +159,10 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
           border: `1px solid color-mix(in srgb, ${dirColor} 33%, transparent)`,
           borderRadius: 10, fontSize: 10, color: dirColor,
           letterSpacing: "0.1em", textTransform: "uppercase",
-        }}>{direction || "stable"}</span>
+        }}>{direction === "unassessed" || !direction ? "not enough data" : direction}</span>
         {narrative && (
           <span style={{ color: C.textMuted, fontSize: 12, fontStyle: "italic", lineHeight: 1.5 }}>
-            {narrative}
+            {narrative}{direction && direction !== "unassessed" && " (unreviewed)"}
           </span>
         )}
       </div>
@@ -176,7 +177,7 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
               borderBottom: `1px solid ${C.border}`, fontSize: 12,
             }}>
               <span style={{ color: C.goldMuted, width: 60, flexShrink: 0 }}>{inf.date}</span>
-              <span style={{ color: C.textMuted, lineHeight: 1.5 }}>{inf.description}</span>
+              <span style={{ color: C.textMuted, lineHeight: 1.5 }}>{inf.quote && <q className="font-editorial">{inf.quote}</q>} {inf.description}</span>
             </div>
           ))}
         </div>
@@ -189,6 +190,7 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
 function ConceptItem({ concept, isActive, onClick }) {
   const dirColor = concept.overall_direction === "stable"       ? C.stable
                  : concept.overall_direction === "transforming" ? C.transforming
+                 : concept.overall_direction === "unassessed"   ? C.textMuted
                  : C.gold;
   return (
     <div
@@ -210,7 +212,7 @@ function ConceptItem({ concept, isActive, onClick }) {
           padding: "1px 7px", borderRadius: 8, fontSize: 9,
           color: dirColor, border: `1px solid color-mix(in srgb, ${dirColor} 27%, transparent)`,
           textTransform: "uppercase", letterSpacing: "0.08em",
-        }}>{concept.overall_direction || "stable"}</span>
+        }}>{concept.overall_direction === "unassessed" || !concept.overall_direction ? "not enough data" : concept.overall_direction}</span>
         <span style={{ color: C.textMuted, fontSize: 10 }}>{concept.entry_count || 0} entries</span>
       </div>
     </div>
@@ -241,7 +243,7 @@ export default function ConceptDriftTimeline() {
         const enriched = raw.map(c => ({
           ...c,
           points: c.drift_points || [], // never invent points: no data means no line
-          overall_direction: c.drift_direction || "stable",
+          overall_direction: c.drift_direction || "unassessed",
         }));
         setConcepts(enriched);
         setActive(enriched[0] || null);

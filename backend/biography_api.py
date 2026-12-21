@@ -56,7 +56,7 @@ def assemble_biography_data(user_id: str) -> dict:
             n.label AS id,
             'concept' AS type,
             coalesce(n.frequency, 1) AS frequency,
-            coalesce(n.stability_score, 1.0) AS stability,
+            n.stability_score AS stability,
             coalesce(n.is_core, false) AS core
         UNION ALL
         MATCH (n:Person {user_id: $uid})
