@@ -354,6 +354,7 @@ def create_entry(
         "id":                entry_id,
         "created_at":        created_at,
         "word_count":        len(req.content.split()),
+        "extraction_failed": bool(extraction.get("failed")),
         "significance_score": extraction.get("significance_score", 0),
         "emotional_tone":    extraction.get("emotional_tone", ""),
         "concepts":          extraction.get("concepts", []),
@@ -495,12 +496,8 @@ def delete_entry(
     entry_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    uid = current_user["user_id"]
-    with driver.session() as s:
-        s.run("""
-            MATCH (e:Entry {id: $id})-[:BELONGS_TO]->(:User {id: $uid})
-            DETACH DELETE e
-        """, id=entry_id, uid=uid)
+    from cleanup import remove_entries
+    remove_entries(driver, current_user["user_id"], [entry_id])
     return {"status": "deleted"}
 
 
@@ -927,45 +924,48 @@ def get_influence_trees(current_user: dict = Depends(get_current_user)):
                 seen.add(key)
                 influences.append(inf)
 
-        # Fallback: Person nodes connected via MENTIONS to entries (older data)
-        if not influences:
-            result2 = s.run("""
-                MATCH (e:Entry {user_id: $uid})-[:MENTIONS]->(p:Person)
-                WITH p, count(DISTINCT e) AS mention_count
-                OPTIONAL MATCH (e2:Entry {user_id: $uid})-[:MENTIONS]->(p)
-                WITH p, mention_count
-                RETURN
-                    coalesce(p.id, p.name) AS id,
-                    p.name                 AS name,
-                    'Person'               AS type,
-                    mention_count * 0.2    AS impact_score,
-                    p.first_mentioned      AS first_mentioned,
-                    []                     AS concepts
-                ORDER BY mention_count DESC
-            """, uid=uid)
-            for r in result2:
-                inf = dict(r)
-                inf["first_mentioned"] = str(inf.get("first_mentioned") or "")
-                inf["impact_score"]    = float(inf.get("impact_score") or 0.1)
-                influences.append(inf)
+        # People and sources mentioned but not tied to a specific concept
+        result2 = s.run("""
+            MATCH (e:Entry {user_id: $uid})-[:MENTIONS]->(p:Person)
+            WITH p, count(DISTINCT e) AS mention_count
+            OPTIONAL MATCH (e2:Entry {user_id: $uid})-[:MENTIONS]->(p)
+            WITH p, mention_count
+            RETURN
+                coalesce(p.id, p.name) AS id,
+                p.name                 AS name,
+                'Person'               AS type,
+                mention_count * 0.2    AS impact_score,
+                p.first_mentioned      AS first_mentioned,
+                []                     AS concepts
+            ORDER BY mention_count DESC
+        """, uid=uid)
+        for r in result2:
+            if r["name"] in seen:
+                continue
+            inf = dict(r)
+            inf["first_mentioned"] = str(inf.get("first_mentioned") or "")
+            inf["impact_score"]    = float(inf.get("impact_score") or 0.1)
+            influences.append(inf)
 
-            result3 = s.run("""
-                MATCH (e:Entry {user_id: $uid})-[:REFERENCES]->(s:Source)
-                WITH s, count(DISTINCT e) AS ref_count
-                RETURN
-                    coalesce(s.id, s.title) AS id,
-                    s.title                 AS name,
-                    'Book'                  AS type,
-                    ref_count * 0.2         AS impact_score,
-                    s.consumed_at           AS first_mentioned,
-                    []                      AS concepts
-                ORDER BY ref_count DESC
-            """, uid=uid)
-            for r in result3:
-                inf = dict(r)
-                inf["first_mentioned"] = str(inf.get("first_mentioned") or "")
-                inf["impact_score"]    = float(inf.get("impact_score") or 0.1)
-                influences.append(inf)
+        result3 = s.run("""
+            MATCH (e:Entry {user_id: $uid})-[:REFERENCES]->(s:Source)
+            WITH s, count(DISTINCT e) AS ref_count
+            RETURN
+                coalesce(s.id, s.title) AS id,
+                s.title                 AS name,
+                'Book'                  AS type,
+                ref_count * 0.2         AS impact_score,
+                s.consumed_at           AS first_mentioned,
+                []                      AS concepts
+            ORDER BY ref_count DESC
+        """, uid=uid)
+        for r in result3:
+            if r["name"] in seen:
+                continue
+            inf = dict(r)
+            inf["first_mentioned"] = str(inf.get("first_mentioned") or "")
+            inf["impact_score"]    = float(inf.get("impact_score") or 0.1)
+            influences.append(inf)
 
     return {"influences": influences}
 
@@ -1076,6 +1076,7 @@ def extract_with_claude(content: str) -> dict:
         print(f"Extraction error: {e}")
         traceback.print_exc()
         return {
+            "failed": True,
             "significance_score": 0.5,
             "emotional_tone": "searching",
             "concepts": [],
@@ -1172,6 +1173,10 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
         dated = s.run("MATCH (e:Entry {id: $id}) RETURN toString(e.created_at) AS at", id=entry_id).single()
         when = (dated and dated["at"]) or datetime.utcnow().isoformat()
 
+        if extraction.get("failed"):
+            s.run("MATCH (e:Entry {id: $id}) SET e.is_indexed = false, e.extraction_failed = true", id=entry_id)
+            return
+
         # Update entry with extracted metadata
         s.run("""
             MATCH (e:Entry {id: $id})
@@ -1243,8 +1248,17 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     p.user_id         = $uid
             """, name=name, uid=user_id, pid=str(uuid.uuid4()), when=when)
 
+            s.run("""
+                MATCH (e:Entry {id: $eid})
+                MATCH (x:Person {name: $name, user_id: $uid})
+                MERGE (e)-[:MENTIONS]->(x)
+            """, eid=entry_id, name=name, uid=user_id)
+
+
             # Link person to concepts mentioned in same entry
             for concept in extraction.get("concepts", []):
+                if name.lower() not in (concept.get("context_snippet") or "").lower():
+                    continue
                 s.run("""
                     MATCH (p:Person {name: $name, user_id: $uid})
                     MATCH (c:Concept {label: $label, user_id: $uid})
@@ -1269,7 +1283,16 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     src.user_id        = $uid
             """, title=title, uid=user_id, sid=str(uuid.uuid4()), when=when)
 
+            s.run("""
+                MATCH (e:Entry {id: $eid})
+                MATCH (x:Source {title: $title, user_id: $uid})
+                MERGE (e)-[:REFERENCES]->(x)
+            """, eid=entry_id, title=title, uid=user_id)
+
+
             for concept in extraction.get("concepts", []):
+                if title.lower() not in (concept.get("context_snippet") or "").lower():
+                    continue
                 clabel = concept.get("label", "").strip()
                 if not clabel:
                     continue

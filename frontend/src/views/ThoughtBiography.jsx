@@ -824,7 +824,9 @@ export default function ThoughtBiography() {
       if (res.status === 402) return; // no subscription — the global <TrialGate /> prompts the trial
       if (!res.ok) throw new Error("Save failed");
       const d = await res.json();
-      setSaveResult(d);
+      setSaveResult(d.extraction_failed
+        ? { error: "Your entry is saved, but its concepts couldn't be extracted. It won't appear in your graph yet." }
+        : d);
       await loadEntries();
       await loadFolders(); // new entry may have been auto-filed or triggered a suggestion
       if (activeFolderId !== null) await selectFolder(activeFolderId);

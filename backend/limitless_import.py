@@ -509,6 +509,8 @@ def delete_import_batch(
     Delete an import batch and all entries it created.
     Does NOT delete concepts that were also written by other entries.
     """
+    from cleanup import remove_entries
+
     user_id = current_user["user_id"]
 
     # Verify ownership
@@ -525,13 +527,9 @@ def delete_import_batch(
 
     # Delete entries from this batch (Neo4j cascades relationships)
     with driver.session() as s:
-        result = s.run("""
-            MATCH (e:Entry {import_batch_id: $bid, user_id: $uid})
-            DETACH DELETE e
-            RETURN count(e) AS deleted
-        """, bid=job_id, uid=user_id).single()
-
-        deleted = result["deleted"] if result else 0
+        ids = [r["id"] for r in s.run(
+            "MATCH (e:Entry {import_batch_id: $bid, user_id: $uid}) RETURN e.id AS id", bid=job_id, uid=user_id)]
+        deleted = remove_entries(driver, user_id, ids)
 
         # Delete the job node
         s.run("""

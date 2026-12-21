@@ -293,14 +293,15 @@ async def get_file_history(current_user: dict = _subscribed_user()):
 @router.delete("/file/{job_id}")
 async def delete_file_import(job_id: str, current_user: dict = _subscribed_user()):
     uid = current_user["user_id"]
+    from cleanup import remove_entries
+
     with driver.session() as s:
-        result = s.run("""
-            MATCH (j:ImportJob {job_id: $job_id, user_id: $uid})
-            OPTIONAL MATCH (e:Entry {import_job_id: $job_id, user_id: $uid})
-            DETACH DELETE e, j
-            RETURN count(e) AS deleted
-        """, job_id=job_id, uid=uid).single()
-    return {"entries_deleted": result["deleted"] if result else 0}
+        ids = [r["id"] for r in s.run(
+            "MATCH (e:Entry {import_job_id: $job_id, user_id: $uid}) RETURN e.id AS id", job_id=job_id, uid=uid)]
+    deleted = remove_entries(driver, uid, ids)
+    with driver.session() as s:
+        s.run("MATCH (j:ImportJob {job_id: $job_id, user_id: $uid}) DETACH DELETE j", job_id=job_id, uid=uid)
+    return {"entries_deleted": deleted}
 
 
 def register_file_import_routes(app):
