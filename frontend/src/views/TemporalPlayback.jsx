@@ -11,6 +11,7 @@ import {
 } from "d3-force";
 import { authFetch } from "../auth/authService";
 import { GraphSkeleton } from "../components/ErrorBoundary";
+import DataState from "../components/DataState";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -51,20 +52,25 @@ export default function TemporalPlayback() {
   const [playing,     setPlaying]     = useState(false);
   const [speed,       setSpeed]       = useState(1);    // 1x, 2x, 5x
   const playRef = useRef(null);
+  const [loadError, setLoadError] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await authFetch(`${API}/temporal-data`);
-        if (!res.ok) throw new Error();
-        setAllData(await res.json());
-      } catch {
-        setAllData(MOCK_DATA);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const fetchData = useCallback(async () => {
+    try {
+      const res = await authFetch(`${API}/temporal-data`);
+      if (!res.ok) throw new Error();
+      const d = await res.json();
+      setAllData(d?.all_dates?.length ? d : null); // null = nothing to replay yet
+    } catch {
+      setAllData(null);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  const retry = () => { setLoading(true); setLoadError(false); fetchData(); };
 
   // ── Compute graph snapshot at a given slider percentage ─────────────────────
   const getSnapshot = useCallback((pct) => {
@@ -173,6 +179,13 @@ export default function TemporalPlayback() {
   }, [playing, speed]);
 
   if (loading) return <GraphSkeleton />;
+
+  if (loadError) {
+    return <DataState title="Couldn't load your timeline" onRetry={retry}>Something went wrong reaching the server. Your entries are safe.</DataState>;
+  }
+  if (!allData) {
+    return <DataState title="Nothing to replay yet">Time travel replays how your graph grew, entry by entry. Write a few entries and come back.</DataState>;
+  }
 
   const totalNodes = allData?.nodes?.length || 0;
   const snapshot = { nodes: [], edges: [] };
@@ -306,33 +319,3 @@ const btnStyle = {
 };
 
 // ── Mock ───────────────────────────────────────────────────────────────────────
-const MOCK_DATA = (() => {
-  const nodes = [
-    { id: "c1", label: "Freedom",     type: "Concept", frequency: 12, first_seen: "2018-09-01" },
-    { id: "c2", label: "Ambition",    type: "Concept", frequency: 8,  first_seen: "2019-01-15" },
-    { id: "c3", label: "Meaning",     type: "Concept", frequency: 10, first_seen: "2019-04-01" },
-    { id: "c4", label: "Belonging",   type: "Concept", frequency: 7,  first_seen: "2020-02-10" },
-    { id: "c5", label: "Justice",     type: "Concept", frequency: 6,  first_seen: "2020-09-01" },
-    { id: "c6", label: "Identity",    type: "Concept", frequency: 9,  first_seen: "2021-01-01" },
-    { id: "c7", label: "Solitude",    type: "Concept", frequency: 5,  first_seen: "2021-06-15" },
-    { id: "c8", label: "Discipline",  type: "Concept", frequency: 7,  first_seen: "2022-01-01" },
-    { id: "c9", label: "Contentment", type: "Concept", frequency: 4,  first_seen: "2022-08-01" },
-    { id: "p1", label: "Viktor Frankl", type: "Person", first_seen: "2019-04-01" },
-    { id: "s1", label: "Man's Search for Meaning", type: "Source", first_seen: "2019-04-01" },
-    { id: "l1", label: "Graduate School", type: "LifeContext", first_seen: "2018-09-01" },
-  ];
-  const edges = [
-    { source: "c1", target: "c4", type: "CONTRADICTS",  first_observed: "2020-03-01" },
-    { source: "c2", target: "c9", type: "CONTRADICTS",  first_observed: "2022-10-01" },
-    { source: "c3", target: "c2", type: "REINFORCES",   first_observed: "2019-06-01" },
-    { source: "c1", target: "c3", type: "REINFORCES",   first_observed: "2019-05-01" },
-    { source: "c6", target: "c1", type: "REINFORCES",   first_observed: "2021-02-01" },
-    { source: "p1", target: "c3", type: "INTRODUCED",   first_observed: "2019-04-01" },
-    { source: "s1", target: "c3", type: "INTRODUCED",   first_observed: "2019-04-01" },
-    { source: "c2", target: "c8", type: "EVOLVED_INTO", first_observed: "2022-03-01" },
-    { source: "c7", target: "c6", type: "REINFORCES",   first_observed: "2021-07-01" },
-  ];
-  const all_dates = [...new Set([...nodes.map(n => n.first_seen), ...edges.map(e => e.first_observed)])].sort();
-  return { nodes, edges, all_dates };
-})();
-

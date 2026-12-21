@@ -6,6 +6,8 @@ import { ErrorBoundary, ConnectionBanner } from "./components/ErrorBoundary";
 import { useIsMobile } from "./hooks/useIsMobile";
 import SplitPane from "./components/SplitPane";
 import AccountMenu from "./components/AccountMenu";
+import { Tooltip } from "./components/ui/tooltip";
+import { TopbarSlotContext } from "./components/topbar-context";
 import { WORKSPACE_TABS, isAdminRole } from "./components/workspace-tabs";
 
 // ── Lazy-loaded views ─────────────────────────────────────────────────────────
@@ -30,6 +32,8 @@ const ImportHistory = lazy(() => import("./pages/ImportHistory"));
 const EmailCapture = lazy(() => import("./pages/EmailCapture"));
 
 const Billing = lazy(() => import("./pages/Billing"));
+const Settings = lazy(() => import("./pages/Settings"));
+const SETTINGS_IDS = ["settings", "billing", "import", "export", "share", "digest", "email"];
 const TeamWorkspace = lazy(() => import("./pages/TeamWorkspace"));
 
 const ChatPage = lazy(() => import("./pages/ChatPage"));
@@ -54,7 +58,7 @@ const APP_SHELL_STYLES = `
     background: rgba(200,169,110,0.065) !important;
     color: rgba(232,220,200,0.88) !important;
   }
-  .tb-menu-item { outline: none; transition: background 120ms ease, color 120ms ease; }
+  .tb-menu-item { outline: none; border-radius: 8px !important; transition: background 120ms ease, color 120ms ease; }
   .tb-menu-item:hover:not([data-active="true"]), .tb-menu-item:focus-visible { background: rgba(200,169,110,0.08) !important; color: rgba(232,220,200,0.92) !important; }
   .tb-account-trigger { outline: none; }
   .tb-account-trigger:hover { background: rgba(200,169,110,0.06) !important; }
@@ -106,6 +110,7 @@ const NAV = [
   { id: "export", label: "Export", icon: "export", shortcut: "E", group: "account" },
   { id: "share", label: "Shared Access", icon: "share", shortcut: null, group: "account" },
   { id: "email", label: "Email Capture", icon: "email", shortcut: null, group: "account" },
+  { id: "settings", label: "Settings", icon: "settings", shortcut: null, group: "account" },
   { id: "team", label: "Workspace", icon: "team", shortcut: null, group: "account" },
   { id: "digest", label: "Weekly Digest", icon: "digest", shortcut: null, group: "account" },
   { id: "import", label: "Import Data", icon: "import", shortcut: null, group: "account" },
@@ -139,8 +144,12 @@ function teamTabFromPath() {
 
 // ── View router ────────────────────────────────────────────────────────────────
 
-function ViewRouter({ view, user, onNavigate, team }) {
+function ViewRouter({ view, user, onNavigate, team, teamOnly }) {
   const props = { user, onNavigate };
+
+  if (SETTINGS_IDS.includes(view)) {
+    return <Settings section={view} teamOnly={teamOnly} {...props} />;
+  }
 
   switch (view) {
     case "home":
@@ -175,24 +184,6 @@ function ViewRouter({ view, user, onNavigate, team }) {
 
     case "reminders":
       return <Reminders {...props} />;
-
-    case "export":
-      return <Export {...props} />;
-
-    case "share":
-      return <TherapistMode {...props} />;
-
-    case "digest":
-      return <DigestSettings {...props} />;
-
-    case "import":
-      return <ImportHistory {...props} />;
-
-    case "email":
-      return <EmailCapture {...props} />;
-
-    case "billing":
-      return <Billing {...props} />;
 
     case "team":
       return <TeamWorkspace {...props} {...team} />;
@@ -256,6 +247,10 @@ export default function App() {
   const [createSignal, setCreateSignal] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const sidebarRef = useRef(null);
+  const [topbarSlot, setTopbarSlot] = useState(null);
+  const [peek, setPeek] = useState(null); // view id the hover-peek was opened on
+  const peekTimer = useRef(null);
+  const peekMenuOpen = useRef(false);
   const toggleSidebar = () => {
     const panel = sidebarRef.current;
     if (!panel) return;
@@ -473,7 +468,7 @@ export default function App() {
   // Invited members with no plan of their own only see the team workspace.
   // Past subscribers (trial_eligible false) keep read access to their journal.
   const teamOnly = !!(sub?.team_member && !sub.subscribed && sub.trial_eligible !== false);
-  const allowed = (id) => !teamOnly || id === "team" || id === "billing";
+  const allowed = (id) => !teamOnly || id === "team" || id === "billing" || id === "settings";
   const view = allowed(activeView) ? activeView : "team";
   const activeWs = (workspaces || []).find(
     (w) => w.id === effectiveActiveWsId
@@ -501,50 +496,26 @@ export default function App() {
   const currentNav =
     view === "team" && activeWs
       ? { icon: "workspace", label: activeWs.name }
-      : NAV.find((n) => n.id === view);
+      : SETTINGS_IDS.includes(view)
+        ? NAV.find((n) => n.id === "settings")
+        : NAV.find((n) => n.id === view);
 
   // On mobile the sidebar becomes a full off-canvas drawer.
-  const sidebarCollapsed = isMobile ? false : collapsed;
+  const sidebarCollapsed = false; // the old icon rail is gone: the sidebar is either open or fully hidden
 
-  return (
-    <div
-      style={{
-        display: "flex",
-        height: "100dvh",
-        width: "100vw",
-        background: "#0f0e0b",
-        overflow: "hidden",
-        fontFamily: "var(--font-sans)",
-        color: "#e8dcc8",
-      }}
-    >
-      {/* ── Mobile drawer backdrop ─────────────────────────────────────────── */}
+  const openPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(view);
+  };
+  const schedulePeekClose = () => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => {
+      if (!peekMenuOpen.current) setPeek(null);
+    }, 200);
+  };
+  const showPeek = !isMobile && collapsed && peek === view;
 
-      {isMobile && drawerOpen && (
-        <div
-          className="tb-drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.55)",
-            zIndex: 190,
-          }}
-        />
-      )}
-
-      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
-
-      <SplitPane
-        id="app"
-        disabled={isMobile}
-        defaultSize={220}
-        minSize={180}
-        maxSize={360}
-        collapsedSize={56}
-        panelRef={sidebarRef}
-        onCollapsedChange={setCollapsed}
-        left={
+  const sidebarEl = (
 
       <div
         className="tb-sidebar-shell"
@@ -611,13 +582,15 @@ export default function App() {
             </div>
           )}
 
+          <Tooltip label={isMobile ? "Close menu" : collapsed ? "Open sidebar" : "Close sidebar"} shortcut={isMobile ? undefined : "["}>
           <button
+            type="button"
+            aria-label={isMobile ? "Close menu" : collapsed ? "Open sidebar" : "Close sidebar"}
             onClick={() =>
               isMobile
                 ? setDrawerOpen(false)
-                : toggleSidebar()
+                : (toggleSidebar(), setPeek(null))
             }
-            title={isMobile ? "Close menu" : "[ to toggle"}
             style={{
               background: "none",
               border: "none",
@@ -632,6 +605,7 @@ export default function App() {
           >
             <Icon name={isMobile ? "close" : collapsed ? "sidebar-open" : "sidebar-close"} size={isMobile ? 22 : 18} />
           </button>
+          </Tooltip>
         </div>
 
         {/* Nav groups */}
@@ -841,7 +815,7 @@ export default function App() {
             workspaces={workspaces}
             activeWorkspaceId={activeWs?.id}
             activeView={view}
-            workspaceTab={teamTab}
+           
             teamOnly={teamOnly}
             collapsed={sidebarCollapsed}
             onOpenView={navigate}
@@ -852,11 +826,110 @@ export default function App() {
               openWorkspace("overview");
             }}
             onLogout={handleLogout}
+            onOpenChange={(isOpen) => {
+              const wasOpen = peekMenuOpen.current;
+              peekMenuOpen.current = isOpen;
+              if (wasOpen && !isOpen) schedulePeekClose();
+            }}
           />
         </div>
       </div>
+  );
 
-        }
+  return (
+    <div
+      style={{
+        display: "flex",
+        height: "100dvh",
+        width: "100vw",
+        background: "#0f0e0b",
+        overflow: "hidden",
+        fontFamily: "var(--font-sans)",
+        color: "#e8dcc8",
+      }}
+    >
+      {/* ── Mobile drawer backdrop ─────────────────────────────────────────── */}
+
+      {isMobile && drawerOpen && (
+        <div
+          className="tb-drawer-backdrop"
+          onClick={() => setDrawerOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.55)",
+            zIndex: 190,
+          }}
+        />
+      )}
+
+      {/* ── Hidden sidebar: icon at top-left, hover to peek, click to open ───── */}
+
+      {!isMobile && collapsed && (
+        <>
+          {!showPeek && (
+            <button
+              type="button"
+              aria-label="Open sidebar"
+              className="tb-shell-control"
+              onClick={() => {
+                toggleSidebar();
+                setPeek(null);
+              }}
+              onPointerEnter={(e) => e.pointerType === "mouse" && openPeek()}
+              onPointerLeave={schedulePeekClose}
+              style={{
+                position: "fixed",
+                top: 8,
+                left: 12,
+                zIndex: 210,
+                width: 36,
+                height: 36,
+                display: "grid",
+                placeItems: "center",
+                background: "none",
+                border: "none",
+                borderRadius: 8,
+                color: "rgba(200,169,110,0.7)",
+                cursor: "pointer",
+              }}
+            >
+              <Icon name="sidebar-open" size={18} />
+            </button>
+          )}
+          {showPeek && (
+            <div
+              onPointerEnter={() => window.clearTimeout(peekTimer.current)}
+              onPointerLeave={schedulePeekClose}
+              style={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: 260,
+                zIndex: 205,
+                boxShadow: "12px 0 40px rgba(0,0,0,0.55)",
+                animation: "tb-drawer-fade 160ms ease both",
+              }}
+            >
+              {sidebarEl}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
+
+      <SplitPane
+        id="app-v2"
+        disabled={isMobile}
+        defaultSize={220}
+        minSize={180}
+        maxSize={360}
+        collapsedSize={0}
+        panelRef={sidebarRef}
+        onCollapsedChange={setCollapsed}
+        left={collapsed && !isMobile ? null : sidebarEl}
       >
       {/* ── Main content area ──────────────────────────────────────────────── */}
 
@@ -879,11 +952,12 @@ export default function App() {
               : 52,
             flexShrink: 0,
             padding: isMobile ? "0 10px" : "0 28px",
+            paddingLeft: !isMobile && collapsed ? 64 : undefined,
             paddingTop: isMobile
               ? "env(safe-area-inset-top, 0px)"
               : 0,
-            borderBottom: "1px solid rgba(180,140,80,0.15)",
-            background: "rgba(12,11,9,0.7)",
+            borderBottom: isMobile ? "1px solid rgba(180,140,80,0.15)" : "none",
+            background: isMobile ? "rgba(12,11,9,0.7)" : "transparent",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -917,30 +991,36 @@ export default function App() {
           )}
 
           <div
+            ref={setTopbarSlot}
             style={{
               display: "flex",
               alignItems: "center",
               gap: 10,
               minWidth: 0,
-              overflow: "hidden",
+              overflow: isMobile ? "hidden" : "visible",
             }}
           >
-            <span style={{ color: "#c8a96e", display: "grid", placeItems: "center", flexShrink: 0 }}>
-              <Icon name={currentNav?.icon} size={18} />
-            </span>
+            {/* The page title shows on phones only; on desktop the sidebar already says where you are. */}
+            {isMobile && (
+              <>
+                <span style={{ color: "#c8a96e", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                  <Icon name={currentNav?.icon} size={18} />
+                </span>
 
-            <span
-              style={{
-                color: "#c8a96e",
-                fontSize: 15,
-                fontStyle: "italic",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {currentNav?.label}
-            </span>
+                <span
+                  style={{
+                    color: "#c8a96e",
+                    fontSize: 15,
+                    fontStyle: "italic",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {currentNav?.label}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Quick-nav pills */}
@@ -1104,8 +1184,10 @@ export default function App() {
                 </div>
               }
             >
+              <TopbarSlotContext.Provider value={topbarSlot}>
               <ViewRouter
                 view={view}
+                teamOnly={teamOnly}
                 user={user}
                 onNavigate={navigate}
                 team={{
@@ -1124,6 +1206,7 @@ export default function App() {
                     setWorkspaces((prev) => (prev || []).filter((w) => w.id !== id)),
                 }}
               />
+              </TopbarSlotContext.Provider>
             </Suspense>
           </ErrorBoundary>
         </div>

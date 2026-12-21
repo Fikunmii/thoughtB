@@ -1,30 +1,28 @@
 import * as React from "react";
 import { cva } from "class-variance-authority";
-import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
-/* Badges are static labels: rounded-xs so they never read as pressable controls
-   (buttons are rounded-full). Colour variants communicate state only. */
+// Static labels, not controls: small radius, so they never read as pressable (see DESIGN.md).
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-xs border border-transparent px-2 py-0.5 text-xs font-medium tracking-wide whitespace-nowrap font-sans [&>svg]:size-3 [&>svg]:pointer-events-none",
+  "inline-flex w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-xs border border-transparent px-2 py-0.5 font-sans text-xs font-medium [&>svg]:size-3",
   {
     variants: {
       variant: {
-        secondary: "bg-muted text-foreground",
+        default: "bg-muted text-foreground",
         outline: "border-border text-muted-foreground",
+        primary: "bg-primary/15 text-primary",
         success: "bg-success/10 text-success",
         info: "bg-info/10 text-info",
         warning: "bg-warning/10 text-warning",
         destructive: "bg-destructive/10 text-destructive",
       },
     },
-    defaultVariants: { variant: "secondary" },
+    defaultVariants: { variant: "default" },
   }
 );
 
-function Badge({ className, variant = "secondary", asChild = false, ...props }) {
-  const Comp = asChild ? Slot.Root : "span";
-  return <Comp data-slot="badge" data-variant={variant} className={cn(badgeVariants({ variant }), className)} {...props} />;
+function Badge({ className, variant, ...props }) {
+  return <span data-slot="badge" data-variant={variant ?? "default"} className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
 export { Badge };

@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import EntryRow from "./journal/EntryRow";
+import TopbarTitle from "@/components/TopbarTitle";
 import RenameDialog from "@/components/RenameDialog";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
 
@@ -1063,6 +1064,15 @@ export default function ThoughtBiography() {
   else if (query) shownEntries = searchResults || [];
   else shownEntries = archiveView ? archivedEntries : entries;
 
+  // Open on the most recent entry, like a chat app opens its latest conversation.
+  // "New entry" stays one click away in the title menu.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || loading || !entries.length) return;
+    autoOpened.current = true;
+    if (mode === "new" && !draft.trim()) openEntry(entries[0]);
+  }, [loading, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const displayGroups = archiveView || (query && !folderMode)
     ? [{ title: query ? "Results" : "Archived", entries: shownEntries }]
     : groupJournalEntries(shownEntries);
@@ -1092,11 +1102,7 @@ export default function ThoughtBiography() {
       <div className="tb-journal-editor" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
         {/* Journal title navigation */}
-        <header style={{
-          display: "flex", alignItems: "center",
-          minHeight: 58, padding: isMobile ? "8px 12px" : "8px 24px",
-          flexShrink: 0,
-        }}>
+        <TopbarTitle isMobile={isMobile} mobileStyle={{ display: "flex", alignItems: "center", minHeight: 58, padding: "8px 12px", flexShrink: 0 }}>
           <Popover
             open={showBrowsePanel}
             onOpenChange={(open) => {
@@ -1303,7 +1309,7 @@ export default function ThoughtBiography() {
 
             </PopoverContent>
           </Popover>
-        </header>
+        </TopbarTitle>
 
 
         {/* Toolbar */}

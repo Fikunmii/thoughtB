@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import TopbarTitle from "@/components/TopbarTitle";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { Textarea } from "@/components/ui/textarea";
@@ -181,7 +182,8 @@ export default function ChatPage({ onNavigate }) {
         authFetch(`${API}/chat/sessions`),
         authFetch(`${API}/chat/quota`).catch(() => null),
       ]);
-      const s = sRes.ok ? await sRes.json() : [];
+      // Hide empty "New conversation" leftovers; a new chat is only saved once you send a message.
+      const s = (sRes.ok ? await sRes.json() : []).filter((x) => x.message_count == null || x.message_count > 0);
       setSessions(s);
       if (qRes?.ok) setQuota(await qRes.json());
       if (s.length) await openSession(s[0].id);
@@ -196,17 +198,11 @@ export default function ChatPage({ onNavigate }) {
     void loadSessions();
   }, [loadSessions]);
 
-  async function newChat() {
-    const r = await authFetch(`${API}/chat/sessions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "New conversation" }),
-    });
-    if (!r.ok) return;
-    const s = await r.json();
-    setSessions((prev) => [s, ...prev]);
-    setActiveId(s.id);
+  // A new chat is an unsaved draft; handleSend creates the conversation with the first message.
+  function newChat() {
+    setActiveId(null);
     setMessages([]);
+    setError("");
   }
 
   async function removeSession(id) {
@@ -321,7 +317,7 @@ export default function ChatPage({ onNavigate }) {
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
       {/* ── Conversation ─────────────────────────────────────────────────── */}
       <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <div style={{ minHeight: 58, padding: isMobile ? "8px 12px" : "10px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <TopbarTitle isMobile={isMobile} mobileStyle={{ minHeight: 58, padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" className="tb-title-trigger" aria-label="Conversation options">
@@ -364,7 +360,7 @@ export default function ChatPage({ onNavigate }) {
           <Button type="button" variant="ghost" className="tb-ghost-action" onClick={newChat} title="New conversation" aria-label="New conversation">
             <Plus aria-hidden="true" /><span className="tb-ghost-label">New chat</span>
           </Button>
-        </div>
+        </TopbarTitle>
         {quota?.remaining != null && quota.remaining > 0 && (
           <div style={{
             padding: "0 28px 8px",

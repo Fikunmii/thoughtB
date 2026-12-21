@@ -1,7 +1,6 @@
 import { Icon } from "./nav-icons";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-import { WORKSPACE_TABS, isAdminRole } from "./workspace-tabs";
 
 const PLAN_LABELS = { personal: "Personal", professional: "Professional", team: "Team" };
 
@@ -24,6 +23,8 @@ function SectionLabel({ children }) {
   );
 }
 
+const SETTINGS_VIEW_IDS = ["settings", "billing", "import", "export", "share", "digest", "email"];
+
 function Item({ icon, label, hint, active, danger, onClick }) {
   return (
     <button
@@ -35,12 +36,12 @@ function Item({ icon, label, hint, active, danger, onClick }) {
         display: "flex",
         alignItems: "center",
         gap: 12,
-        width: "100%",
-        minHeight: 44,
-        padding: "10px 16px",
+        width: "calc(100% - 12px)",
+        margin: "0 6px",
+        minHeight: 40,
+        padding: "8px 10px",
         background: active ? "rgba(180,140,80,0.12)" : "none",
         border: "none",
-        borderLeft: active ? `2px solid ${GOLD}` : "2px solid transparent",
         color: danger ? "#e07070" : active ? GOLD : MUTED,
         fontSize: 13,
         fontFamily: "inherit",
@@ -77,7 +78,6 @@ export default function AccountMenu({
   workspaces,
   activeWorkspaceId,
   activeView,
-  workspaceTab,
   teamOnly,
   collapsed,
   onOpenView,
@@ -85,11 +85,15 @@ export default function AccountMenu({
   onSelectWorkspace,
   onCreateWorkspace,
   onLogout,
+  onOpenChange,
 }) {
   const [menuState, setMenuState] = useState("closed");
   const [pos, setPos] = useState(null);
   const closeTimerRef = useRef(null);
   const open = menuState === "open";
+  useEffect(() => {
+    onOpenChange?.(menuState !== "closed");
+  }, [menuState]); // eslint-disable-line react-hooks/exhaustive-deps
   const mounted = menuState !== "closed";
   const openMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("open"); };
   const closeMenu = () => { window.clearTimeout(closeTimerRef.current); setMenuState("closing"); closeTimerRef.current = window.setTimeout(() => setMenuState("closed"), 160); };
@@ -100,7 +104,6 @@ export default function AccountMenu({
   const activeWs = list.find((w) => w.id === activeWorkspaceId) || list[0] || null;
   const ownPlan = sub?.subscribed ? sub.plan : null;
   const planLabel = ownPlan ? PLAN_LABELS[ownPlan] || ownPlan : null;
-  const wsRole = activeWs?.role;
   const ownsTeamPlan = sub?.plan === "team" && sub?.subscribed;
 
   // Place the menu above the trigger. Rendered in a portal so the sidebar's overflow never clips it.
@@ -177,16 +180,6 @@ export default function AccountMenu({
   const billingLabel =
     ownPlan === "professional" || ownPlan === "team" ? "Billing & plan" : "Upgrade plan";
 
-  const settingsItems = [
-    { id: "billing", icon: billingLabel === "Upgrade plan" ? "upgrade" : "billing", label: billingLabel },
-    { id: "share", icon: "share", label: "Shared access" },
-    { id: "export", icon: "export", label: "Export" },
-    { id: "import", icon: "import", label: "Import data" },
-    { id: "digest", icon: "digest", label: "Weekly digest" },
-    { id: "email", icon: "email", label: "Email capture" },
-  ];
-
-  const wsItems = WORKSPACE_TABS.filter((t) => !t.adminOnly || isAdminRole(wsRole));
   const inWorkspaceView = activeView === "team";
 
   return (
@@ -277,12 +270,12 @@ export default function AccountMenu({
               overflowY: "auto",
               visibility: pos ? "visible" : "hidden",
               zIndex: 400,
-              padding: "10px 0",
+              padding: "6px 0",
               background: "rgba(21,19,15,0.985)",
               backdropFilter: "blur(18px)",
               WebkitBackdropFilter: "blur(18px)",
               border: "1px solid rgba(180,140,80,0.28)",
-              borderRadius: 14,
+              borderRadius: 12,
               boxShadow: "0 24px 64px rgba(0,0,0,0.58), 0 4px 14px rgba(0,0,0,0.24)",
               animation: menuState === "closing" ? "tb-menu-exit 140ms cubic-bezier(0.4, 0, 1, 1) both" : "tb-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both",
               transformOrigin: "bottom left",
@@ -322,28 +315,25 @@ export default function AccountMenu({
               </>
             )}
 
-            {/* Journal settings: everyone with a journal */}
+            {/* Journal: Settings, Workspace, plan */}
             {!teamOnly && (
               <>
                 <Divider />
-                <SectionLabel>Settings</SectionLabel>
-                {settingsItems.map((s) => (
+                <Item
+                  icon="settings"
+                  label="Settings"
+                  active={SETTINGS_VIEW_IDS.includes(activeView)}
+                  onClick={act(() => onOpenView("settings"))}
+                />
+                {(list.length > 0 || ownsTeamPlan) && (
                   <Item
-                    key={s.id}
-                    icon={s.icon}
-                    label={s.label}
-                    active={activeView === s.id}
-                    onClick={act(() => onOpenView(s.id))}
+                    icon="workspace"
+                    label="Workspace"
+                    hint={activeWs?.name}
+                    active={inWorkspaceView}
+                    onClick={act(() => (activeWs ? onOpenWorkspace("overview") : onCreateWorkspace()))}
                   />
-                ))}
-              </>
-            )}
-
-            {/* Workspace section, under Settings */}
-            {!teamOnly && (list.length > 0 || ownsTeamPlan) && (
-              <>
-                <Divider />
-                <SectionLabel>{activeWs ? `Workspace · ${activeWs.name}` : "Workspace"}</SectionLabel>
+                )}
                 {list.length > 1 &&
                   list.map((w) => (
                     <Item
@@ -354,20 +344,13 @@ export default function AccountMenu({
                       onClick={act(() => onSelectWorkspace(w.id))}
                     />
                   ))}
-                {activeWs &&
-                  wsItems.map((t) => (
-                    <Item
-                      key={t.tab}
-                      icon={t.icon}
-                      label={t.label}
-                      active={inWorkspaceView && workspaceTab === t.tab}
-                      onClick={act(() => onOpenWorkspace(t.tab))}
-                    />
-                  ))}
-                {activeWs && wsRole === "owner" && (
-                  <Item icon="billing" label="Billing & seats" onClick={act(() => onOpenView("billing"))} />
-                )}
                 {ownsTeamPlan && <Item icon="plus" label="New workspace" onClick={act(onCreateWorkspace)} />}
+                {billingLabel === "Upgrade plan" && (
+                  <>
+                    <Divider />
+                    <Item icon="upgrade" label="Upgrade plan" onClick={act(() => onOpenView("billing"))} />
+                  </>
+                )}
               </>
             )}
 

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { select } from "d3-selection";
 import { zoom } from "d3-zoom";
 import { hierarchy, tree } from "d3-hierarchy";
 import { linkRadial } from "d3-shape";
 import { authFetch } from "../auth/authService";
 import { GraphSkeleton, EmptyState } from "../components/ErrorBoundary";
+import DataState from "../components/DataState";
 import { useIsMobile } from "../hooks/useIsMobile";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -43,23 +44,27 @@ export default function InfluenceTrees() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [sortBy, setSortBy]   = useState("impact"); // impact | recency | depth
+  const [loadError, setLoadError] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await authFetch(`${API}/influence-trees`);
-        if (!res.ok) throw new Error();
-        setData(await res.json());
-      } catch {
-        setData(MOCK_DATA);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const fetchData = useCallback(async () => {
+    try {
+      const res = await authFetch(`${API}/influence-trees`);
+      if (!res.ok) throw new Error();
+      setData(await res.json());
+    } catch {
+      setData(null);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  const retry = () => { setLoading(true); setLoadError(false); fetchData(); };
+
   useEffect(() => {
-    if (!data || !svgRef.current) return;
+    if (!data?.influences?.length || !svgRef.current) return;
 
     const el = svgRef.current;
     select(el).selectAll("*").remove();
@@ -195,6 +200,13 @@ export default function InfluenceTrees() {
   }, [data, sortBy]);
 
   if (loading) return <GraphSkeleton />;
+
+  if (loadError) {
+    return <DataState title="Couldn't load your influences" onRetry={retry}>Something went wrong reaching the server. Your entries are safe.</DataState>;
+  }
+  if (!data?.influences?.length) {
+    return <DataState title="No influences yet">People and books you mention in your entries appear here, with the ideas they led you to.</DataState>;
+  }
 
   return (
     <div style={{
@@ -341,23 +353,3 @@ export default function InfluenceTrees() {
     </div>
   );
 }
-
-// ── Mock ──────────────────────────────────────────────────────────────────────
-const MOCK_DATA = {
-  influences: [
-    { id: "1", name: "Viktor Frankl",          type: "author",    impact_score: 0.92, first_mentioned: "2019-03-01",
-      concepts: [{ id: "c1", label: "Meaning" }, { id: "c2", label: "Suffering" }, { id: "c3", label: "Freedom" }, { id: "c4", label: "Responsibility" }] },
-    { id: "2", name: "Man's Search for Meaning", type: "book",    impact_score: 0.88, first_mentioned: "2019-03-01",
-      concepts: [{ id: "c5", label: "Purpose" }, { id: "c6", label: "Resilience" }, { id: "c7", label: "Hope" }] },
-    { id: "3", name: "Hannah Arendt",           type: "historical", impact_score: 0.75, first_mentioned: "2020-09-10",
-      concepts: [{ id: "c8", label: "Justice" }, { id: "c9", label: "Action" }, { id: "c10", label: "Power" }] },
-    { id: "4", name: "Paul Graham",             type: "author",    impact_score: 0.68, first_mentioned: "2021-01-15",
-      concepts: [{ id: "c11", label: "Ambition" }, { id: "c12", label: "Work" }] },
-    { id: "5", name: "Professor Chen",          type: "mentor",    impact_score: 0.82, first_mentioned: "2018-09-01",
-      concepts: [{ id: "c13", label: "Rigor" }, { id: "c14", label: "Curiosity" }, { id: "c15", label: "Patience" }] },
-    { id: "6", name: "The Courage to Be Disliked", type: "book",  impact_score: 0.71, first_mentioned: "2022-04-20",
-      concepts: [{ id: "c16", label: "Belonging" }, { id: "c17", label: "Self-acceptance" }] },
-    { id: "7", name: "Maria",                   type: "peer",      impact_score: 0.60, first_mentioned: "2020-06-01",
-      concepts: [{ id: "c18", label: "Vulnerability" }, { id: "c19", label: "Trust" }] },
-  ],
-};
