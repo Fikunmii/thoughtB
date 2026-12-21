@@ -584,17 +584,16 @@ def team_tensions(workspace_id: str, current_user: dict = Depends(get_current_us
             MATCH (e1:Entry)-[:PUBLISHED_TO_TEAM]->(w:Workspace {id: $wid})
             MATCH (e2:Entry)-[:PUBLISHED_TO_TEAM]->(w)
             WHERE e1.user_id <> e2.user_id
-            MATCH (e1)-[:SURFACES]->(c:Concept)<-[:SURFACES]-(e2)
-            MATCH (e1)-[r:CONTRADICTS]-(e2)
-            WHERE NOT exists(r.resolved)
-            WITH c.label   AS concept,
-                 e1.user_id AS user_a,
-                 e2.user_id AS user_b,
-                 e1.id      AS entry_a,
-                 e2.id      AS entry_b,
-                 toString(e1.created_at) AS date_a,
-                 toString(e2.created_at) AS date_b
-            RETURN concept, user_a, user_b, entry_a, entry_b, date_a, date_b
+            MATCH (a1:Concept {user_id: e1.user_id})-[r1:CONTRADICTS]-(b1:Concept {user_id: e1.user_id})
+            WHERE e1.id IN r1.evidence_entry_ids AND a1.label < b1.label
+              AND NOT coalesce(r1.resolved, false) AND coalesce(r1.status,'unreviewed') <> 'rejected'
+            MATCH (a2:Concept {user_id: e2.user_id})-[r2:REINFORCES]-(b2:Concept {user_id: e2.user_id})
+            WHERE e2.id IN r2.evidence_entry_ids AND coalesce(r2.status,'unreviewed') <> 'rejected'
+              AND toLower(a2.label) = toLower(a1.label) AND toLower(b2.label) = toLower(b1.label)
+            RETURN DISTINCT a1.label + ' ⟷ ' + b1.label AS concept,
+                   e1.user_id AS user_a, e2.user_id AS user_b,
+                   e1.id AS entry_a, e2.id AS entry_b,
+                   toString(e1.created_at) AS date_a, toString(e2.created_at) AS date_b
             LIMIT 50
         """, wid=workspace_id).data()
 
@@ -875,10 +874,13 @@ def generate_brief(workspace_id: str, current_user: dict = Depends(get_current_u
             MATCH (e1:Entry)-[:PUBLISHED_TO_TEAM]->(w:Workspace {id: $wid})
             MATCH (e2:Entry)-[:PUBLISHED_TO_TEAM]->(w)
             WHERE e1.user_id <> e2.user_id
-            MATCH (e1)-[:SURFACES]->(c:Concept)<-[:SURFACES]-(e2)
-            MATCH (e1)-[r:CONTRADICTS]-(e2)
-            WHERE NOT exists(r.resolved)
-            WITH c.label AS concept, e1.user_id AS uid_a, e2.user_id AS uid_b
+            MATCH (a1:Concept {user_id: e1.user_id})-[r1:CONTRADICTS]-(b1:Concept {user_id: e1.user_id})
+            WHERE e1.id IN r1.evidence_entry_ids AND a1.label < b1.label
+              AND NOT coalesce(r1.resolved, false) AND coalesce(r1.status,'unreviewed') <> 'rejected'
+            MATCH (a2:Concept {user_id: e2.user_id})-[r2:REINFORCES]-(b2:Concept {user_id: e2.user_id})
+            WHERE e2.id IN r2.evidence_entry_ids AND coalesce(r2.status,'unreviewed') <> 'rejected'
+              AND toLower(a2.label) = toLower(a1.label) AND toLower(b2.label) = toLower(b1.label)
+            WITH DISTINCT a1.label + ' ⟷ ' + b1.label AS concept, e1.user_id AS uid_a, e2.user_id AS uid_b
             LIMIT 2
             OPTIONAL MATCH (ua:User {id: uid_a})
             OPTIONAL MATCH (ub:User {id: uid_b})

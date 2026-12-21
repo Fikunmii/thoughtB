@@ -102,85 +102,64 @@ def get_digest_data(user_id: str) -> dict:
 
     with driver.session() as s:
 
-        # 1. New contradictions detected this week
+        # 1. New contradictions detected this week (scores are stored 0-1, reported 0-100)
         new_contradictions = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(a:Concept)-[r:CONTRADICTS]->(b:Concept)
-            WHERE r.detected_at >= $since
+            MATCH (a:Concept {user_id: $uid})-[r:CONTRADICTS]->(b:Concept {user_id: $uid})
+            WHERE r.first_observed >= datetime($since) AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN a.label AS concept_a, b.label AS concept_b,
-                   r.tension_score AS score,
-                   r.detected_at  AS detected_at
-            ORDER BY r.tension_score DESC
-            LIMIT 5
+                   toInteger(round(r.tension_score * 100)) AS score,
+                   toString(r.first_observed) AS detected_at
+            ORDER BY score DESC LIMIT 5
         """, uid=user_id, since=since_str).data()
 
-        # 2. Tension scores that shifted significantly (±10 points)
+        # 2. Tension scores that shifted by 10 points or more
         shifted_tensions = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(a:Concept)-[r:CONTRADICTS]->(b:Concept)
-            WHERE r.previous_score IS NOT NULL
-              AND abs(r.tension_score - r.previous_score) >= 10
-              AND r.last_updated >= $since
+            MATCH (a:Concept {user_id: $uid})-[r:CONTRADICTS]->(b:Concept {user_id: $uid})
+            WHERE r.previous_score > 0 AND abs(r.tension_score - r.previous_score) >= 0.1
+              AND r.last_updated >= datetime($since) AND coalesce(r.status,'unreviewed') <> 'rejected'
             RETURN a.label AS concept_a, b.label AS concept_b,
-                   r.tension_score AS current_score,
-                   r.previous_score AS previous_score,
-                   r.tension_score - r.previous_score AS delta
-            ORDER BY abs(r.tension_score - r.previous_score) DESC
-            LIMIT 5
+                   toInteger(round(r.tension_score * 100)) AS current_score,
+                   toInteger(round(r.previous_score * 100)) AS previous_score,
+                   toInteger(round((r.tension_score - r.previous_score) * 100)) AS delta
+            ORDER BY abs(delta) DESC LIMIT 5
         """, uid=user_id, since=since_str).data()
 
         # 3. Concepts that reappeared after 30+ days of silence
         reappeared = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(c:Concept)
-            WHERE c.last_seen >= $since
-              AND c.previous_seen IS NOT NULL
-              AND duration.between(
-                    date(c.previous_seen), date(c.last_seen)
-                  ).days >= 30
-            RETURN c.label AS concept, c.last_seen AS last_seen,
-                   c.previous_seen AS previous_seen,
-                   duration.between(
-                     date(c.previous_seen), date(c.last_seen)
-                   ).days AS dormant_days
-            ORDER BY dormant_days DESC
-            LIMIT 5
+            MATCH (c:Concept {user_id: $uid})
+            WHERE c.last_seen >= datetime($since) AND c.previous_seen IS NOT NULL
+            WITH c, duration.inDays(c.previous_seen, c.last_seen).days AS dormant_days
+            WHERE dormant_days >= 30
+            RETURN c.label AS concept, toString(c.last_seen) AS last_seen,
+                   toString(c.previous_seen) AS previous_seen, dormant_days
+            ORDER BY dormant_days DESC LIMIT 5
         """, uid=user_id, since=since_str).data()
 
         # 4. Concepts that crossed a stability milestone this week
         milestones = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(c:Concept)
-            WHERE c.stability_score IS NOT NULL
-              AND c.previous_stability IS NOT NULL
-              AND c.stability_updated >= $since
-              AND (
-                   (c.previous_stability < 25  AND c.stability_score >= 25)  OR
-                   (c.previous_stability < 50  AND c.stability_score >= 50)  OR
-                   (c.previous_stability < 75  AND c.stability_score >= 75)  OR
-                   (c.previous_stability < 100 AND c.stability_score >= 100)
-              )
+            MATCH (c:Concept {user_id: $uid})
+            WHERE c.previous_stability IS NOT NULL AND c.stability_updated >= datetime($since)
+              AND any(m IN [0.25, 0.5, 0.75, 1.0] WHERE c.previous_stability < m AND c.stability_score >= m)
             RETURN c.label AS concept,
-                   c.stability_score  AS current_stability,
-                   c.previous_stability AS previous_stability
-            ORDER BY c.stability_score DESC
-            LIMIT 5
+                   toInteger(round(c.stability_score * 100)) AS current_stability,
+                   toInteger(round(c.previous_stability * 100)) AS previous_stability
+            ORDER BY current_stability DESC LIMIT 5
         """, uid=user_id, since=since_str).data()
 
         # 5. Most active concepts this week (for narrative context)
         most_active = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(c:Concept)
-                  <-[:CONTAINS]-(e:Entry)
-            WHERE e.created_at >= $since
+            MATCH (e:Entry {user_id: $uid})-[:SURFACES]->(c:Concept {user_id: $uid})
+            WHERE e.created_at >= datetime($since)
             RETURN c.label AS concept, count(e) AS appearances
-            ORDER BY appearances DESC
-            LIMIT 8
+            ORDER BY appearances DESC LIMIT 8
         """, uid=user_id, since=since_str).data()
 
         # 6. Overall graph health snapshot
         graph_stats = s.run("""
-            MATCH (u:User {id: $uid})-[:OWNS]->(c:Concept)
-            WITH count(c) AS total_concepts
-            MATCH (u)-[:OWNS]->(a:Concept)-[:CONTRADICTS]->(b:Concept)
-            WITH total_concepts, count(*) AS total_contradictions
-            MATCH (u)-[:AUTHORED]->(e:Entry)
-            RETURN total_concepts, total_contradictions, count(e) AS total_entries
+            RETURN
+              COUNT { MATCH (:Concept {user_id: $uid}) } AS total_concepts,
+              COUNT { MATCH (:Concept {user_id: $uid})-[r:CONTRADICTS]->(:Concept) WHERE coalesce(r.status,'unreviewed') <> 'rejected' } AS total_contradictions,
+              COUNT { MATCH (:Entry {user_id: $uid}) } AS total_entries
         """, uid=user_id).single()
 
         # 7. User display name

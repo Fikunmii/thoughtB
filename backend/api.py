@@ -1159,7 +1159,8 @@ def upsert_relationship(s, uid: str, entry_id: str, rel: dict, when: str):
         MATCH ()-[r]->() WHERE elementId(r) = $rid
         WITH r, coalesce(r.evidence_entry_ids, []) AS ids
         SET r.confidence = CASE WHEN $conf > coalesce(r.confidence, 0.0) THEN $conf ELSE coalesce(r.confidence, 0.0) END,
-            r.status = coalesce(r.status, 'unreviewed')
+            r.status = coalesce(r.status, 'unreviewed'),
+            r.previous_score = r.tension_score, r.last_updated = datetime()
         FOREACH (_ IN CASE WHEN $eid IN ids THEN [] ELSE [1] END |
             SET r.evidence_entry_ids = ids + $eid,
                 r.evidence_quotes = coalesce(r.evidence_quotes, []) + $quote)
