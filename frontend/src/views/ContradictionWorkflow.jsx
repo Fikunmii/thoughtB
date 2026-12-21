@@ -8,20 +8,20 @@ import { Button } from "@/components/ui/button";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
-  high: "#c0392b", mid: "#c8a96e", low: "#27ae60",
+  bg: "var(--background)", gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "var(--muted-foreground)", text: "var(--foreground)",
+  textMuted: "color-mix(in srgb, var(--foreground) 50%, transparent)", border: "color-mix(in srgb, var(--primary) 18%, transparent)",
+  surface: "var(--card)",
+  high: "var(--destructive)", mid: "var(--primary)", low: "var(--success)",
 };
 
 const css = `
   @keyframes cw-fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-  .cw-row:hover { background: rgba(180,140,80,0.05) !important; cursor: pointer; }
-  .cw-list-pane { min-width: 0; border-right: 1px solid rgba(180,140,80,0.16); }
+  .cw-row:hover { background: color-mix(in srgb, var(--primary) 5%, transparent) !important; cursor: pointer; }
+  .cw-list-pane { min-width: 0; border-right: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); }
   .cw-detail-pane { min-width: 0; }
   .cw-map-svg { display: block; width: 100%; max-width: 380px; height: auto; overflow: visible; }
-  .cw-row:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: -2px; }
+  .cw-row:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 75%, transparent); outline-offset: -2px; }
   @media (prefers-reduced-motion: reduce) {
     .cw-row, .cw-row * { transition: none !important; animation: none !important; }
     .cw-fade { animation: none !important; }
@@ -47,7 +47,7 @@ function TensionBar({ score }) {
   const color = tensionColor(score);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <div style={{ flex: 1, height: 4, background: "rgba(180,140,80,0.1)", borderRadius: 2 }}>
+      <div style={{ flex: 1, height: 4, background: "color-mix(in srgb, var(--primary) 10%, transparent)", borderRadius: 2 }}>
         <div style={{ height: "100%", width: `${pct}%`, background: color, borderRadius: 2, transition: "width 0.8s ease" }} />
       </div>
       <span style={{ color, fontSize: 11, width: 30, textAlign: "right" }}>{pct}%</span>
@@ -83,7 +83,7 @@ function RadialMap({ pairs, onSelect }) {
       svg.append("line")
         .attr("x1", a.x).attr("y1", a.y)
         .attr("x2", b.x).attr("y2", b.y)
-        .attr("stroke", "transparent")
+        .style("stroke", "transparent")
         .attr("stroke-width", 14)
         .style("cursor", "pointer")
         .on("click", (event) => { event.stopPropagation(); onSelect(p); });
@@ -95,7 +95,7 @@ function RadialMap({ pairs, onSelect }) {
       svg.append("line")
         .attr("x1", a.x).attr("y1", a.y)
         .attr("x2", b.x).attr("y2", b.y)
-        .attr("stroke", tensionColor(p.tension_score))
+        .style("stroke", tensionColor(p.tension_score))
         .attr("stroke-width", 1.5)
         .attr("stroke-opacity", 0.5)
         .style("pointer-events", "none");
@@ -110,7 +110,7 @@ function RadialMap({ pairs, onSelect }) {
       // Invisible large hit area
       g.append("circle")
         .attr("cx", x).attr("cy", y).attr("r", 20)
-        .attr("fill", "transparent")
+        .style("fill", "transparent")
         .on("click", (event) => {
           event.stopPropagation();
           // Select the highest-tension pair involving this node
@@ -121,8 +121,8 @@ function RadialMap({ pairs, onSelect }) {
       // Visible circle
       g.append("circle")
         .attr("cx", x).attr("cy", y).attr("r", 7)
-        .attr("fill", "rgba(200,169,110,0.35)")
-        .attr("stroke", C.gold).attr("stroke-width", 1)
+        .style("fill", "color-mix(in srgb, var(--primary) 35%, transparent)")
+        .style("stroke", C.gold).attr("stroke-width", 1)
         .style("pointer-events", "none");
 
       const textAnchor = x < cx - 10 ? "end" : x > cx + 10 ? "start" : "middle";
@@ -135,7 +135,7 @@ function RadialMap({ pairs, onSelect }) {
         .attr("text-anchor", textAnchor)
         .attr("font-size", 11)
         .attr("font-family", "var(--font-sans)")
-        .attr("fill", C.goldMuted)
+        .style("fill", C.goldMuted)
         .style("pointer-events", "none");
     });
 
@@ -327,7 +327,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
             return (
               <div key={i} onClick={() => setChosenPath(isChosen ? null : path)} style={{
                 padding: "12px 14px", marginBottom: 8,
-                background: isChosen ? "rgba(200,169,110,0.12)" : C.goldFaint,
+                background: isChosen ? "color-mix(in srgb, var(--primary) 12%, transparent)" : C.goldFaint,
                 border: `1px solid ${isChosen ? C.gold : C.border}`,
                 borderRadius: 3, cursor: "pointer",
                 transition: "all 0.15s ease",
@@ -366,7 +366,7 @@ function DetailPanel({ pair, onResolved, isMobile, onBack }) {
           width: "100%", padding: "10px 0",
           background: analyzing ? "transparent" : C.gold,
           border: `1px solid ${C.gold}`, borderRadius: 3,
-          color: analyzing ? C.goldMuted : "#1a1510",
+          color: analyzing ? C.goldMuted : "var(--primary-foreground)",
           fontSize: 13, cursor: (resolving || analyzing) ? "not-allowed" : "pointer",
           fontFamily: "var(--font-sans)", letterSpacing: "0.08em",
         }}
