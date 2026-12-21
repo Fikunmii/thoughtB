@@ -9,7 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check, ArrowUp } from "lucide-react";
+import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check, ArrowUp, Mic, Square, LoaderCircle } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
@@ -107,23 +107,6 @@ const css = `
 
 
 
-  .tb-voice-button {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 50% !important;
-    background: rgba(200,169,110,0.12) !important;
-    color: #c8a96e !important;
-    font-size: 17px !important;
-  }
-
-  .tb-voice-button:hover {
-    background: rgba(200,169,110,0.22) !important;
-  }
 
 
 
@@ -210,47 +193,38 @@ function VoiceButton({ onTranscript, disabled }) {
     }
   }
 
-  const label = recording ? "■ Stop" : processing ? "…" : "🎙";
-
   return (
-    <div style={{ position: "relative" }}>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="tb-btn tb-voice-button"
-        onClick={recording ? stop : start}
-        disabled={disabled || processing}
-        title={recording ? "Stop recording" : "Record voice entry"}
-        style={{
-          padding: "7px 12px",
-          background: "transparent",
-          borderColor: recording ? C.red : C.border,
-          borderRadius: 8,
-          color: recording ? C.red : C.goldMuted,
-          fontSize: recording ? 13 : 15,
-          fontFamily: "inherit",
-          animation: recording ? "tb-pulse 1.2s ease infinite" : "none",
-          transition: "all 0.2s",
-        }}
-      >
-        {label}
-      </Button>
+    <div className="relative">
+      {recording ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="animate-pulse border-destructive text-destructive hover:text-destructive"
+          onClick={stop}
+          aria-label="Stop recording"
+        >
+          <Square aria-hidden="true" className="fill-current" />
+          Stop
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          onClick={start}
+          disabled={disabled || processing}
+          aria-label={processing ? "Transcribing" : "Record voice entry"}
+          title="Record voice entry"
+        >
+          {processing ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Mic aria-hidden="true" />}
+        </Button>
+      )}
 
       {error && (
-        <div style={{
-          position: "absolute",
-          top: "calc(100% + 6px)",
-          right: 0,
-          background: "#1a0e0e",
-          border: `1px solid ${C.red}`,
-          borderRadius: 6,
-          padding: "6px 10px",
-          color: "#e07070",
-          fontSize: 11,
-          whiteSpace: "nowrap",
-          zIndex: 10,
-        }}>
+        <div
+          role="alert"
+          className="absolute bottom-full left-0 mb-2 whitespace-nowrap rounded-md border border-destructive/40 bg-popover px-3 py-1.5 text-xs text-destructive shadow-popover"
+        >
           {error}
         </div>
       )}
@@ -1227,13 +1201,13 @@ export default function ThoughtBiography() {
         </TopbarTitle>
 
 
-        {/* Toolbar */}
+        {/* Toolbar: only when viewing an entry. For a new entry the date and word count sit in the writing surface. */}
+        {mode === "view" && activeEntry && (
         <div className="tb-journal-toolbar" style={{
           padding: isMobile ? "2px 12px 10px" : "2px 24px 10px",
           display: "flex", alignItems: "center", gap: 10,
         }}>
-          {mode === "view" && activeEntry ? (
-            <>
+          <>
               <span style={{ color: C.goldMuted, fontSize: 12, flex: 1, minWidth: 0, paddingLeft: 12 }}>
                 {fmtDate(activeEntry.created_at, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </span>
@@ -1309,16 +1283,8 @@ export default function ThoughtBiography() {
                 </span>
               )}
             </>
-          ) : (
-            <>
-              <span style={{ color: C.textMuted, fontSize: 11, flex: 1, letterSpacing: "0.08em" }}>
-                {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-                {wordCount > 0 && <span style={{ marginLeft: 10, color: C.goldMuted }}>{wordCount} words</span>}
-              </span>
-
-            </>
-          )}
         </div>
+        )}
 
         {/* Textarea / view */}
         <div className={`tb-journal-writing ${mode !== "view" ? "tb-journal-writing-editing" : ""}`}>
@@ -1336,6 +1302,12 @@ export default function ThoughtBiography() {
             )
           ) : (
             <WritingSurface
+              header={
+                <>
+                  {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+                  {wordCount > 0 && <span className="ml-3 text-primary/70">{wordCount} words</span>}
+                </>
+              }
               ref={textareaRef}
               value={draft}
               onChange={e => setDraft(e.target.value)}

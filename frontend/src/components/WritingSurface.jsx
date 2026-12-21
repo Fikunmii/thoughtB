@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * Paper-like, centered at a readable width, set in the editorial face. Controls live in
  * the footer and stay quiet. See DESIGN.md, "The writing surface".
  */
-export default function WritingSurface({ ref, className, footer, ...textareaProps }) {
+export default function WritingSurface({ ref, className, header, footer, ...textareaProps }) {
   return (
     <div
       data-slot="writing-surface"
@@ -16,12 +16,18 @@ export default function WritingSurface({ ref, className, footer, ...textareaProp
         className
       )}
     >
+      {header && (
+        <div className="shrink-0 px-6 pt-6 font-sans text-xs font-medium uppercase tracking-wider text-muted-foreground md:px-10 md:pt-8">
+          {header}
+        </div>
+      )}
       <Textarea
         ref={ref}
         className={cn(
-          "field-sizing-fixed min-h-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-6 pb-4 pt-8 shadow-none",
+          "field-sizing-fixed min-h-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-6 pb-4 shadow-none",
+          header ? "pt-3 md:pt-4" : "pt-8 md:pt-10",
           "font-editorial text-lg leading-relaxed text-foreground caret-primary placeholder:text-placeholder",
-          "focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:px-10 md:pt-10 md:text-lg"
+          "focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:px-10 md:text-lg"
         )}
         {...textareaProps}
       />
