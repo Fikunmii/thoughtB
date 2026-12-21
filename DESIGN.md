@@ -147,7 +147,8 @@ Reject the anti-references in `PRODUCT.md`: not a generic chatbot wrapper, not a
 | --- | --- |
 | Semantic tokens, state colors, shadows, radii | In `index.css` |
 | Primitives: button, input, textarea, dialog, alert-dialog, dropdown-menu, popover, tooltip, resizable, card, badge, tabs, switch | Exist |
-| Select, writing surface | Not built yet |
+| Writing surface (`components/WritingSurface.jsx`, used in the Journal) | Built |
+| Select | Not built yet |
 | Pill buttons, radius scale, overlay and dialog shapes | Applied (PR #24) |
 | Screens built on tokens and primitives | Journal list, chat, settings shell, account menu. Most other screens still use hard-coded colors (about 700 values) |
 
