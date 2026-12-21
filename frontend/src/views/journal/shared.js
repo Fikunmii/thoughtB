@@ -1,8 +1,11 @@
+// Journal palette expressed as design tokens (see DESIGN.md). Do not add raw colors here.
 export const C = {
-  bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)", red: "#c0392b", green: "#27ae60",
+  bg: "var(--background)", gold: "var(--primary)",
+  goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "color-mix(in srgb, var(--primary) 50%, transparent)",
+  text: "var(--foreground)", textMuted: "var(--muted-foreground)",
+  border: "var(--border)", surface: "var(--card)",
+  red: "var(--destructive)", green: "var(--success)",
 };
 
 export function parseDate(raw) {

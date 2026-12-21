@@ -51,7 +51,7 @@ export default function EntryRow({
         padding: "12px 16px 12px 14px",
         borderBottom: `1px solid ${C.border}`,
         cursor: "pointer",
-        background: isActive ? "rgba(180,140,80,0.12)" : "transparent",
+        background: isActive ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "transparent",
         borderLeft: isActive ? `2px solid ${C.gold}` : "2px solid transparent",
         transition: "all 0.15s",
       }}
