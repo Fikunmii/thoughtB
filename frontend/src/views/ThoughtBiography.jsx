@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { Textarea } from "@/components/ui/textarea";
+import WritingSurface from "@/components/WritingSurface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -9,7 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check } from "lucide-react";
+import { Search, ChevronDown, X, Pencil, FolderInput, Trash2, Users, Check, ArrowUp, Mic, Square, LoaderCircle } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
@@ -80,10 +80,9 @@ const css = `
     min-width: 0;
     min-height: 0;
     height: 100%;
-    background: #15130f;
   }
 
-  /* Full-width, full-height journal writing surface */
+  /* Holds the centered WritingSurface (components/WritingSurface.jsx) */
   .tb-journal-writing-editing {
     display: flex;
     flex: 1 1 auto;
@@ -94,130 +93,29 @@ const css = `
     max-width: none;
     height: 100%;
     margin: 0;
-    padding: 0;
+    padding: 12px;
     overflow: hidden;
     box-sizing: border-box;
-    background: #15130f;
+    background: transparent;
+  }
+  @media (min-width: 769px) {
+    .tb-journal-writing-editing { padding: 24px 32px 32px; }
   }
 
-  .tb-composer-shell {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    border: none;
-    border-radius: 0;
-    background: #15130f;
-  }
 
-  .tb-composer-shell:focus-within {
-    background: #15130f;
-    box-shadow: none;
-  }
 
-  .tb-composer-textarea {
-    display: block;
-    flex: 1 1 auto;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    padding: 30px 40px 20px;
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    outline: none !important;
-    box-shadow: none !important;
-    resize: none;
-    box-sizing: border-box;
-    overflow-y: auto;
-  }
 
-  .tb-composer-textarea:focus,
-  .tb-composer-textarea:focus-visible {
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-  }
 
-  /* Keep the controls anchored at the bottom of the writing surface */
-  .tb-composer-footer {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    padding: 14px 24px 20px;
-    border: none;
-    background: #15130f;
-    box-sizing: border-box;
-  }
 
-  .tb-voice-button {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 50% !important;
-    background: rgba(200,169,110,0.12) !important;
-    color: #c8a96e !important;
-    font-size: 17px !important;
-  }
 
-  .tb-voice-button:hover {
-    background: rgba(200,169,110,0.22) !important;
-  }
 
-  .tb-send-button {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 50% !important;
-    background: #c8a96e !important;
-    color: #17140e !important;
-    font-size: 25px !important;
-    font-weight: 600;
-    line-height: 1;
-  }
 
-  .tb-send-button:hover:not(:disabled) {
-    background: #dfc18a !important;
-    color: #17140e !important;
-  }
 
-  .tb-send-button:disabled {
-    opacity: 0.35;
-  }
-
-  @media (max-width: 768px) {
-    .tb-composer-textarea {
-      padding: 20px 18px 12px;
-    }
-
-    .tb-composer-footer {
-      padding: 12px 16px 16px;
-    }
-  }
 
   .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: 2px; }
   @media (max-width: 768px) {
     .tb-journal-writing { padding: 20px 16px; }
     .tb-journal-toolbar { flex-wrap: wrap; }
-    .tb-composer-shell { min-height: 280px; border-radius: 15px; }
-    .tb-composer-textarea { min-height: 190px; padding: 16px; }
-    .tb-composer-footer { padding: 10px 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .tb-entry, .tb-btn, .tb-save { transition: none !important; }
@@ -295,47 +193,38 @@ function VoiceButton({ onTranscript, disabled }) {
     }
   }
 
-  const label = recording ? "■ Stop" : processing ? "…" : "🎙";
-
   return (
-    <div style={{ position: "relative" }}>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="tb-btn tb-voice-button"
-        onClick={recording ? stop : start}
-        disabled={disabled || processing}
-        title={recording ? "Stop recording" : "Record voice entry"}
-        style={{
-          padding: "7px 12px",
-          background: "transparent",
-          borderColor: recording ? C.red : C.border,
-          borderRadius: 8,
-          color: recording ? C.red : C.goldMuted,
-          fontSize: recording ? 13 : 15,
-          fontFamily: "inherit",
-          animation: recording ? "tb-pulse 1.2s ease infinite" : "none",
-          transition: "all 0.2s",
-        }}
-      >
-        {label}
-      </Button>
+    <div className="relative">
+      {recording ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="animate-pulse border-destructive text-destructive hover:text-destructive"
+          onClick={stop}
+          aria-label="Stop recording"
+        >
+          <Square aria-hidden="true" className="fill-current" />
+          Stop
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          onClick={start}
+          disabled={disabled || processing}
+          aria-label={processing ? "Transcribing" : "Record voice entry"}
+          title="Record voice entry"
+        >
+          {processing ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Mic aria-hidden="true" />}
+        </Button>
+      )}
 
       {error && (
-        <div style={{
-          position: "absolute",
-          top: "calc(100% + 6px)",
-          right: 0,
-          background: "#1a0e0e",
-          border: `1px solid ${C.red}`,
-          borderRadius: 6,
-          padding: "6px 10px",
-          color: "#e07070",
-          fontSize: 11,
-          whiteSpace: "nowrap",
-          zIndex: 10,
-        }}>
+        <div
+          role="alert"
+          className="absolute bottom-full left-0 mb-2 whitespace-nowrap rounded-md border border-destructive/40 bg-popover px-3 py-1.5 text-xs text-destructive shadow-popover"
+        >
           {error}
         </div>
       )}
@@ -1312,13 +1201,13 @@ export default function ThoughtBiography() {
         </TopbarTitle>
 
 
-        {/* Toolbar */}
+        {/* Toolbar: only when viewing an entry. For a new entry the date and word count sit in the writing surface. */}
+        {mode === "view" && activeEntry && (
         <div className="tb-journal-toolbar" style={{
           padding: isMobile ? "2px 12px 10px" : "2px 24px 10px",
           display: "flex", alignItems: "center", gap: 10,
         }}>
-          {mode === "view" && activeEntry ? (
-            <>
+          <>
               <span style={{ color: C.goldMuted, fontSize: 12, flex: 1, minWidth: 0, paddingLeft: 12 }}>
                 {fmtDate(activeEntry.created_at, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </span>
@@ -1394,16 +1283,8 @@ export default function ThoughtBiography() {
                 </span>
               )}
             </>
-          ) : (
-            <>
-              <span style={{ color: C.textMuted, fontSize: 11, flex: 1, letterSpacing: "0.08em" }}>
-                {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-                {wordCount > 0 && <span style={{ marginLeft: 10, color: C.goldMuted }}>{wordCount} words</span>}
-              </span>
-
-            </>
-          )}
         </div>
+        )}
 
         {/* Textarea / view */}
         <div className={`tb-journal-writing ${mode !== "view" ? "tb-journal-writing-editing" : ""}`}>
@@ -1420,37 +1301,36 @@ export default function ThoughtBiography() {
               </div>
             )
           ) : (
-            <div className="tb-composer-shell">
-              <Textarea
-                ref={textareaRef}
-                className="tb-area tb-composer-textarea border-0 rounded-none bg-transparent shadow-none focus-visible:border-0 focus-visible:ring-0"
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={
-                  `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
-                }
-                style={{
-                  color: C.text, fontSize: 17, lineHeight: 1.9,
-                  fontFamily: "'EB Garamond', Georgia, serif",
-                  caretColor: C.gold,
-                }}
-              />
-              <div className="tb-composer-footer">
-                <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
-                <Button
-                  type="button"
-                  variant="default"
-                  className="tb-send-button"
-                  onClick={saveEntry}
-                  disabled={saving || !draft.trim()}
-                  aria-label={saving ? "Saving entry" : "Save entry"}
-                  title={saving ? "Saving entry" : "Save entry"}
-                >
-                  {saving ? "…" : "↑"}
-                </Button>
-              </div>
-            </div>
+            <WritingSurface
+              header={
+                <>
+                  {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+                  {wordCount > 0 && <span className="ml-3 text-primary/70">{wordCount} words</span>}
+                </>
+              }
+              ref={textareaRef}
+              value={draft}
+              onChange={e => setDraft(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
+              }
+              footer={
+                <>
+                  <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
+                  <Button
+                    type="button"
+                    size="icon-lg"
+                    onClick={saveEntry}
+                    disabled={saving || !draft.trim()}
+                    aria-label={saving ? "Saving entry" : "Save entry"}
+                    title={saving ? "Saving entry" : "Save entry"}
+                  >
+                    {saving ? "…" : <ArrowUp aria-hidden="true" />}
+                  </Button>
+                </>
+              }
+            />
           )}
         </div>
 
