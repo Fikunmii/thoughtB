@@ -6,17 +6,17 @@ import { Button } from "@/components/ui/button";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
-  stable: "#4a8c4a", shifting: "#c8a96e", transforming: "#c0392b",
+  bg: "var(--background)", gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "var(--muted-foreground)", text: "var(--foreground)",
+  textMuted: "var(--muted-foreground)", border: "var(--border)",
+  surface: "var(--card)",
+  stable: "var(--success)", shifting: "var(--primary)", transforming: "var(--destructive)",
 };
 
 const css = `
   @keyframes dt-fade { from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);} }
-  .dt-concept:hover { border-color: rgba(200,169,110,0.5) !important; }
-  .dt-concept.active { border-color: #c8a96e !important; background: rgba(200,169,110,0.08) !important; }
+  .dt-concept:hover { border-color: color-mix(in srgb, var(--primary) 50%, transparent) !important; }
+  .dt-concept.active { border-color: var(--primary) !important; background: color-mix(in srgb, var(--primary) 8%, transparent) !important; }
 `;
 
 function inject() {
@@ -39,8 +39,8 @@ function Sparkline({ points, color, width = 80, height = 24 }) {
   const d  = xs.map((x, i) => `${i === 0 ? "M" : "L"}${x},${ys[i]}`).join(" ");
   return (
     <svg width={width} height={height} style={{ overflow: "visible" }}>
-      <path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />
-      <circle cx={xs[xs.length - 1]} cy={ys[ys.length - 1]} r={2.5} fill={color} opacity={0.9} />
+      <path style={{ stroke: color }} d={d} fill="none" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />
+      <circle style={{ fill: color }} cx={xs[xs.length - 1]} cy={ys[ys.length - 1]} r={2.5} opacity={0.9} />
     </svg>
   );
 }
@@ -96,20 +96,20 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
         {/* Grid lines */}
         {yTicks.map((t, i) => (
           <g key={i}>
-            <line x1={PAD.left} y1={t.y} x2={W - PAD.right} y2={t.y}
-              stroke="rgba(180,140,80,0.08)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={t.y + 4} textAnchor="end"
-              fontSize={9} fill={C.textMuted} fontFamily="Helvetica, sans-serif">
+            <line style={{ stroke: "color-mix(in srgb, var(--primary) 8%, transparent)" }} x1={PAD.left} y1={t.y} x2={W - PAD.right} y2={t.y}
+              strokeWidth={1} />
+            <text style={{ fill: C.textMuted }} x={PAD.left - 6} y={t.y + 4} textAnchor="end"
+              fontSize={9} fontFamily="Helvetica, sans-serif">
               {t.label}
             </text>
           </g>
         ))}
 
         {/* Area */}
-        <path d={areaD} fill={dirColor} fillOpacity={0.05} />
+        <path style={{ fill: dirColor }} d={areaD} fillOpacity={0.05} />
 
         {/* Line */}
-        <path d={pathD} fill="none" stroke={dirColor} strokeWidth={2}
+        <path style={{ stroke: dirColor }} d={pathD} fill="none" strokeWidth={2}
           strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
 
         {/* Inflection points */}
@@ -118,33 +118,33 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
           if (idx < 0) return null;
           return (
             <g key={i}>
-              <circle cx={xScale(idx)} cy={yScale(sorted[idx].score || 0)}
-                r={4} fill={dirColor} opacity={0.9} />
-              <line cx={xScale(idx)} x1={xScale(idx)} x2={xScale(idx)}
+              <circle style={{ fill: dirColor }} cx={xScale(idx)} cy={yScale(sorted[idx].score || 0)}
+                r={4} opacity={0.9} />
+              <line style={{ stroke: dirColor }} cx={xScale(idx)} x1={xScale(idx)} x2={xScale(idx)}
                 y1={PAD.top} y2={PAD.top + cH}
-                stroke={dirColor} strokeWidth={1} strokeDasharray="3,3" opacity={0.3} />
+                strokeWidth={1} strokeDasharray="3,3" opacity={0.3} />
             </g>
           );
         })}
 
         {/* Data points */}
         {sorted.map((p, i) => (
-          <circle key={i}
+          <circle style={{ fill: dirColor }} key={i}
             cx={xScale(i)} cy={yScale(p.score || 0)} r={2.5}
-            fill={dirColor} opacity={0.5} />
+            opacity={0.5} />
         ))}
 
         {/* X axis labels */}
         {xLabels.map(({ i, label, x }) => (
-          <text key={i} x={x} y={H - 6} textAnchor="middle"
-            fontSize={9} fill={C.textMuted} fontFamily="Helvetica, sans-serif">
+          <text style={{ fill: C.textMuted }} key={i} x={x} y={H - 6} textAnchor="middle"
+            fontSize={9} fontFamily="Helvetica, sans-serif">
             {label}
           </text>
         ))}
 
         {/* Concept label */}
-        <text x={PAD.left + 4} y={PAD.top + 14}
-          fontSize={12} fill={dirColor} fontFamily="var(--font-sans)"
+        <text style={{ fill: dirColor }} x={PAD.left + 4} y={PAD.top + 14}
+          fontSize={12} fontFamily="var(--font-sans)"
           fontStyle="italic" opacity={0.7}>
           {concept}
         </text>
@@ -154,8 +154,8 @@ function DriftChart({ points, concept, narrative, direction, inflections }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
         <span style={{
           padding: "2px 10px",
-          background: `${dirColor}18`,
-          border: `1px solid ${dirColor}55`,
+          background: `color-mix(in srgb, ${dirColor} 9%, transparent)`,
+          border: `1px solid color-mix(in srgb, ${dirColor} 33%, transparent)`,
           borderRadius: 10, fontSize: 10, color: dirColor,
           letterSpacing: "0.1em", textTransform: "uppercase",
         }}>{direction || "stable"}</span>
@@ -208,7 +208,7 @@ function ConceptItem({ concept, isActive, onClick }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{
           padding: "1px 7px", borderRadius: 8, fontSize: 9,
-          color: dirColor, border: `1px solid ${dirColor}44`,
+          color: dirColor, border: `1px solid color-mix(in srgb, ${dirColor} 27%, transparent)`,
           textTransform: "uppercase", letterSpacing: "0.08em",
         }}>{concept.overall_direction || "stable"}</span>
         <span style={{ color: C.textMuted, fontSize: 10 }}>{concept.entry_count || 0} entries</span>
@@ -303,7 +303,7 @@ export default function ConceptDriftTimeline() {
 
       {/* Left — concept list */}
       {(!isMobile || mobileShowList) && (
-      <div style={{ width: isMobile ? "100%" : 260, flexShrink: 0, borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", background: "rgba(14,13,10,0.5)" }}>
+      <div style={{ width: isMobile ? "100%" : 260, flexShrink: 0, borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", background: "color-mix(in srgb, var(--sidebar) 50%, transparent)" }}>
         <div style={{ padding: "14px 16px", borderBottom: `1px solid ${C.border}` }}>
           <div style={{ color: C.gold, fontSize: 13 }}>Concept Drift</div>
           <div style={{ color: C.textMuted, fontSize: 11, marginTop: 2 }}>How your thinking has shifted</div>
