@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { authFetch } from "../auth/authService";
 import { Spinner, EmptyState } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
+import DataState from "../components/DataState";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -75,19 +76,26 @@ export default function Reminders({ onNavigate }) {
   const [generating, setGenerating] = useState(false);
   const [settings,   setSettings]   = useState({ weekly_email: false, in_app: true, frequency: "weekly" });
   const [saved,      setSaved]      = useState(false);
+  const [loadError,  setLoadError]  = useState(false);
+  const [regenError, setRegenError] = useState(false);
 
   async function load() {
     setLoading(true);
+    setLoadError(false);
     try {
-      const [pr, dg] = await Promise.all([
-        authFetch(`${API}/reminders/prompts`).then(r => r.json()),
-        authFetch(`${API}/reminders/digest`).then(r => r.json()),
-      ]);
+      const get = async (path) => {
+        const r = await authFetch(`${API}${path}`);
+        if (!r.ok) throw new Error(`${path} failed`);
+        return r.json();
+      };
+      const [pr, dg] = await Promise.all([get("/reminders/prompts"), get("/reminders/digest")]);
       setPrompts(pr.prompts || []);
       setDigest(dg);
     } catch {
-      setPrompts(MOCK_PROMPTS);
-      setDigest(MOCK_DIGEST);
+      // Real data only: say it failed rather than showing made-up prompts or a made-up digest.
+      setPrompts([]);
+      setDigest(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -95,12 +103,14 @@ export default function Reminders({ onNavigate }) {
 
   async function regenerate() {
     setGenerating(true);
+    setRegenError(false);
     try {
       const res = await authFetch(`${API}/reminders/generate`, { method: "POST" });
+      if (!res.ok) throw new Error("generate failed");
       const data = await res.json();
       setPrompts(data.prompts || []);
     } catch {
-      setPrompts(MOCK_PROMPTS.map(p => ({ ...p, prompt: p.prompt + " (regenerated)" })));
+      setRegenError(true); // keep the prompts already on screen
     } finally {
       setGenerating(false);
     }
@@ -181,7 +191,15 @@ export default function Reminders({ onNavigate }) {
           </button>
         </div>
 
-        {prompts?.length > 0 ? (
+        {regenError && (
+          <div role="status" style={{ marginBottom: 16, color: C.textMuted, fontSize: 13 }}>
+            Couldn't generate new prompts. Your current ones are unchanged.
+          </div>
+        )}
+
+        {loadError ? (
+          <DataState title="Couldn't load your prompts" onRetry={load}>Something went wrong reaching the server. Your entries are safe.</DataState>
+        ) : prompts?.length > 0 ? (
           prompts.map((p, i) => (
             <PromptCard key={i} {...p} delay={i * 60}
               onWrite={(prompt) => onNavigate?.("journal", { prompt })} />
@@ -274,22 +292,3 @@ export default function Reminders({ onNavigate }) {
     </div>
   );
 }
-
-// ── Mock ──────────────────────────────────────────────────────────────────────
-const MOCK_PROMPTS = [
-  { prompt: "You haven't written about Freedom in 18 days, but it appeared implicitly in your last four entries. What would it look like to name it directly?", concept: "Freedom", type: "silence" },
-  { prompt: "The tension between Ambition and Contentment has been unresolved for 14 months. What would it cost you to resolve it in favor of one?", concept: "Ambition", type: "contradiction" },
-  { prompt: "Your definition of 'Success' has shifted three times in two years. What do you believe about it right now, at this exact moment?", concept: "Success", type: "drift" },
-  { prompt: "Last month you asked: 'When does caution become cowardice?' You haven't returned to it. Has something changed?", concept: "Courage", type: "open" },
-  { prompt: "You've mentioned Viktor Frankl in 11 entries but never written directly about what you think he got wrong. What did he miss?", concept: "Meaning", type: "silence" },
-];
-
-const MOCK_DIGEST = {
-  summary: "This week you wrote 3 entries, introduced 2 new concepts, and left 1 open question unanswered. The word 'enough' appeared 7 times across different contexts — more than any other week in your record.",
-  stats: [
-    { value: 3,  label: "entries this week" },
-    { value: 7,  label: "times 'enough'" },
-    { value: 2,  label: "new concepts" },
-    { value: 12, label: "open tensions" },
-  ],
-};

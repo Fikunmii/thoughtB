@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { Button } from "@/components/ui/button";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -202,7 +203,7 @@ function ConceptItem({ concept, isActive, onClick }) {
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
         <span style={{ color: isActive ? C.gold : C.text, fontSize: 13 }}>{concept.label}</span>
-        <Sparkline points={concept.points} color={dirColor} />
+        {concept.points?.length > 1 && <Sparkline points={concept.points} color={dirColor} />}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{
@@ -227,48 +228,44 @@ export default function ConceptDriftTimeline() {
   const [driftData, setDriftData] = useState(null);
   const [loading,   setLoading]   = useState(true);
   const [driftLoading, setDriftLoading] = useState(false);
+  const [loadError,  setLoadError]  = useState(false);
+  const [driftError, setDriftError] = useState(false);
 
   // Load concept list + their drift metadata
-  useEffect(() => {
+  const fetchConcepts = useCallback(() => {
     authFetch(`${API}/concepts?limit=50`)
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error("concepts request failed"); return r.json(); })
       .then(d => {
         const raw = d.concepts || [];
         // Build lightweight sparkline data from stability_score array if available
         const enriched = raw.map(c => ({
           ...c,
-          points: c.drift_points || [
-            { date: c.first_seen || "2022-01-01", score: 0.3 },
-            { date: c.last_seen  || new Date().toISOString(), score: c.stability_score || 0.5 },
-          ],
+          points: c.drift_points || [], // never invent points: no data means no line
           overall_direction: c.drift_direction || "stable",
         }));
-        setConcepts(enriched.length ? enriched : MOCK_CONCEPTS);
-        if (enriched.length) setActive(enriched[0]);
-        else setActive(MOCK_CONCEPTS[0]);
+        setConcepts(enriched);
+        setActive(enriched[0] || null);
       })
-      .catch(() => {
-        setConcepts(MOCK_CONCEPTS);
-        setActive(MOCK_CONCEPTS[0]);
-      })
+      .catch(() => { setConcepts([]); setActive(null); setLoadError(true); })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { fetchConcepts(); }, [fetchConcepts]);
+
+  const retry = () => { setLoading(true); setLoadError(false); fetchConcepts(); };
 
   // Load full drift data when concept is selected
   const loadDrift = useCallback(async (concept) => {
     if (!concept) return;
     setDriftLoading(true);
+    setDriftError(false);
     try {
       const res = await authFetch(`${API}/concepts/${encodeURIComponent(concept.label)}/drift`);
-      if (res.ok) {
-        const d = await res.json();
-        setDriftData(d);
-      } else {
-        // Fall back to mock
-        setDriftData(MOCK_DRIFT(concept));
-      }
+      if (!res.ok) throw new Error("drift request failed");
+      setDriftData(await res.json());
     } catch {
-      setDriftData(MOCK_DRIFT(concept));
+      setDriftData(null);
+      setDriftError(true);
     } finally {
       setDriftLoading(false);
     }
@@ -280,6 +277,23 @@ export default function ConceptDriftTimeline() {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: C.goldMuted, fontSize: 14, fontFamily: "var(--font-sans)" }}>
         Loading concept drift…
+      </div>
+    );
+  }
+
+  // Real data only: an empty list or a failed request is stated plainly.
+  if (loadError || concepts.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+        <div className="font-editorial text-xl italic text-primary">
+          {loadError ? "Couldn't load your concepts" : "No concepts yet"}
+        </div>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          {loadError
+            ? "Something went wrong reaching the server. Your entries are safe."
+            : "Concepts appear as you write. Once an idea has come up in several entries, you can see how your thinking about it has shifted."}
+        </p>
+        {loadError && <Button type="button" variant="outline" onClick={retry}>Try again</Button>}
       </div>
     );
   }
@@ -332,6 +346,10 @@ export default function ConceptDriftTimeline() {
 
             {driftLoading ? (
               <div style={{ color: C.textMuted, fontSize: 13, fontStyle: "italic", padding: "20px 0" }}>Analysing drift…</div>
+            ) : driftError ? (
+              <div style={{ color: C.textMuted, fontSize: 13, fontStyle: "italic", padding: "20px 0" }}>
+                Couldn't load the drift for this concept. Select it again to retry.
+              </div>
             ) : driftData ? (
               <DriftChart
                 points={driftData.points || active.points}
@@ -351,65 +369,4 @@ export default function ConceptDriftTimeline() {
       )}
     </div>
   );
-}
-
-// ── Mock data ─────────────────────────────────────────────────────────────────
-const MOCK_CONCEPTS = [
-  {
-    label: "Freedom", entry_count: 12, first_seen: "2021-01-10", last_seen: "2024-11-20",
-    stability_score: 0.52, overall_direction: "transforming",
-    points: [
-      {date:"2021-01",score:0.2},{date:"2021-06",score:0.25},{date:"2022-01",score:0.35},
-      {date:"2022-06",score:0.55},{date:"2023-01",score:0.70},{date:"2023-06",score:0.65},
-      {date:"2024-01",score:0.78},{date:"2024-06",score:0.82},
-    ],
-  },
-  {
-    label: "Discipline", entry_count: 9, first_seen: "2021-02-03", last_seen: "2024-10-14",
-    stability_score: 0.71, overall_direction: "stable",
-    points: [
-      {date:"2021-02",score:0.65},{date:"2021-08",score:0.67},{date:"2022-02",score:0.70},
-      {date:"2022-08",score:0.72},{date:"2023-02",score:0.71},{date:"2024-02",score:0.73},
-    ],
-  },
-  {
-    label: "Ambition", entry_count: 7, first_seen: "2021-04-20", last_seen: "2024-09-05",
-    stability_score: 0.45, overall_direction: "shifting",
-    points: [
-      {date:"2021-04",score:0.8},{date:"2021-10",score:0.72},{date:"2022-04",score:0.60},
-      {date:"2022-10",score:0.48},{date:"2023-04",score:0.38},{date:"2024-04",score:0.30},
-    ],
-  },
-  {
-    label: "Commitment", entry_count: 8, first_seen: "2021-03-15", last_seen: "2024-11-01",
-    stability_score: 0.68, overall_direction: "stable",
-    points: [
-      {date:"2021-03",score:0.55},{date:"2021-09",score:0.60},{date:"2022-03",score:0.66},
-      {date:"2022-09",score:0.68},{date:"2023-03",score:0.69},{date:"2024-03",score:0.70},
-    ],
-  },
-  {
-    label: "Risk", entry_count: 6, first_seen: "2022-07-22", last_seen: "2024-08-30",
-    stability_score: 0.41, overall_direction: "shifting",
-    points: [
-      {date:"2022-07",score:0.30},{date:"2022-12",score:0.45},{date:"2023-06",score:0.55},
-      {date:"2024-01",score:0.62},{date:"2024-08",score:0.70},
-    ],
-  },
-];
-
-function MOCK_DRIFT(concept) {
-  return {
-    concept: concept.label,
-    points: concept.points,
-    overall_direction: concept.overall_direction,
-    narrative: concept.overall_direction === "transforming"
-      ? `${concept.label} began as an escape route and has slowly become a framework for deliberate choice.`
-      : concept.overall_direction === "shifting"
-      ? `Your understanding of ${concept.label} has been moving steadily in one direction over the past two years.`
-      : `Your framing of ${concept.label} has been remarkably consistent across your entries.`,
-    inflection_points: concept.overall_direction !== "stable" ? [
-      { date: concept.points?.[Math.floor(concept.points.length / 2)]?.date || "2022-06", description: "A period of questioning that changed how you named this." },
-    ] : [],
-  };
 }

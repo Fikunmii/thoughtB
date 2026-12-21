@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { authFetch } from "../auth/authService";
 import { DashboardSkeleton, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
@@ -174,8 +175,7 @@ export default function Dashboard({ onNavigate, user }) {
       setData(d);
     } catch (e) {
       setError(e.message);
-      // Use rich mock data for development
-      setData(MOCK_DATA);
+      setData(null);
     } finally {
       setLoading(false);
     }
@@ -185,7 +185,18 @@ export default function Dashboard({ onNavigate, user }) {
 
   if (loading) return <DashboardSkeleton />;
 
-  const d = data || MOCK_DATA;
+  // Real data only: a failed load is stated plainly, never replaced with sample numbers.
+  if (error || !data) {
+    return (
+      <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center">
+        <div className="font-editorial text-xl italic text-primary">Couldn't load your home screen</div>
+        <p className="max-w-sm text-sm text-muted-foreground">Something went wrong reaching the server. Your entries are safe.</p>
+        <Button type="button" variant="outline" onClick={load}>Try again</Button>
+      </div>
+    );
+  }
+
+  const d = data;
 
   // Greeting
   const hour = new Date().getHours();
@@ -201,12 +212,6 @@ export default function Dashboard({ onNavigate, user }) {
       color: C.text,
       maxWidth: 1100,
     }}>
-      {error && (
-        <div style={{ marginBottom: 16, padding: "8px 14px", background: "rgba(180,60,60,0.08)", border: "1px solid rgba(180,60,60,0.2)", borderRadius: 3, color: "rgba(224,112,112,0.7)", fontSize: 12 }}>
-          Using sample data — connect backend to see your real graph.
-        </div>
-      )}
-
       {/* Header */}
       <div style={{ marginBottom: 36, animation: "dash-fade 0.4s ease" }}>
         <div style={{ color: C.goldMuted, fontSize: 12, letterSpacing: "0.16em", marginBottom: 6, textTransform: "uppercase" }}>
@@ -367,34 +372,3 @@ function Section({ title, sub, action, onAction, children }) {
     </div>
   );
 }
-
-// ── Mock data (shown when backend offline) ────────────────────────────────────
-const MOCK_DATA = {
-  last_entry_ago: 2,
-  stats: { entries: 47, concepts: 83, contradictions: 12, resolved: 7, influences: 24 },
-  latest_entry: {
-    created_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-    emotional_tone: "searching",
-    excerpt: "I keep returning to the question of whether discipline is a form of care or a form of control. The answer changes depending on who's doing it, and to whom.",
-    concepts: ["Discipline", "Freedom", "Control"],
-  },
-  open_questions: [
-    { question: "Is ambition fundamentally in tension with contentment, or can they coexist?", concept: "Ambition", entry_date: new Date(Date.now() - 5 * 86400000).toISOString() },
-    { question: "What would you do differently if there were no one to witness it?", concept: "Identity", entry_date: new Date(Date.now() - 12 * 86400000).toISOString() },
-    { question: "When does caution become cowardice?", concept: "Courage", entry_date: new Date(Date.now() - 21 * 86400000).toISOString() },
-  ],
-  contradictions: [
-    { c1: "Freedom",    c2: "Belonging",    tension_score: 0.85 },
-    { c1: "Ambition",   c2: "Contentment",  tension_score: 0.72 },
-    { c1: "Discipline", c2: "Spontaneity",  tension_score: 0.58 },
-    { c1: "Solitude",   c2: "Connection",   tension_score: 0.44 },
-  ],
-  shifting_concepts: [
-    { label: "Success",     stability: 0.38 },
-    { label: "Home",        stability: 0.55 },
-    { label: "Discipline",  stability: 0.61 },
-    { label: "Identity",    stability: 0.82 },
-    { label: "Meaning",     stability: 0.91 },
-  ],
-  daily_prompt: "Your last three entries all circle the word 'enough' without landing on it. What would it mean for something to truly be enough?",
-};
