@@ -4,9 +4,9 @@ import { startCheckout, openBillingPortal, upgradeToProfessional } from "../comp
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const C = {
-  bg: "#0f0d0a", gold: "#c8a96e", goldMuted: "rgba(200,169,110,0.6)",
-  goldFaint: "rgba(200,169,110,0.06)", border: "rgba(200,169,110,0.15)",
-  text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
+  bg: "var(--background)", gold: "var(--primary)", goldMuted: "var(--muted-foreground)",
+  goldFaint: "color-mix(in srgb, var(--primary) 6%, transparent)", border: "color-mix(in srgb, var(--primary) 15%, transparent)",
+  text: "var(--foreground)", textMuted: "color-mix(in srgb, var(--foreground) 50%, transparent)",
 };
 
 const PLANS = [
@@ -81,16 +81,16 @@ export default function Billing() {
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
         {paymentFailed && (
           <div style={{
-            background: "rgba(192,57,43,0.08)", border: "1px solid rgba(192,57,43,0.35)",
+            background: "color-mix(in srgb, var(--destructive) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--destructive) 35%, transparent)",
             borderRadius: 4, padding: "14px 18px", marginBottom: 28,
             display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12,
           }}>
-            <span style={{ color: "#e07070", fontSize: 13 }}>
+            <span style={{ color: "var(--destructive)", fontSize: 13 }}>
               Your last payment didn't go through. Update your card to avoid losing unlimited access.
             </span>
             <button onClick={handleManage} style={{
-              background: "transparent", border: "1px solid rgba(192,57,43,0.5)",
-              color: "#e07070", fontSize: 12, padding: "6px 14px", borderRadius: 3,
+              background: "transparent", border: "1px solid color-mix(in srgb, var(--destructive) 50%, transparent)",
+              color: "var(--destructive)", fontSize: 12, padding: "6px 14px", borderRadius: 3,
               cursor: "pointer", fontFamily: "var(--font-sans)", whiteSpace: "nowrap",
             }}>
               Update payment method →
@@ -112,7 +112,7 @@ export default function Billing() {
               Card required. You won't be charged for 14 days — cancel anytime before then.
             </div>
           )}
-          {error && <div style={{ color: "#e07070", fontSize: 13, marginTop: 12 }}>{error}</div>}
+          {error && <div style={{ color: "var(--destructive)", fontSize: 13, marginTop: 12 }}>{error}</div>}
           {currentPlan !== "free" && (
             <div style={{ marginTop: 16 }}>
               <span style={{ color: C.gold, fontSize: 13 }}>
@@ -138,14 +138,14 @@ export default function Billing() {
             const isPopular = plan.popular;
             return (
               <div key={plan.key} style={{
-                background: isPopular ? "rgba(200,169,110,0.05)" : "transparent",
+                background: isPopular ? "color-mix(in srgb, var(--primary) 5%, transparent)" : "transparent",
                 border: `1px solid ${isPopular ? C.gold : C.border}`,
                 borderRadius: 4, padding: "28px 24px", position: "relative",
               }}>
                 {isPopular && (
                   <div style={{
                     position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)",
-                    background: C.gold, color: "#1a1510", fontSize: 10, letterSpacing: "0.1em",
+                    background: C.gold, color: "var(--primary-foreground)", fontSize: 10, letterSpacing: "0.1em",
                     padding: "3px 12px", borderRadius: 2,
                   }}>MOST POPULAR</div>
                 )}
@@ -164,11 +164,11 @@ export default function Billing() {
                 <div style={{ marginBottom: 24 }}>
                   {plan.key === "team" && (
                     <div style={{ margin:"0 0 16px", display:"flex", alignItems:"center", gap:10 }}>
-                      <span style={{ fontSize:12, color:"#888" }}>Seats:</span>
-                      <button onClick={() => setTeamSeats(s => Math.max(3, s-1))} style={{ width:24, height:24, borderRadius:4, border:"1px solid #333", background:"#111", color:"#e8d5a3", cursor:"pointer", fontSize:14 }}>−</button>
-                      <span style={{ fontSize:14, color:"#e8d5a3", minWidth:20, textAlign:"center" }}>{teamSeats}</span>
-                      <button onClick={() => setTeamSeats(s => s+1)} style={{ width:24, height:24, borderRadius:4, border:"1px solid #333", background:"#111", color:"#e8d5a3", cursor:"pointer", fontSize:14 }}>+</button>
-                      <span style={{ fontSize:12, color:"#888" }}>= ${(29 * teamSeats).toFixed(2)}/mo</span>
+                      <span style={{ fontSize:12, color:"var(--muted-foreground)" }}>Seats:</span>
+                      <button onClick={() => setTeamSeats(s => Math.max(3, s-1))} style={{ width:24, height:24, borderRadius:4, border:"1px solid var(--border)", background:"var(--muted)", color:"var(--foreground)", cursor:"pointer", fontSize:14 }}>−</button>
+                      <span style={{ fontSize:14, color:"var(--foreground)", minWidth:20, textAlign:"center" }}>{teamSeats}</span>
+                      <button onClick={() => setTeamSeats(s => s+1)} style={{ width:24, height:24, borderRadius:4, border:"1px solid var(--border)", background:"var(--muted)", color:"var(--foreground)", cursor:"pointer", fontSize:14 }}>+</button>
+                      <span style={{ fontSize:12, color:"var(--muted-foreground)" }}>= ${(29 * teamSeats).toFixed(2)}/mo</span>
                     </div>
                   )}
                   {plan.features.map((f, i) => (
@@ -193,7 +193,7 @@ export default function Billing() {
                       width: "100%", padding: "11px 0",
                       background: isPopular ? C.gold : "transparent",
                       border: `1px solid ${C.gold}`, borderRadius: 3,
-                      color: isPopular ? "#1a1510" : C.gold,
+                      color: isPopular ? "var(--primary-foreground)" : C.gold,
                       fontSize: 12, letterSpacing: "0.1em", cursor: upgrading ? "not-allowed" : "pointer",
                       fontFamily: "var(--font-sans)",
                     }}>
