@@ -16,11 +16,11 @@ import { GraphSkeleton, ErrorMessage } from "../components/ErrorBoundary";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.45)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
-  reinforce: "#4a8c4a", contradict: "#a04040", evolve: "#c8a96e",
+  bg: "var(--background)", gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "var(--muted-foreground)", text: "var(--foreground)",
+  textMuted: "var(--muted-foreground)", border: "var(--border)",
+  surface: "var(--card)",
+  reinforce: "var(--success)", contradict: "var(--destructive)", evolve: "var(--primary)",
 };
 
 const css = `
@@ -30,7 +30,7 @@ const css = `
   .tg-tooltip { pointer-events: none; position: absolute; z-index: 20; }
   .tg-layout { min-width:0; min-height:0; overflow:hidden; }
   .tg-filters { flex-wrap:wrap; justify-content:center; }
-  .tg-layout button:focus-visible { outline:2px solid #c8a96e; outline-offset:3px; }
+  .tg-layout button:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
   .tg-node circle { transition:filter 0.15s ease; }
   @media (max-width:768px) {
     .tg-stats { top:12px !important; left:12px !important; gap:12px !important; }
@@ -162,8 +162,8 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
             <div style={{ marginBottom: 12 }}>
               <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em", marginBottom: 6 }}>CONNECTIONS</div>
               {detail.connected_concepts.slice(0, 5).map((c, i) => {
-                const color = c.relationship === "CONTRADICTS" ? "#a07070"
-                            : c.relationship === "REINFORCES"  ? "#70a070" : C.gold;
+                const color = c.relationship === "CONTRADICTS" ? "var(--destructive)"
+                            : c.relationship === "REINFORCES"  ? "var(--success)" : C.gold;
                 return (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
                     <span style={{ color, fontSize: 9, width: 6 }}>
@@ -215,7 +215,7 @@ function Legend() {
   return (
     <div className="tg-legend" style={{
       position: "absolute", bottom: 20, left: 20,
-      background: "rgba(15,14,11,0.85)", border: `1px solid ${C.border}`,
+      background: "color-mix(in srgb, var(--background) 85%, transparent)", border: `1px solid ${C.border}`,
       borderRadius: 4, padding: "10px 14px",
     }}>
       {items.map(({ color, label }) => (
@@ -302,9 +302,7 @@ export default function ThoughtGraph({ onNavigate }) {
     // Stability → color brightness
     const nodeColor = n => {
       const s = n.stability_score || 0;
-      const base = [200, 169, 110];
-      const fade = base.map(v => Math.round(v * (0.3 + s * 0.7)));
-      return `rgb(${fade.join(",")})`;
+      return `color-mix(in srgb, var(--primary) ${Math.round((0.3 + s * 0.7) * 100)}%, black)`;
     };
 
     // Edge color
@@ -338,13 +336,13 @@ export default function ThoughtGraph({ onNavigate }) {
         .attr("orient", "auto")
         .append("path")
         .attr("d", "M0,-5L10,0L0,5")
-        .attr("fill", color).attr("opacity", 0.6);
+        .style("fill", color).attr("opacity", 0.6);
     });
 
     // Draw edges
     const link = g.append("g").selectAll("line")
       .data(edges).enter().append("line")
-      .attr("stroke", d => edgeColor(d.type))
+      .style("stroke", d => edgeColor(d.type))
       .attr("stroke-width", d => Math.sqrt((d.weight || 1)) * 0.8)
       .attr("stroke-opacity", 0.4)
       .attr("marker-end", d => {
@@ -365,9 +363,9 @@ export default function ThoughtGraph({ onNavigate }) {
 
     node.append("circle")
       .attr("r", d => rScale(d.entry_count || 1))
-      .attr("fill", d => nodeColor(d))
+      .style("fill", d => nodeColor(d))
       .attr("fill-opacity", 0.85)
-      .attr("stroke", C.gold)
+      .style("stroke", C.gold)
       .attr("stroke-width", 0.5)
       .attr("stroke-opacity", 0.3);
 
@@ -376,7 +374,7 @@ export default function ThoughtGraph({ onNavigate }) {
       .attr("font-size", d => Math.max(9, Math.min(13, rScale(d.entry_count || 1) * 0.7)))
       .attr("text-anchor", "middle")
       .attr("dy", d => rScale(d.entry_count || 1) + 13)
-      .attr("fill", C.goldMuted)
+      .style("fill", C.goldMuted)
       .attr("font-family", "var(--font-sans)")
       .style("pointer-events", "none");
 
@@ -448,7 +446,7 @@ export default function ThoughtGraph({ onNavigate }) {
             key={f.id}
             onClick={() => setFilterType(f.id)}
             style={{
-              padding: "5px 14px", background: filterType === f.id ? C.goldFaint : "rgba(15,14,11,0.8)",
+              padding: "5px 14px", background: filterType === f.id ? C.goldFaint : "color-mix(in srgb, var(--background) 80%, transparent)",
               border: `1px solid ${filterType === f.id ? C.gold : C.border}`,
               borderRadius: 12, color: filterType === f.id ? C.gold : C.textMuted,
               fontSize: 11, cursor: "pointer", fontFamily: "inherit",
