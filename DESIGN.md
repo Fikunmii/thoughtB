@@ -147,8 +147,8 @@ Reject the anti-references in `PRODUCT.md`: not a generic chatbot wrapper, not a
 | Area | State |
 | --- | --- |
 | Semantic tokens, state colors, shadows, radii | In `index.css` |
-| Primitives: button, input, textarea, dialog, alert-dialog, dropdown-menu, popover, tooltip, resizable | Exist |
-| Card, badge, tabs, select, switch, writing surface | Not built yet |
+| Primitives: button, input, textarea, dialog, alert-dialog, dropdown-menu, popover, tooltip, resizable, card, badge, tabs, switch | Exist |
+| Select, writing surface | Not built yet |
 | Pill buttons | Decided, not yet applied (buttons are `rounded-lg` today) |
 | Screens built on tokens and primitives | Journal list, chat, settings shell, account menu. Most other screens still use hard-coded colors (about 700 values) |
 
@@ -265,13 +265,13 @@ Use the primitives in `frontend/src/components/ui/` before writing feature-level
 
 `border-input`, `bg-transparent`, `text-foreground`, `placeholder:text-placeholder`. Focus uses `border-ring` and a `ring-ring/50` ring. Invalid uses `aria-invalid:border-destructive`.
 
-### Cards (to be built)
+### Cards
 
-A `Card` primitive does not exist yet. Until it does, follow this spec: `bg-card text-card-foreground border border-border rounded-xl`, `shadow-card` on hover only when interactive. Use a card only for a real object boundary (an entry, a tension, a decision), never nested, and never as a grid of identical tiles.
+Use `Card` (`components/ui/card.jsx`): `bg-card text-card-foreground border border-border rounded-xl`, `shadow-card` on hover only when interactive. Use a card only for a real object boundary (an entry, a tension, a decision), never nested, and never as a grid of identical tiles.
 
-### Badges (to be built)
+### Badges
 
-`bg-muted text-foreground rounded-xs px-2 py-0.5 text-xs`. State variants use the state tokens at 10% for the background.
+Use `Badge` (`components/ui/badge.jsx`): `bg-muted text-foreground rounded-xs px-2 py-0.5 text-xs`. State variants use the state tokens at 10% for the background.
 
 ### Navigation
 
