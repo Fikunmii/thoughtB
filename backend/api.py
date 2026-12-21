@@ -1141,7 +1141,7 @@ def clean_relationships(extraction: dict, entry_text: str) -> list:
     return out
 
 
-def upsert_relationship(s, uid: str, entry_id: str, rel: dict):
+def upsert_relationship(s, uid: str, entry_id: str, rel: dict, when: str):
     """Create or update one CONTRADICTS/REINFORCES edge, appending this entry as evidence."""
     typ = rel["type"]  # validated against REL_TYPES, safe to interpolate
     found = s.run(f"""
@@ -1156,12 +1156,12 @@ def upsert_relationship(s, uid: str, entry_id: str, rel: dict):
             MATCH (a:Concept {{label: $lo, user_id: $uid}})
             MATCH (b:Concept {{label: $hi, user_id: $uid}})
             CREATE (a)-[r:{typ} {{
-                user_id: $uid, first_observed: datetime(), status: 'unreviewed',
+                user_id: $uid, first_observed: datetime($when), status: 'unreviewed',
                 confidence: 0.0, resolved: false,
                 evidence_entry_ids: [], evidence_quotes: []
             }}]->(b)
             RETURN elementId(r) AS rid
-        """, lo=lo, hi=hi, uid=uid).single()
+        """, lo=lo, hi=hi, uid=uid, when=when).single()
         if not created:
             return
         rid = created["rid"]
@@ -1180,6 +1180,8 @@ def upsert_relationship(s, uid: str, entry_id: str, rel: dict):
 def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
     """Write all Claude-extracted data into Neo4j."""
     with driver.session() as s:
+        dated = s.run("MATCH (e:Entry {id: $id}) RETURN toString(e.created_at) AS at", id=entry_id).single()
+        when = (dated and dated["at"]) or datetime.utcnow().isoformat()
 
         # Update entry with extracted metadata
         s.run("""
@@ -1203,18 +1205,21 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                 MERGE (c:Concept {label: $label, user_id: $uid})
                 ON CREATE SET
                     c.id              = $cid,
-                    c.first_seen      = datetime(),
+                    c.first_seen      = datetime($when),
+                    c.last_seen       = datetime($when),
                     c.frequency       = 1,
                     c.stability_score = 1.0,
                     c.is_core         = false,
                     c.user_id         = $uid
                 ON MATCH SET
-                    c.frequency  = c.frequency + 1,
-                    c.last_seen  = datetime()
+                    c.frequency     = coalesce(c.frequency, 0) + 1,
+                    c.previous_seen = c.last_seen,
+                    c.first_seen    = CASE WHEN c.first_seen IS NULL OR datetime($when) < c.first_seen THEN datetime($when) ELSE c.first_seen END,
+                    c.last_seen     = CASE WHEN c.last_seen IS NULL OR datetime($when) > c.last_seen THEN datetime($when) ELSE c.last_seen END
                 WITH c
                 MATCH (u:User {id: $uid})
                 MERGE (c)-[:BELONGS_TO]->(u)
-            """, label=label, uid=user_id, cid=str(uuid.uuid4()))
+            """, label=label, uid=user_id, cid=str(uuid.uuid4()), when=when)
 
             s.run("""
                 MATCH (e:Entry {id: $eid})
@@ -1236,7 +1241,7 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
         if row and row["c"]:
             entry_text = row["c"]
         for rel in clean_relationships(extraction, entry_text):
-            upsert_relationship(s, user_id, entry_id, rel)
+            upsert_relationship(s, user_id, entry_id, rel, when)
 
         # People nodes
         for name in extraction.get("people_mentioned", []):
@@ -1245,10 +1250,10 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                 ON CREATE SET
                     p.id              = $pid,
                     p.type            = 'person',
-                    p.first_mentioned = datetime(),
+                    p.first_mentioned = datetime($when),
                     p.influence_weight = 0.0,
                     p.user_id         = $uid
-            """, name=name, uid=user_id, pid=str(uuid.uuid4()))
+            """, name=name, uid=user_id, pid=str(uuid.uuid4()), when=when)
 
             # Link person to concepts mentioned in same entry
             for concept in extraction.get("concepts", []):
@@ -1258,11 +1263,11 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     MERGE (p)-[r:INTRODUCED]->(c)
                     ON CREATE SET
                         r.via_entry = $eid,
-                        r.at        = datetime(),
+                        r.at        = datetime($when),
                         r.user_id   = $uid
                     WITH p
                     SET p.influence_weight = coalesce(p.influence_weight, 0.0) + 0.1
-                """, name=name, label=concept.get("label"), uid=user_id, eid=entry_id)
+                """, name=name, label=concept.get("label"), uid=user_id, eid=entry_id, when=when)
 
         # Source nodes + CATALYZED edges to concepts
         for title in extraction.get("sources_referenced", []):
@@ -1271,10 +1276,10 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                 ON CREATE SET
                     src.id             = $sid,
                     src.type           = 'Book',
-                    src.consumed_at    = datetime(),
+                    src.consumed_at    = datetime($when),
                     src.influence_weight = 0.0,
                     src.user_id        = $uid
-            """, title=title, uid=user_id, sid=str(uuid.uuid4()))
+            """, title=title, uid=user_id, sid=str(uuid.uuid4()), when=when)
 
             for concept in extraction.get("concepts", []):
                 clabel = concept.get("label", "").strip()
@@ -1286,11 +1291,11 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
                     MERGE (src)-[r:CATALYZED]->(c)
                     ON CREATE SET
                         r.via_entry = $eid,
-                        r.at        = datetime(),
+                        r.at        = datetime($when),
                         r.user_id   = $uid
                     WITH src
                     SET src.influence_weight = coalesce(src.influence_weight, 0.0) + 0.1
-                """, title=title, label=clabel, uid=user_id, eid=entry_id)
+                """, title=title, label=clabel, uid=user_id, eid=entry_id, when=when)
 
         # Life context
         if extraction.get("life_context_hint"):
