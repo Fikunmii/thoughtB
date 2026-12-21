@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import WritingSurface from "@/components/WritingSurface";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,36 +25,36 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const css = `
   @keyframes tb-fade  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
   @keyframes tb-pulse { 0%,100% { opacity:0.4; } 50% { opacity:1; } }
-  .tb-entry:hover { background: rgba(180,140,80,0.05) !important; }
+  .tb-entry:hover { background: color-mix(in srgb, var(--primary) 5%, transparent) !important; }
   .tb-entry .tb-more { opacity: 0; transition: opacity 0.12s; }
   .tb-entry:hover .tb-more, .tb-entry:focus-within .tb-more, .tb-entry .tb-more[data-state="open"] { opacity: 1; }
-  .tb-entry .tb-more:hover { background: rgba(200,169,110,0.12) !important; color: #c8a96e !important; }
+  .tb-entry .tb-more:hover { background: color-mix(in srgb, var(--primary) 12%, transparent) !important; color: var(--primary) !important; }
   @media (hover: none) { .tb-entry .tb-more { opacity: 1; } }
-  .tb-btn:hover   { border-color: rgba(200,169,110,0.6) !important; color: #c8a96e !important; }
-  .tb-save:hover  { background: rgba(200,169,110,0.18) !important; }
-  textarea.tb-area:focus { outline: none; border-color: rgba(180,140,80,0.4) !important; }
+  .tb-btn:hover   { border-color: color-mix(in srgb, var(--primary) 60%, transparent) !important; color: var(--primary) !important; }
+  .tb-save:hover  { background: color-mix(in srgb, var(--primary) 18%, transparent) !important; }
+  textarea.tb-area:focus { outline: none; border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important; }
   .tb-journal-list { min-width: 0; }
   .tb-journal-title-trigger {
     display:flex; align-items:center; gap:9px;
     max-width:min(520px,70vw); padding:8px 11px;
     border:1px solid transparent; border-radius:9px;
-    background:transparent; color:#e8dcc8;
+    background:transparent; color:var(--foreground);
     font:inherit; font-size:15px; font-weight:600; cursor:pointer;
   }
   .tb-journal-title-trigger:hover,
   .tb-journal-title-trigger[data-state="open"] {
-    background:rgba(232,220,200,.055);
-    border-color:rgba(180,140,80,.2);
+    background:color-mix(in srgb, var(--foreground) 5.5%, transparent);
+    border-color:color-mix(in srgb, var(--primary) 20%, transparent);
   }
   .tb-journal-title-trigger span {
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
-  .tb-journal-title-trigger svg { flex-shrink:0; color:rgba(232,220,200,.55); }
+  .tb-journal-title-trigger svg { flex-shrink:0; color:color-mix(in srgb, var(--foreground) 55%, transparent); }
   .tb-journal-title-menu {
     width:min(340px,calc(100vw - 24px));
     max-height:none; overflow:hidden; padding:0;
-    border:1px solid rgba(180,140,80,.28); border-radius:14px;
-    background:rgba(21,19,15,.985); color:#e8dcc8;
+    border:1px solid color-mix(in srgb, var(--primary) 28%, transparent); border-radius:14px;
+    background:color-mix(in srgb, var(--card) 98.5%, transparent); color:var(--foreground);
     box-shadow:0 24px 64px rgba(0,0,0,.58), 0 4px 14px rgba(0,0,0,.24);
     -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
     transform-origin:var(--radix-popover-content-transform-origin, top left);
@@ -63,14 +64,14 @@ const css = `
   @media (prefers-reduced-motion: reduce) { .tb-journal-title-menu { animation: none !important; } }
   .tb-journal-title-menu [role="menuitem"] {
     min-height:38px; gap:10px; border-radius:7px;
-    color:#e8dcc8; cursor:pointer;
+    color:var(--foreground); cursor:pointer;
   }
   .tb-journal-title-menu [role="menuitem"]:focus {
-    background:rgba(200,169,110,.12); color:#f1e5d1;
+    background:color-mix(in srgb, var(--primary) 12%, transparent); color:var(--foreground);
   }
   .tb-journal-recent-title {
     display:block; padding:9px 9px 5px;
-    color:rgba(232,220,200,.42); font-size:11px;
+    color:color-mix(in srgb, var(--foreground) 42%, transparent); font-size:11px;
     letter-spacing:.07em; text-transform:uppercase;
   }
   .tb-journal-recent-name {
@@ -112,7 +113,7 @@ const css = `
 
 
 
-  .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid rgba(200,169,110,0.75); outline-offset: 2px; }
+  .tb-entry:focus-visible, .tb-btn:focus-visible, .tb-save:focus-visible { outline: 2px solid color-mix(in srgb, var(--primary) 75%, transparent); outline-offset: 2px; }
   @media (max-width: 768px) {
     .tb-journal-writing { padding: 20px 16px; }
     .tb-journal-toolbar { flex-wrap: wrap; }
@@ -234,14 +235,7 @@ function VoiceButton({ onTranscript, disabled }) {
 
 // ── Concept tags (shown after save) ──────────────────────────────────────────
 function ConceptTag({ label }) {
-  return (
-    <span style={{
-      display: "inline-block", padding: "3px 10px",
-      background: C.goldFaint, border: `1px solid ${C.border}`,
-      borderRadius: 10, fontSize: 11, color: C.gold,
-      marginRight: 5, marginBottom: 4,
-    }}>{label}</span>
-  );
+  return <Badge variant="primary">{label}</Badge>;
 }
 
 // ── Entry list item ───────────────────────────────────────────────────────────
@@ -276,7 +270,7 @@ function FolderPill({ label, count, active, onClick, onRename, onDelete, editabl
           onBlur={submitRename}
           onKeyDown={e => e.key === "Enter" && submitRename()}
           style={{
-            flex: 1, background: "rgba(255,255,255,0.04)",
+            flex: 1, background: "color-mix(in srgb, var(--foreground) 4%, transparent)",
             border: `1px solid ${C.border}`, borderRadius: 3,
             padding: "2px 6px", color: C.text, fontSize: 12,
             fontFamily: "inherit", outline: "none",
@@ -296,11 +290,11 @@ function FolderPill({ label, count, active, onClick, onRename, onDelete, editabl
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
           <span
             onClick={e => { e.stopPropagation(); setEditing(true); }}
-            style={{ fontSize: 11, color: "rgba(232,220,200,0.25)" }}
+            style={{ fontSize: 11, color: "color-mix(in srgb, var(--foreground) 25%, transparent)" }}
           >✎</span>
           <span
             onClick={e => { e.stopPropagation(); onDelete?.(); }}
-            style={{ fontSize: 12, color: "rgba(232,220,200,0.25)" }}
+            style={{ fontSize: 12, color: "color-mix(in srgb, var(--foreground) 25%, transparent)" }}
           >×</span>
         </span>
       )}
@@ -319,8 +313,8 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
     <div style={{
       margin: "10px 12px 0",
       padding: "10px 12px",
-      background: "rgba(200,169,110,0.06)",
-      border: `1px solid rgba(200,169,110,0.25)`,
+      background: "color-mix(in srgb, var(--primary) 6%, transparent)",
+      border: `1px solid color-mix(in srgb, var(--primary) 25%, transparent)`,
       borderRadius: 4,
       animation: "tb-fade 0.3s ease",
     }}>
@@ -333,8 +327,8 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button onClick={() => onAccept(top.id, top.name)} style={{
-          padding: "4px 12px", background: "rgba(200,169,110,0.14)",
-          border: `1px solid rgba(200,169,110,0.5)`, borderRadius: 3,
+          padding: "4px 12px", background: "color-mix(in srgb, var(--primary) 14%, transparent)",
+          border: `1px solid color-mix(in srgb, var(--primary) 50%, transparent)`, borderRadius: 3,
           color: C.gold, fontSize: 11, cursor: "pointer", fontFamily: "inherit",
         }}>Accept</button>
         <button onClick={() => onDismiss(top.id, false)} style={{
@@ -357,8 +351,8 @@ function SuggestionStrip({ suggestions, onAccept, onDismiss }) {
           <div style={{ color: C.textMuted, fontSize: 11, marginBottom: 6 }}>{s.entry_count} entries</div>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => onAccept(s.id, s.name)} style={{
-              padding: "3px 10px", background: "rgba(200,169,110,0.14)",
-              border: `1px solid rgba(200,169,110,0.5)`, borderRadius: 3,
+              padding: "3px 10px", background: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              border: `1px solid color-mix(in srgb, var(--primary) 50%, transparent)`, borderRadius: 3,
               color: C.gold, fontSize: 10.5, cursor: "pointer", fontFamily: "inherit",
             }}>Accept</button>
             <button onClick={() => onDismiss(s.id, false)} style={{
@@ -1018,7 +1012,7 @@ export default function ThoughtBiography() {
                 event.currentTarget.focus();
               }}
             >
-              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid rgba(180,140,80,0.12)", color: "rgba(200,169,110,0.55)", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid color-mix(in srgb, var(--primary) 12%, transparent)", color: "color-mix(in srgb, var(--primary) 55%, transparent)", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
                 Browse your journal
               </div>
               <div className="tb-journal-list" style={{
@@ -1090,7 +1084,7 @@ export default function ThoughtBiography() {
                 placeholder="Folder name…"
                 style={{
                   flex: 1, padding: "4px 8px",
-                  background: "rgba(255,255,255,0.03)",
+                  background: "color-mix(in srgb, var(--foreground) 3%, transparent)",
                   border: `1px solid ${C.border}`, borderRadius: 3,
                   color: C.text, fontSize: 12, fontFamily: "inherit", outline: "none",
                 }}
@@ -1132,7 +1126,7 @@ export default function ThoughtBiography() {
             onKeyDown={event => { if (event.key === "Escape" && searchQuery) { event.stopPropagation(); setSearchQuery(""); } }}
             placeholder="Search your journal…"
             aria-label="Search journal entries"
-            className="h-9 border-[#393328] bg-white/[0.025] pl-8 pr-8 text-xs text-[#e8dcc8] placeholder:text-[#e8dcc8]/40"
+            className="h-9 border-[var(--accent)] bg-white/[0.025] pl-8 pr-8 text-xs text-[var(--foreground)] placeholder:text-[var(--foreground)]/40"
           />
           {searchQuery && (
             <button
@@ -1278,7 +1272,7 @@ export default function ThoughtBiography() {
                 </Button>
               </div>
               {publishStatus && (
-                <span style={{ fontSize: 11, color: publishStatus.startsWith("✓") ? C.gold : "#e07070", marginLeft: 4 }}>
+                <span style={{ fontSize: 11, color: publishStatus.startsWith("✓") ? C.gold : "var(--destructive)", marginLeft: 4 }}>
                   {publishStatus}
                 </span>
               )}
@@ -1339,13 +1333,13 @@ export default function ThoughtBiography() {
           <div style={{
             padding: "12px 28px",
             borderTop: `1px solid ${C.border}`,
-            background: "rgba(200,169,110,0.05)",
+            background: "color-mix(in srgb, var(--primary) 5%, transparent)",
             animation: "tb-fade 0.4s ease",
           }}>
             <div style={{ color: C.goldMuted, fontSize: 11, letterSpacing: "0.1em", marginBottom: 6 }}>
               ✓ SAVED  ·  CONCEPTS EXTRACTED
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {saveResult.concepts?.map(c => (
                 <ConceptTag key={c.label || c} label={c.label || c} />
               ))}
@@ -1361,8 +1355,8 @@ export default function ThoughtBiography() {
           <div style={{
             padding: "10px 28px",
             borderTop: `1px solid ${C.border}`,
-            background: "rgba(192,57,43,0.05)",
-            color: "#e07070", fontSize: 12,
+            background: "color-mix(in srgb, var(--destructive) 5%, transparent)",
+            color: "var(--destructive)", fontSize: 12,
           }}>
             {saveResult.error}
           </div>
@@ -1428,13 +1422,13 @@ export default function ThoughtBiography() {
             position: "fixed", bottom: 24, left: "50%", translate: "-50% 0", zIndex: 2000,
             display: "flex", alignItems: "center", gap: 10,
             padding: "11px 16px", borderRadius: 12, fontSize: 13,
-            background: "rgba(21,19,15,0.985)", color: notice.tone === "ok" ? C.text : "#e07070",
-            border: `1px solid ${notice.tone === "ok" ? "rgba(180,140,80,0.28)" : "rgba(224,112,112,0.4)"}`,
+            background: "color-mix(in srgb, var(--card) 98.5%, transparent)", color: notice.tone === "ok" ? C.text : "var(--destructive)",
+            border: `1px solid ${notice.tone === "ok" ? "color-mix(in srgb, var(--primary) 28%, transparent)" : "color-mix(in srgb, var(--destructive) 40%, transparent)"}`,
             boxShadow: "0 24px 64px rgba(0,0,0,0.58), 0 4px 14px rgba(0,0,0,0.24)",
             WebkitBackdropFilter: "blur(18px)", backdropFilter: "blur(18px)",
           }}
         >
-          <span aria-hidden="true" style={{ color: notice.tone === "ok" ? C.gold : "#e07070" }}>
+          <span aria-hidden="true" style={{ color: notice.tone === "ok" ? C.gold : "var(--destructive)" }}>
             {notice.tone === "ok" ? "✦" : "!"}
           </span>
           {notice.text}
