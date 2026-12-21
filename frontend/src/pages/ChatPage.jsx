@@ -14,22 +14,22 @@ import { ChevronDown, Pencil, Trash2, Plus, Pin, Share2, Copy, Lock, Folder, Arc
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  bg: "#0f0e0b",
-  gold: "#c8a96e",
-  goldFaint: "rgba(200,169,110,0.1)",
-  goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
-  border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
+  bg: "var(--background)",
+  gold: "var(--primary)",
+  goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "color-mix(in srgb, var(--primary) 50%, transparent)",
+  text: "var(--foreground)",
+  textMuted: "var(--muted-foreground)",
+  border: "var(--border)",
+  surface: "var(--card)",
 };
 
 const css = `
   @keyframes chat-fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
   @keyframes chat-blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   .chat-bubble { animation: chat-fade 0.2s ease; }
-  .chat-session:hover { background: rgba(180,140,80,0.06) !important; }
-  .chat-composer textarea::placeholder { color: rgba(232,220,200,0.3); }
+  .chat-session:hover { background: color-mix(in srgb, var(--primary) 6%, transparent) !important; }
+  .chat-composer textarea::placeholder { color: color-mix(in srgb, var(--foreground) 30%, transparent); }
   .chat-cursor { animation: chat-blink 1s step-end infinite; }
   .chat-layout { width:100%; min-width:0; min-height:0; overflow:hidden; }
   .chat-sidebar { min-width:0; }
@@ -45,16 +45,16 @@ const css = `
     max-width:900px;
     margin:0 auto;
     padding:10px 12px 10px 18px;
-    background:rgba(232,220,200,0.045);
-    border:1px solid rgba(180,140,80,0.24);
+    background:color-mix(in srgb, var(--foreground) 4.5%, transparent);
+    border:1px solid color-mix(in srgb, var(--primary) 24%, transparent);
     border-radius:var(--radius-composer);
     box-shadow:var(--shadow-card);
     transition:border-color .2s ease, box-shadow .2s ease, background .2s ease;
   }
   .chat-composer-shell:focus-within {
-    border-color:rgba(200,169,110,0.58);
-    background:rgba(232,220,200,0.06);
-    box-shadow:0 0 0 3px rgba(200,169,110,0.055);
+    border-color:color-mix(in srgb, var(--primary) 58%, transparent);
+    background:color-mix(in srgb, var(--foreground) 6%, transparent);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 5.5%, transparent);
   }
   .chat-composer-shell textarea {
     display:block;
@@ -69,7 +69,7 @@ const css = `
     background:transparent;
     border:0;
     outline:none;
-    color:#e8dcc8;
+    color:var(--foreground);
     font:inherit;
     font-size:14px;
     line-height:1.6;
@@ -90,17 +90,17 @@ const css = `
     width:38px;
     height:38px;
     padding:0;
-    border:1px solid rgba(200,169,110,0.4);
+    border:1px solid color-mix(in srgb, var(--primary) 40%, transparent);
     border-radius:50%;
-    background:rgba(200,169,110,0.14);
-    color:#c8a96e;
+    background:color-mix(in srgb, var(--primary) 14%, transparent);
+    color:var(--primary);
     font-size:22px;
     line-height:1;
     cursor:pointer;
     transition:background .2s ease, transform .2s ease, opacity .2s ease;
   }
   .chat-send-button:not(:disabled):hover {
-    background:rgba(200,169,110,0.28);
+    background:color-mix(in srgb, var(--primary) 28%, transparent);
     transform:translateY(-1px);
   }
   .chat-send-button:disabled {
@@ -109,7 +109,7 @@ const css = `
   }
   .chat-layout button:focus-visible,
   .chat-layout textarea:focus-visible {
-    outline:2px solid #c8a96e;
+    outline:2px solid var(--primary);
     outline-offset:2px;
   }
   .chat-session { transition:background 0.15s ease; }
@@ -374,7 +374,7 @@ export default function ChatPage({ onNavigate }) {
         {quota?.remaining === 0 && (
           <div style={{
             padding: "0 28px 8px",
-            color: "#e07070", fontSize: 12,
+            color: "var(--destructive)", fontSize: 12,
             display: "flex", alignItems: "center", gap: 10,
           }}>
             {quota.trial_ended
@@ -408,8 +408,8 @@ export default function ChatPage({ onNavigate }) {
             }}>
               <div className="chat-message" style={{
                 maxWidth: "70%", padding: "10px 16px", borderRadius: 6,
-                background: m.role === "user" ? C.goldFaint : "rgba(232,220,200,0.04)",
-                border: `1px solid ${m.role === "user" ? C.border : "rgba(232,220,200,0.08)"}`,
+                background: m.role === "user" ? C.goldFaint : "color-mix(in srgb, var(--foreground) 4%, transparent)",
+                border: `1px solid ${m.role === "user" ? C.border : "color-mix(in srgb, var(--foreground) 8%, transparent)"}`,
                 color: C.text, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap",
               }}>
                 {m.content || (streaming && i === messages.length - 1
@@ -422,8 +422,8 @@ export default function ChatPage({ onNavigate }) {
           {error && (
             <div style={{
               margin: "10px 0", padding: "8px 14px", borderRadius: 3,
-              background: "rgba(224,112,112,0.08)", border: "1px solid rgba(224,112,112,0.25)",
-              color: "#e07070", fontSize: 13,
+              background: "color-mix(in srgb, var(--destructive) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--destructive) 25%, transparent)",
+              color: "var(--destructive)", fontSize: 13,
             }}>{error}</div>
           )}
           <div ref={bottomRef} />
