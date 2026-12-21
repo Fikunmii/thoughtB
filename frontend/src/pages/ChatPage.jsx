@@ -47,8 +47,8 @@ const css = `
     padding:10px 12px 10px 18px;
     background:rgba(232,220,200,0.045);
     border:1px solid rgba(180,140,80,0.24);
-    border-radius:24px;
-    box-shadow:0 4px 24px rgba(0,0,0,0.12);
+    border-radius:var(--radius-composer);
+    box-shadow:var(--shadow-card);
     transition:border-color .2s ease, box-shadow .2s ease, background .2s ease;
   }
   .chat-composer-shell:focus-within {

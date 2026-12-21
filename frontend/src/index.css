@@ -81,6 +81,8 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   button, a[role="button"], input[type="button"], input[type="submit"] {
     min-height: var(--tb-touch-min) !important;
   }
+  /* Icon-only buttons are pills/circles: keep them square at the touch minimum so they never turn oval. */
+  button[data-size^="icon"] { min-width: var(--tb-touch-min); }
   input, select, textarea {
     font-size: max(16px, 1em) !important; /* prevents iOS Safari auto-zoom on focus; inline styles set smaller px values so this needs !important, scoped to mobile only */
   }
@@ -144,6 +146,30 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   --font-brand: var(--font-editorial);
 }
 
+/* ── Shape, elevation, motion (Berd-derived system, ThoughtB colours) ─────────
+   Real values live here so Tailwind generates rounded-input, shadow-popover etc.
+   and also exposes them as CSS variables for hand-written CSS. */
+@theme {
+  /* 6px steps so nested radii stay concentric. Buttons/inputs/badges differ on purpose. */
+  --radius-xs: 6px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 24px;
+  --radius-input: 12px;     /* inputs, textareas, selects */
+  --radius-overlay: 18px;   /* popovers, dropdowns, menus */
+  --radius-modal: 24px;     /* dialogs, alert dialogs */
+  --radius-composer: 28px;  /* chat composer only */
+
+  /* Flat at rest; shadows for hover, popovers, dialogs. Black-based for the dark canvas. */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-elevated: 0 3px 12px rgba(0, 0, 0, 0.4);
+  --shadow-popover: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.6);
+
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* ── ThoughtB palette ─────────────────────────────────────────────────────────
    The app is dark-only (<html class="dark">), so one set of tokens serves
    :root and .dark. Every shadcn component reads these, so changing a value
@@ -192,7 +218,16 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   --chart-4: #6e8f7a;
   --chart-5: #a87575;
 
-  --radius: 0.625rem;
+  --radius: 18px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 280ms;
+
+  /* State colours: status only, never decoration (gold stays the accent). */
+  --info: #7ea3c9;
+  --warning: #d9a85a;
 
   --sidebar: var(--tb-sidebar);
   --sidebar-foreground: var(--tb-sidebar-foreground);
@@ -245,7 +280,7 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--tb-border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
@@ -296,7 +331,7 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
   to { opacity: 0; transform: translateY(4px) scale(0.99); filter: blur(1px); }
 }
 .tb-menu-item {
-  border-radius: 8px !important;
+  border-radius: var(--radius-xs) !important;
   transition: background-color 140ms ease, color 140ms ease, padding-left 140ms ease, border-color 140ms ease !important;
 }
 .tb-menu-item:hover,
@@ -353,7 +388,7 @@ body { background: var(--background); font-family: var(--font-sans); overscroll-
 [data-slot="dropdown-menu-radio-item"],
 [data-slot="dropdown-menu-sub-trigger"] {
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition: background-color 120ms ease, color 120ms ease;
 }
 [data-slot="dropdown-menu-label"] {
@@ -381,14 +416,13 @@ select:disabled {
    gold hairlines and motion as the account/settings menu (AccountMenu.jsx). */
 .tb-menu-surface,
 .tb-dialog-surface {
-  background: rgba(21, 19, 15, 0.985);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(180, 140, 80, 0.28);
-  border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.24);
-  color: #e8dcc8;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-popover);
+  color: var(--foreground);
 }
+.tb-dialog-surface { border-radius: var(--radius-modal); box-shadow: var(--shadow-modal); }
 .tb-menu-surface { padding: 8px 0; z-index: 70; }
 .tb-menu-surface[data-state="open"] {
   animation: tb-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -404,7 +438,7 @@ select:disabled {
 .tb-menu-row {
   display: flex; align-items: center; gap: 12px;
   min-height: 40px; margin: 0 6px; padding: 8px 10px;
-  border-radius: 8px; font-size: 13px;
+  border-radius: var(--radius-sm); font-size: 13px;
   color: rgba(200, 169, 110, 0.62);
   cursor: pointer; outline: none; user-select: none;
   transition: background-color 140ms ease, color 140ms ease;
@@ -436,7 +470,7 @@ select:disabled {
 
 /* Borderless ghost actions (open-entry toolbar) */
 .tb-ghost-action {
-  height: 32px; gap: 8px; padding: 0 12px;
+  height: 32px; gap: 8px; padding: 0 12px; border-radius: 999px;
   border: none; background: transparent;
   color: rgba(200, 169, 110, 0.62); font-size: 12.5px;
   transition: background-color 140ms ease, color 140ms ease;
@@ -451,7 +485,7 @@ select:disabled {
 
 /* Dialog form field */
 .tb-dialog-input {
-  height: 42px; border-radius: 10px;
+  height: 42px; border-radius: var(--radius-input);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(180, 140, 80, 0.22);
   color: #e8dcc8; font-size: 14px;
@@ -462,7 +496,7 @@ select:disabled {
 .tb-title-trigger {
   display: inline-flex; align-items: center; gap: 9px;
   max-width: min(70vw, 520px); padding: 8px 12px;
-  border: 1px solid transparent; border-radius: 10px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
   background: transparent; color: #e8dcc8;
   font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   transition: background-color 140ms ease;

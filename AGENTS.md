@@ -68,5 +68,6 @@ ThoughtB is a journaling app that extracts concepts, people, sources and tension
 - Use `@/` imports in the frontend and `cn()` from `@/lib/utils` to merge Tailwind classes.
 - All `<button>` elements need `type="button"` unless intentionally submitting.
 - Use shared primitives from `frontend/src/components/ui/` and semantic tokens before writing one-off styles (see `DESIGN.md`).
+- Shape and elevation come from tokens: buttons `rounded-full`, inputs `rounded-input`, badges `rounded-xs`, cards `rounded-md`, overlays `rounded-overlay`/`rounded-modal`, shadows `shadow-card|popover|modal`. Never override a primitive's radius in feature code (see `DESIGN.md` sections 4 and 5).
 - Backend file edits: assert the text you are replacing exists before replacing it.
 - One concern per PR. Describe what changed, what was and was not tested, and any follow-up the reviewer must do (backfills, env vars, redeploys).

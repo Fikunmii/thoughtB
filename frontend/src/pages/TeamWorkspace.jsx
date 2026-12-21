@@ -47,13 +47,13 @@ function CreateWorkspaceModal({ onCreated, onClose }) {
           value={name} onChange={e => setName(e.target.value)}
           placeholder="e.g. Engineering Team, Research Group"
           onKeyDown={e => e.key === "Enter" && handleCreate()}
-          className="h-11 rounded-lg border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
+          className="h-11 rounded-input border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
           autoFocus
         />
         {err && <div style={{ color:"#e05c5c", fontSize:13, marginTop:8 }}>{err}</div>}
         <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
-          <Button type="button" variant="outline" onClick={onClose} className="h-11 rounded-lg border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
-          <Button type="button" onClick={handleCreate} disabled={loading || !name.trim()} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
+          <Button type="button" variant="outline" onClick={onClose} className="h-11 border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
+          <Button type="button" onClick={handleCreate} disabled={loading || !name.trim()} className="h-11 border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
             {loading ? "Creating…" : "Create"}
           </Button>
         </div>
@@ -91,13 +91,13 @@ function InviteModal({ workspaceId, onClose }) {
               value={email} onChange={e => setEmail(e.target.value)} type="email"
               placeholder="colleague@company.com"
               onKeyDown={e => e.key === "Enter" && handleInvite()}
-              className="h-11 rounded-lg border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
+              className="h-11 rounded-input border-[#333] bg-[#111] px-3.5 text-base text-[#e8d5a3] placeholder:text-[#777] focus-visible:border-[#c8a96e] focus-visible:ring-0"
               autoFocus
             />
             {err && <div style={{ color:"#e05c5c", fontSize:13, marginTop:8 }}>{err}</div>}
             <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end" }}>
-              <Button type="button" variant="outline" onClick={onClose} className="h-11 rounded-lg border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
-              <Button type="button" onClick={handleInvite} disabled={loading || !email.trim()} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
+              <Button type="button" variant="outline" onClick={onClose} className="h-11 border-[#333] bg-transparent px-5 text-[#aaa] hover:bg-[#252525] hover:text-[#e8d5a3]">Cancel</Button>
+              <Button type="button" onClick={handleInvite} disabled={loading || !email.trim()} className="h-11 border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">
                 {loading ? "Sending…" : "Send Invite"}
               </Button>
             </div>
@@ -110,7 +110,7 @@ function InviteModal({ workspaceId, onClose }) {
               {`${window.location.origin}/join-team?token=${result.invite_token}&workspace_id=${workspaceId}`}
             </div>
             <div style={{ marginTop:20, textAlign:"right" }}>
-              <Button type="button" onClick={onClose} className="h-11 rounded-lg border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">Done</Button>
+              <Button type="button" onClick={onClose} className="h-11 border-transparent bg-[#c8a96e] px-5 text-sm font-semibold text-black hover:bg-[#d6b982]">Done</Button>
             </div>
           </>
         )}

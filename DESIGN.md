@@ -1,6 +1,6 @@
 ---
 name: ThoughtB
-description: A private, editorial journaling workspace, documented from the tokens in frontend/src/index.css.
+description: A private, editorial journaling workspace. ThoughtB colours and type on the Berd UI design system (shape, elevation, components), documented from frontend/src/index.css.
 colors:
   bg-background: "#0f0e0b"
   bg-sidebar: "#0c0b09"
@@ -255,6 +255,10 @@ The corner scale derives from `--radius` (0.625rem): `rounded-xs` 4px, `rounded-
 Use the primitives in `frontend/src/components/ui/` before writing feature-level styling. Add a variant to a primitive when a reusable treatment is missing.
 
 ### Buttons
+- **Shape:** `rounded-full` for every button, text and icon-only. Do not override the radius.
+- **Variants:** `default` (gold, the one main action), `outline` (paired secondary), `secondary`, `ghost` (quiet, rows and toolbars), `destructive`, `link`.
+- **Sizes:** `xs` h-7, `sm` h-8, `default` h-9, `lg` h-10; icon sizes `icon-xs` 7, `icon-sm` 8, `icon` 9, `icon-lg` 10.
+- **Rules:** one `default` button per view; all buttons in one zone share one size; icon-only buttons have an accessible label; every `<button>` has `type="button"` unless it submits. Ghost icon buttons have no hover fill, only muted to foreground text.
 
 - **Variants:** `default` (the one main action, gold), `outline`, `secondary`, `ghost`, `destructive`, `link`.
 - **Sizes:** `xs` 24px, `sm` 28px, `default` 32px, `lg` 36px, and `icon`, `icon-xs`, `icon-sm`, `icon-lg`.
@@ -266,6 +270,7 @@ Use the primitives in `frontend/src/components/ui/` before writing feature-level
 `border-input`, `bg-transparent`, `text-foreground`, `placeholder:text-placeholder`. Focus uses `border-ring` and a `ring-ring/50` ring. Invalid uses `aria-invalid:border-destructive`.
 
 ### Cards
+`Card` is `bg-card`, `border-border`, `rounded-md`, `p-6`. Only for a real object boundary (an entry, a tension, a decision). `interactive` adds `hover:shadow-card`. Never nest cards. Lists of items are divided rows, not grids of identical cards.
 
 Use `Card` (`components/ui/card.jsx`): `bg-card text-card-foreground border border-border rounded-xl`, `shadow-card` on hover only when interactive. Use a card only for a real object boundary (an entry, a tension, a decision), never nested, and never as a grid of identical tiles.
 
@@ -297,9 +302,11 @@ Anything the AI states about the user shows its source: the quote, the entry dat
 
 Dialogs, alert dialogs, dropdown menus, popovers and tooltips use the shared primitives. `bg-popover text-popover-foreground`. Dialogs are for blocking decisions and destructive confirmation, never stacked. Prefer inline panels.
 
-### Motion
+### Overlays
+Radix-backed primitives. Popovers and dropdowns `rounded-overlay` + `shadow-popover`; dialogs `rounded-modal` + `shadow-modal`; `bg-popover text-popover-foreground`. Dialogs are for blocking decisions and destructive confirmation; prefer inline panels and popovers. Never stack a dialog on a dialog.
 
-Short and functional. Respect `prefers-reduced-motion`.
+### Motion
+Short and functional (`--duration-fast` 120ms, `--duration-normal` 180ms, `--duration-slow` 280ms, `--ease-out-soft`). Respect `prefers-reduced-motion`.
 
 ## 7. Do's and Don'ts
 
