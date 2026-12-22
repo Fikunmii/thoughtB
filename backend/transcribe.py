@@ -1,35 +1,15 @@
 """
-transcribe.py — Whisper Audio Transcription Endpoint
-------------------------------------------------------
-A FastAPI server that accepts audio file uploads and returns
-transcribed text using OpenAI's Whisper API.
-
-This is the server-side fallback for browsers that don't support
-the Web Speech Recognition API (Firefox, older Safari, etc.)
-
-Usage:
-    pip install fastapi uvicorn python-multipart openai python-dotenv
-    python transcribe.py
-
-Endpoints:
-    POST /transcribe       — Upload audio, get transcript back
-    GET  /health           — Check server status
+POST /transcribe: Whisper voice transcription for the journal recorder.
+Audio is written to a temp file for the API call and deleted afterwards.
 """
 
 import os
 import tempfile
 from pathlib import Path
-from dotenv import load_dotenv
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 import openai
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-load_dotenv(BASE_DIR / ".env")
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+from auth import require_subscription
 
 # Supported audio formats by Whisper
 SUPPORTED_FORMATS = {
@@ -42,26 +22,14 @@ SUPPORTED_EXTENSIONS = {
     ".webm", ".ogg", ".mp3", ".mp4", ".wav", ".flac", ".m4a"
 }
 
-app = FastAPI(title="Thought Biography — Transcription Service")
-
-# Allow requests from your frontend (adjust origin in production)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173", "*"],
-    allow_methods=["POST", "GET"],
-    allow_headers=["*"],
-)
-
-client = openai.OpenAI(api_key=OPENAI_API_KEY)
+router = APIRouter()
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "whisper": "ready"}
-
-
-@app.post("/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+@router.post("/transcribe")
+def transcribe_audio(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_subscription),
+):
     """
     Accept an audio file upload and return its transcript.
     
@@ -69,11 +37,10 @@ async def transcribe_audio(file: UploadFile = File(...)):
     Response: { "transcript": "...", "duration_hint": "..." }
     """
     
-    if not OPENAI_API_KEY:
-        raise HTTPException(
-            status_code=500,
-            detail="OPENAI_API_KEY not configured on server"
-        )
+    # Read per request: a missing key must not stop the whole API from starting
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Voice transcription is not configured")
     
     # Validate content type
     content_type = file.content_type or ""
@@ -88,7 +55,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
             )
     
     # Read file into memory
-    audio_bytes = await file.read()
+    audio_bytes = file.file.read()
     
     if len(audio_bytes) == 0:
         raise HTTPException(status_code=400, detail="Empty audio file received")
@@ -111,7 +78,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
         
         # Call Whisper
         with open(tmp_path, "rb") as audio_file:
-            response = client.audio.transcriptions.create(
+            response = openai.OpenAI(api_key=api_key).audio.transcriptions.create(
                 model="whisper-1",
                 file=audio_file,
                 response_format="text",
@@ -135,14 +102,11 @@ async def transcribe_audio(file: UploadFile = File(...)):
         
         word_count = len(transcript.split())
         
-        return JSONResponse({
-            "transcript": transcript,
-            "word_count": word_count,
-            "status": "success"
-        })
+        return {"transcript": transcript, "word_count": word_count, "status": "success"}
     
     except openai.APIError as e:
-        raise HTTPException(status_code=502, detail=f"Whisper API error: {str(e)}")
+        print(f"[transcribe] Whisper error: {type(e).__name__}")
+        raise HTTPException(status_code=502, detail="Transcription service error")
     
     finally:
         # Always clean up temp file
@@ -151,11 +115,3 @@ async def transcribe_audio(file: UploadFile = File(...)):
         except Exception:
             pass
 
-
-if __name__ == "__main__":
-    import uvicorn
-    print("\n🎙  Thought Biography — Transcription Service")
-    print("   Listening on http://localhost:8001")
-    print("   POST /transcribe  — Upload audio → get transcript")
-    print("   GET  /health      — Server status\n")
-    uvicorn.run(app, host="0.0.0.0", port=8001)
