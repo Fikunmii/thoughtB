@@ -2,7 +2,7 @@
 
 Guidelines for agents (and people) working on ThoughtB.
 
-ThoughtB is a journaling app that extracts concepts, people, sources and tensions from entries into a Neo4j graph. Backend: FastAPI (Python). Frontend: React 19 + Vite + Tailwind 4 + shadcn/ui. AI: Anthropic Claude (extraction, chat, biography) and OpenAI Whisper (voice). Payments: Stripe.
+ThoughtB is building a user's digital self (see `PRODUCT.md`). Today it extracts concepts, people, sources and tensions from journal entries into a Neo4j graph. Backend: FastAPI (Python). Frontend: React 19 + Vite + Tailwind 4 + shadcn/ui. AI: Anthropic Claude (extraction, chat, biography) and OpenAI Whisper (voice). Payments: Stripe.
 
 ## Read first
 
