@@ -11,22 +11,22 @@ import { useIsMobile } from "../hooks/useIsMobile";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  gold: "#c8a96e",
-  goldFaint: "rgba(200,169,110,0.1)",
-  goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
-  border: "rgba(180,140,80,0.18)",
-  surface: "rgba(22,20,15,0.98)",
+  gold: "var(--primary)",
+  goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
+  goldMuted: "var(--muted-foreground)",
+  text: "var(--foreground)",
+  textMuted: "var(--muted-foreground)",
+  border: "var(--border)",
+  surface: "var(--card)",
   typeColors: {
-    author:     "#c8a96e",
-    book:       "#8ab8d0",
-    mentor:     "#c8908a",
-    peer:       "#90c890",
-    historical: "#b8a0d0",
-    article:    "#d0b880",
-    podcast:    "#a0c8b8",
-    conversation: "#c8b0a0",
+    author:     "var(--primary)",
+    book:       "var(--info)",
+    mentor:     "var(--chart-5)",
+    peer:       "var(--success)",
+    historical: "color-mix(in srgb, var(--info) 55%, var(--destructive))",
+    article:    "var(--warning)",
+    podcast:    "var(--chart-4)",
+    conversation: "var(--chart-3)",
   },
 };
 
@@ -118,10 +118,10 @@ export default function InfluenceTrees() {
       .join("path")
       .attr("class", "inf-link")
       .attr("d", linkRadial().angle(d => d.x).radius(d => d.y))
-      .attr("fill", "none")
-      .attr("stroke", d => {
-        if (d.target.data.type === "concept") return "rgba(200,169,110,0.2)";
-        return "rgba(180,140,80,0.35)";
+      .style("fill", "none")
+      .style("stroke", d => {
+        if (d.target.data.type === "concept") return "color-mix(in srgb, var(--primary) 20%, transparent)";
+        return "color-mix(in srgb, var(--primary) 35%, transparent)";
       })
       .attr("stroke-width", d => d.target.data.type === "concept" ? 1 : 1.5)
       .attr("stroke-dasharray", d => d.target.data.type === "concept" ? "3,3" : "none");
@@ -146,15 +146,15 @@ export default function InfluenceTrees() {
     node.filter(d => d.depth === 0)
       .append("circle")
       .attr("r", 20)
-      .attr("fill", "rgba(180,140,80,0.2)")
-      .attr("stroke", C.gold)
+      .style("fill", "color-mix(in srgb, var(--primary) 20%, transparent)")
+      .style("stroke", C.gold)
       .attr("stroke-width", 2);
 
     node.filter(d => d.depth === 0)
       .append("text")
       .attr("text-anchor", "middle")
       .attr("dy", "0.35em")
-      .attr("fill", C.gold)
+      .style("fill", C.gold)
       .attr("font-size", 11)
       .attr("font-family", "var(--font-sans)")
       .text("You");
@@ -164,15 +164,15 @@ export default function InfluenceTrees() {
 
     infNode.append("circle")
       .attr("r", d => 6 + Math.min(d.data.impact_score * 14, 16))
-      .attr("fill", d => `${C.typeColors[d.data.type] || C.gold}33`)
-      .attr("stroke", d => C.typeColors[d.data.type] || C.gold)
+      .style("fill", d => `color-mix(in srgb, ${C.typeColors[d.data.type] || C.gold} 20%, transparent)`)
+      .style("stroke", d => C.typeColors[d.data.type] || C.gold)
       .attr("stroke-width", 1.5);
 
     infNode.append("text")
       .attr("dy", "0.35em")
       .attr("x", d => d.x < Math.PI ? 12 + Math.min(d.data.impact_score * 14, 16) : -(12 + Math.min(d.data.impact_score * 14, 16)))
       .attr("text-anchor", d => d.x < Math.PI ? "start" : "end")
-      .attr("fill", d => C.typeColors[d.data.type] || C.gold)
+      .style("fill", d => C.typeColors[d.data.type] || C.gold)
       .attr("font-size", 12)
       .attr("font-family", "var(--font-sans)")
       .attr("transform", d => d.x >= Math.PI ? "rotate(180)" : "")
@@ -183,15 +183,15 @@ export default function InfluenceTrees() {
 
     conceptNode.append("circle")
       .attr("r", 4)
-      .attr("fill", "rgba(200,169,110,0.4)")
-      .attr("stroke", "rgba(200,169,110,0.7)")
+      .style("fill", "color-mix(in srgb, var(--primary) 40%, transparent)")
+      .style("stroke", "color-mix(in srgb, var(--primary) 70%, transparent)")
       .attr("stroke-width", 1);
 
     conceptNode.append("text")
       .attr("dy", "0.35em")
       .attr("x", d => d.x < Math.PI ? 8 : -8)
       .attr("text-anchor", d => d.x < Math.PI ? "start" : "end")
-      .attr("fill", C.textMuted)
+      .style("fill", C.textMuted)
       .attr("font-size", 10)
       .attr("font-family", "var(--font-sans)")
       .attr("transform", d => d.x >= Math.PI ? "rotate(180)" : "")
@@ -241,7 +241,7 @@ export default function InfluenceTrees() {
               display: "block", width: "100%",
               padding: "8px 12px", marginBottom: 4,
               background: sortBy === k ? C.goldFaint : "none",
-              border: `1px solid ${sortBy === k ? "rgba(180,140,80,0.4)" : "transparent"}`,
+              border: `1px solid ${sortBy === k ? "color-mix(in srgb, var(--primary) 40%, transparent)" : "transparent"}`,
               borderRadius: 3,
               color: sortBy === k ? C.gold : C.textMuted,
               fontSize: 12, textAlign: "left",
@@ -256,7 +256,7 @@ export default function InfluenceTrees() {
           <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.14em", marginBottom: 10, textTransform: "uppercase" }}>Type</div>
           {Object.entries(C.typeColors).map(([type, color]) => (
             <div key={type} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-              <div style={{ width: 10, height: 10, borderRadius: "50%", background: `${color}66`, border: `1.5px solid ${color}` }} />
+              <div style={{ width: 10, height: 10, borderRadius: "50%", background: `color-mix(in srgb, ${color} 40%, transparent)`, border: `1.5px solid ${color}` }} />
               <span style={{ color: C.textMuted, fontSize: 11, textTransform: "capitalize" }}>{type}</span>
             </div>
           ))}
@@ -265,7 +265,7 @@ export default function InfluenceTrees() {
         {data && (
           <div style={{
             padding: "12px 14px",
-            background: "rgba(180,140,80,0.04)",
+            background: "color-mix(in srgb, var(--primary) 4%, transparent)",
             border: `1px solid ${C.border}`,
             borderRadius: 3,
           }}>
@@ -298,7 +298,7 @@ export default function InfluenceTrees() {
           position: "absolute", right: isMobile ? 10 : 20, left: isMobile ? 10 : "auto", top: isMobile ? 10 : 20,
           width: isMobile ? "auto" : 300, maxWidth: "min(300px, calc(100vw - 20px))",
           padding: isMobile ? 16 : 22,
-          background: "rgba(12,11,9,0.97)",
+          background: "color-mix(in srgb, var(--sidebar) 97%, transparent)",
           border: `1px solid ${C.border}`,
           borderRadius: 4,
           animation: "inf-fade 0.25s ease",
@@ -319,7 +319,7 @@ export default function InfluenceTrees() {
           {selected.impact_score != null && (
             <div style={{ marginBottom: 14 }}>
               <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em", marginBottom: 6, textTransform: "uppercase" }}>Impact score</div>
-              <div style={{ width: "100%", height: 4, background: "rgba(180,140,80,0.12)", borderRadius: 2 }}>
+              <div style={{ width: "100%", height: 4, background: "color-mix(in srgb, var(--primary) 12%, transparent)", borderRadius: 2 }}>
                 <div style={{ height: "100%", width: `${selected.impact_score * 100}%`, background: C.gold, borderRadius: 2 }} />
               </div>
               <div style={{ color: C.textMuted, fontSize: 11, marginTop: 4 }}>{Math.round(selected.impact_score * 100)}% influence weight</div>
@@ -334,7 +334,7 @@ export default function InfluenceTrees() {
               {selected.concepts.map(c => (
                 <div key={c.id || c.label} style={{
                   padding: "6px 10px", marginBottom: 4,
-                  background: "rgba(180,140,80,0.06)",
+                  background: "color-mix(in srgb, var(--primary) 6%, transparent)",
                   border: `1px solid ${C.border}`,
                   borderRadius: 3,
                   color: C.text, fontSize: 12,
