@@ -40,11 +40,10 @@ import uuid
 import json
 import secrets
 import hashlib
-import smtplib
 from datetime import datetime, timezone
-from email.mime.text import MIMEText
 
 import anthropic
+from mailer import send_email
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request, Header
 from pydantic import BaseModel
 
@@ -119,28 +118,17 @@ def _require_member(workspace_id: str, user_id: str, min_role: str = "member",
 
 
 def _send_invite_email(to_email: str, inviter_name: str, workspace_name: str, token: str, workspace_id: str):
-    """Fire-and-forget invite email. Fails silently if SMTP not configured."""
-    try:
-        link = f"{FRONTEND_URL}/join-team?token={token}&workspace_id={workspace_id}"
-        body = (
-            f"Hi,\n\n"
-            f"{inviter_name} has invited you to join the '{workspace_name}' "
-            f"workspace on ThoughtB.\n\n"
-            f"Accept invite:\n{link}\n\n"
-            f"This link expires in 7 days.\n\n"
-            f"— ThoughtB"
-        )
-        msg = MIMEText(body)
-        msg["Subject"] = f"{inviter_name} invited you to {workspace_name} on ThoughtB"
-        msg["From"] = os.getenv("EMAIL_FROM", "noreply@thoughtbiography.site")
-        msg["To"] = to_email
-
-        with smtplib.SMTP(os.getenv("SMTP_HOST", ""), int(os.getenv("SMTP_PORT", 587))) as smtp:
-            smtp.starttls()
-            smtp.login(os.getenv("SMTP_USER", ""), os.getenv("SMTP_PASSWORD", ""))
-            smtp.send_message(msg)
-    except Exception:
-        pass  # email is best-effort; the token is returned to the caller too
+    """Fire-and-forget invite email. Fails silently if email is not configured."""
+    link = f"{FRONTEND_URL}/join-team?token={token}&workspace_id={workspace_id}"
+    body = (
+        f"Hi,\n\n"
+        f"{inviter_name} has invited you to join the '{workspace_name}' "
+        f"workspace on ThoughtB.\n\n"
+        f"Accept invite:\n{link}\n\n"
+        f"This link expires in 7 days.\n\n"
+        f"— ThoughtB"
+    )
+    send_email(to_email, f"{inviter_name} invited you to {workspace_name} on ThoughtB", body)
 
 
 # ── request models ────────────────────────────────────────────────────────────

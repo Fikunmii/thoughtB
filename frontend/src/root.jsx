@@ -3,6 +3,8 @@ import { useState, useEffect, lazy, Suspense } from "react";
 import { AuthStorage, authFetch } from "./auth/authService";
 import { startCheckout } from "./components/plans";
 import TrialGate from "./components/TrialGate";
+import PasswordReset from "./auth/PasswordReset";
+import { resetToken } from "./auth/resetToken";
 
 // ── Lazy-loaded application sections ─────────────────────────────────────────
 
@@ -94,7 +96,7 @@ function nextScene() {
 
 // ── Root component ────────────────────────────────────────────────────────────
 
-export default function Root() {
+function Scenes() {
   const [scene, setScene] = useState(() => {
     // /capture — launched from home screen icon.
     // If logged in, show capture page.
@@ -365,4 +367,8 @@ export default function Root() {
       <TrialGate />
     </>
   );
+}
+export default function Root() {
+  const [token, setToken] = useState(resetToken);
+  return token ? <PasswordReset token={token} onBack={() => setToken(null)} /> : <Scenes />;
 }

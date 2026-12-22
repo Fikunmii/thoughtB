@@ -15,6 +15,7 @@ import httpx
 from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
+import password_reset
 from fastapi import (
     APIRouter,
     HTTPException,
@@ -1428,6 +1429,7 @@ def logout(
 
 
 def register_auth_routes(app):
+    password_reset.register(router, driver, hash_password)
 
     setup_user_indexes()
 
