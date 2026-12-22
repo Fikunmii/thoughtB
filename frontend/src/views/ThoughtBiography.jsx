@@ -186,7 +186,7 @@ function VoiceButton({ onTranscript, disabled }) {
       });
       if (!res.ok) throw new Error("Transcription failed");
       const d = await res.json();
-      onTranscript(d.text);
+      onTranscript(d.transcript);
     } catch {
       setError("Transcription failed. Try typing instead.");
     } finally {
