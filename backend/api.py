@@ -77,6 +77,7 @@ claude = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 # ── Import route registrars ───────────────────────────────────────────────────
 from auth                  import register_auth_routes, get_current_user, require_subscription
+from transcribe            import router as transcribe_router
 from search_api            import register_search_routes
 from export_api            import register_export_routes
 from reminders_sharing_api import register_reminders_sharing_routes
@@ -88,15 +89,6 @@ try:
 except ImportError:
     BIOGRAPHY_AVAILABLE = False
     print("⚠ biography_api.py not found — biography routes disabled")
-
-# Transcription route (from transcribe.py — built in earlier session)
-try:
-    from transcribe import router as transcribe_router
-    TRANSCRIBE_AVAILABLE = True
-except ImportError:
-    TRANSCRIBE_AVAILABLE = False
-    print("⚠ transcribe.py not found — transcription route disabled")
-
 
 # ── Startup: create Neo4j indexes ─────────────────────────────────────────────
 def setup_indexes():
@@ -269,8 +261,7 @@ try:
 except Exception as e:
     print(f"⚠ chat_api not loaded: {e}")
 
-if TRANSCRIBE_AVAILABLE:
-    app.include_router(transcribe_router)
+app.include_router(transcribe_router)
 
 # email_inbound registered below after extract_with_claude / write_extraction_to_graph are defined
 
