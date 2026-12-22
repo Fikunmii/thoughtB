@@ -89,9 +89,11 @@ function StatCard({ label, value, sub, icon, delay = 0 }) {
 }
 
 // ── Open question card ───────────────────────────────────────────────────────
-function QuestionCard({ question, entry_date, concept }) {
+function QuestionCard({ question, entry_date, concept, onAnswer }) {
   return (
-    <div className="dash-question" style={{
+    <div className="dash-question" role="button" tabIndex={0} onClick={onAnswer}
+      onKeyDown={e => e.key === "Enter" && onAnswer?.()} style={{
+      cursor: "pointer",
       padding: "14px 16px",
       background: "color-mix(in srgb, var(--primary) 4%, transparent)",
       border: `1px solid ${C.border}`,
@@ -246,7 +248,11 @@ export default function Dashboard({ onNavigate, user }) {
           {/* Latest entry */}
           <Section title="Most recent entry" action="All entries →" onAction={() => onNavigate?.("journal")}>
             {d.latest_entry ? (
-              <div className="dash-entry" style={{
+              <div className="dash-entry" role="button" tabIndex={0}
+                onClick={() => onNavigate?.("journal", { entryId: d.latest_entry.id })}
+                onKeyDown={e => e.key === "Enter" && onNavigate?.("journal", { entryId: d.latest_entry.id })}
+                style={{
+                cursor: "pointer",
                 padding: "16px 18px",
                 background: C.goldFaint,
                 border: `1px solid ${C.border}`,
@@ -280,10 +286,10 @@ export default function Dashboard({ onNavigate, user }) {
           </Section>
 
           {/* Open questions */}
-          <Section title="Open questions" sub={`${d.open_questions?.length || 0} unresolved`} action="Resolve →" onAction={() => onNavigate?.("contradictions")}>
+          <Section title="Open questions" sub={`${d.open_questions?.length || 0} unresolved`} action="Write →" onAction={() => onNavigate?.("journal", { prompt: d.open_questions?.[0]?.question })}>
             {d.open_questions?.length > 0
               ? d.open_questions.slice(0, 3).map((q, i) => (
-                  <QuestionCard key={i} {...q} />
+                  <QuestionCard key={i} {...q} onAnswer={() => onNavigate?.("journal", { prompt: q.question })} />
                 ))
               : <EmptyState icon="?" title="No open questions" subtitle="Questions surface as your writing reveals unresolved tensions." />
             }

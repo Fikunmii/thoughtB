@@ -16,11 +16,11 @@ import DataState from "../components/DataState";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.1)", goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
-  border: "rgba(180,140,80,0.18)", surface: "rgba(22,20,15,0.98)",
-  nodeTypes: { Concept: "#c8a96e", Person: "#c8908a", Source: "#8ab8d0", LifeContext: "#90c890" },
-  edgeTypes: { REINFORCES: "rgba(120,180,120,0.5)", CONTRADICTS: "rgba(180,100,100,0.5)", EVOLVED_INTO: "rgba(200,169,110,0.5)", INTRODUCED: "rgba(138,184,208,0.5)", CATALYZED: "rgba(138,184,208,0.5)" },
+  gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)", goldMuted: "var(--muted-foreground)",
+  text: "var(--foreground)", textMuted: "var(--muted-foreground)",
+  border: "var(--border)", surface: "var(--card)",
+  nodeTypes: { Concept: "var(--primary)", Person: "var(--chart-5)", Source: "var(--info)", LifeContext: "var(--success)" },
+  edgeTypes: { REINFORCES: "color-mix(in srgb, var(--success) 50%, transparent)", CONTRADICTS: "color-mix(in srgb, var(--destructive) 50%, transparent)", EVOLVED_INTO: "color-mix(in srgb, var(--primary) 50%, transparent)", INTRODUCED: "color-mix(in srgb, var(--info) 50%, transparent)", CATALYZED: "color-mix(in srgb, var(--info) 50%, transparent)" },
 };
 
 const css = `
@@ -28,8 +28,8 @@ const css = `
   @keyframes tp-pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
   .tp-scrubber::-webkit-slider-thumb {
     -webkit-appearance: none; width: 18px; height: 18px;
-    background: #c8a96e; border-radius: 50%; cursor: pointer;
-    box-shadow: 0 0 8px rgba(200,169,110,0.5);
+    background: var(--primary); border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 50%, transparent);
   }
   .tp-scrubber { -webkit-appearance: none; height: 3px; outline: none; border-radius: 2px; }
 `;
@@ -111,7 +111,7 @@ export default function TemporalPlayback() {
       svg.append("text")
         .attr("x", W / 2).attr("y", H / 2)
         .attr("text-anchor", "middle")
-        .attr("fill", "rgba(200,169,110,0.4)")
+        .style("fill", "color-mix(in srgb, var(--primary) 40%, transparent)")
         .attr("font-family", "var(--font-sans)")
         .attr("font-size", 14)
         .text("No concepts existed yet at this point in time");
@@ -130,7 +130,7 @@ export default function TemporalPlayback() {
 
     const link = g.append("g").selectAll("line")
       .data(edges).join("line")
-      .attr("stroke", d => C.edgeTypes[d.type] || "rgba(180,140,80,0.3)")
+      .style("stroke", d => C.edgeTypes[d.type] || "color-mix(in srgb, var(--primary) 30%, transparent)")
       .attr("stroke-width", d => d.type === "CONTRADICTS" ? 2 : 1.2)
       .attr("stroke-dasharray", d => d.type === "EVOLVED_INTO" ? "6,3" : "none");
 
@@ -144,13 +144,13 @@ export default function TemporalPlayback() {
 
     nodeG.append("circle")
       .attr("r", d => d.type === "Concept" ? 6 + (d.frequency || 1) * 2 : 8)
-      .attr("fill", d => `${C.nodeTypes[d.type] || C.gold}33`)
-      .attr("stroke", d => C.nodeTypes[d.type] || C.gold)
+      .style("fill", d => `color-mix(in srgb, ${C.nodeTypes[d.type] || C.gold} 20%, transparent)`)
+      .style("stroke", d => C.nodeTypes[d.type] || C.gold)
       .attr("stroke-width", 1.5);
 
     nodeG.append("text")
       .attr("dy", -12).attr("text-anchor", "middle")
-      .attr("fill", d => C.nodeTypes[d.type] || C.gold)
+      .style("fill", d => C.nodeTypes[d.type] || C.gold)
       .attr("font-size", 11)
       .attr("font-family", "var(--font-sans)")
       .text(d => d.label || d.name);
@@ -204,7 +204,7 @@ export default function TemporalPlayback() {
         <div style={{
           position: "absolute", top: 20, left: 20,
           padding: "10px 16px",
-          background: "rgba(10,9,7,0.85)",
+          background: "color-mix(in srgb, var(--sidebar) 85%, transparent)",
           border: `1px solid ${C.border}`,
           borderRadius: 3,
           animation: "tp-fade 0.3s ease",
@@ -226,7 +226,7 @@ export default function TemporalPlayback() {
         <div style={{
           position: "absolute", top: 20, right: 20,
           padding: "10px 14px",
-          background: "rgba(10,9,7,0.85)",
+          background: "color-mix(in srgb, var(--sidebar) 85%, transparent)",
           border: `1px solid ${C.border}`,
           borderRadius: 3,
         }}>
@@ -270,7 +270,7 @@ export default function TemporalPlayback() {
           className="tp-scrubber"
           style={{
             width: "100%", marginBottom: 16,
-            background: `linear-gradient(to right, rgba(200,169,110,0.6) ${sliderVal}%, rgba(180,140,80,0.15) ${sliderVal}%)`,
+            background: `linear-gradient(to right, color-mix(in srgb, var(--primary) 60%, transparent) ${sliderVal}%, color-mix(in srgb, var(--primary) 15%, transparent) ${sliderVal}%)`,
             cursor: "pointer",
           }}
         />
@@ -279,8 +279,8 @@ export default function TemporalPlayback() {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={() => setSliderVal(0)} title="Rewind" style={btnStyle}>⏮</button>
           <button onClick={() => setPlaying(p => !p)} title={playing ? "Pause" : "Play"} style={{
-            ...btnStyle, background: playing ? "rgba(200,169,110,0.15)" : "rgba(180,140,80,0.08)",
-            border: `1px solid ${playing ? "rgba(200,169,110,0.4)" : C.border}`,
+            ...btnStyle, background: playing ? "color-mix(in srgb, var(--primary) 15%, transparent)" : "color-mix(in srgb, var(--primary) 8%, transparent)",
+            border: `1px solid ${playing ? "color-mix(in srgb, var(--primary) 40%, transparent)" : C.border}`,
             color: playing ? C.gold : C.goldMuted,
           }}>
             {playing ? "⏸" : "▶"}
@@ -291,7 +291,7 @@ export default function TemporalPlayback() {
             {[1, 2, 5].map(s => (
               <button key={s} onClick={() => setSpeed(s)} style={{
                 padding: "5px 10px",
-                background: speed === s ? "rgba(200,169,110,0.12)" : "none",
+                background: speed === s ? "color-mix(in srgb, var(--primary) 12%, transparent)" : "none",
                 border: `1px solid ${speed === s ? C.border : "transparent"}`,
                 borderRadius: 3,
                 color: speed === s ? C.gold : C.textMuted,
@@ -313,8 +313,8 @@ export default function TemporalPlayback() {
 
 const btnStyle = {
   padding: "8px 14px", background: "none",
-  border: `1px solid rgba(180,140,80,0.2)`,
-  borderRadius: 3, color: "rgba(200,169,110,0.6)",
+  border: `1px solid color-mix(in srgb, var(--primary) 20%, transparent)`,
+  borderRadius: 3, color: "color-mix(in srgb, var(--primary) 60%, transparent)",
   fontSize: 14, cursor: "pointer", fontFamily: "var(--font-sans)",
   transition: "all 0.15s",
 };

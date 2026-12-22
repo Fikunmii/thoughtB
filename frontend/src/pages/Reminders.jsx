@@ -7,14 +7,14 @@ import DataState from "../components/DataState";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.08)", goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
-  border: "rgba(180,140,80,0.18)", surface: "rgba(22,20,15,0.98)",
+  gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 8%, transparent)", goldMuted: "var(--muted-foreground)",
+  text: "var(--foreground)", textMuted: "var(--muted-foreground)",
+  border: "var(--border)", surface: "var(--card)",
 };
 
 const css = `
   @keyframes rm-fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:translateY(0) } }
-  .rm-prompt:hover { border-color: rgba(180,140,80,0.4) !important; background: rgba(26,23,17,0.98) !important; }
+  .rm-prompt:hover { border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important; background: var(--popover) !important; }
 `;
 
 function inject() {
@@ -27,7 +27,7 @@ function inject() {
 // ── Prompt card ───────────────────────────────────────────────────────────────
 function PromptCard({ prompt, concept, type, onWrite, delay = 0 }) {
   const typeColors = {
-    contradiction: "#e07070", drift: "#c8a96e", silence: "#8ab8d0", open: "#90c890",
+    contradiction: "var(--destructive)", drift: "var(--primary)", silence: "var(--info)", open: "var(--success)",
   };
   const typeLabels = {
     contradiction: "Unresolved tension", drift: "Shifting concept", silence: "Long absence", open: "Open question",
@@ -46,8 +46,8 @@ function PromptCard({ prompt, concept, type, onWrite, delay = 0 }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
         <span style={{
           padding: "2px 8px",
-          background: `${typeColors[type] || C.gold}22`,
-          border: `1px solid ${typeColors[type] || C.gold}44`,
+          background: `color-mix(in srgb, ${typeColors[type] || C.gold} 13%, transparent)`,
+          border: `1px solid color-mix(in srgb, ${typeColors[type] || C.gold} 27%, transparent)`,
           borderRadius: 10, fontSize: 10, letterSpacing: "0.1em",
           color: typeColors[type] || C.gold,
           textTransform: "uppercase",
@@ -147,7 +147,7 @@ export default function Reminders({ onNavigate }) {
         {digest && (
           <div style={{
             padding: "18px 22px", marginBottom: 28,
-            background: "rgba(180,140,80,0.06)",
+            background: "color-mix(in srgb, var(--primary) 6%, transparent)",
             border: `1px solid ${C.border}`,
             borderRadius: 4,
             animation: "rm-fade 0.4s ease",
@@ -242,15 +242,15 @@ export default function Reminders({ onNavigate }) {
                 onClick={() => setSettings(s => ({ ...s, [key]: !s[key] }))}
                 style={{
                   width: 38, height: 20, borderRadius: 10,
-                  background: settings[key] ? "rgba(200,169,110,0.4)" : "rgba(180,140,80,0.1)",
-                  border: `1px solid ${settings[key] ? "rgba(200,169,110,0.6)" : C.border}`,
+                  background: settings[key] ? "color-mix(in srgb, var(--primary) 40%, transparent)" : "color-mix(in srgb, var(--primary) 10%, transparent)",
+                  border: `1px solid ${settings[key] ? "color-mix(in srgb, var(--primary) 60%, transparent)" : C.border}`,
                   cursor: "pointer", position: "relative", transition: "all 0.2s",
                 }}>
                 <div style={{
                   position: "absolute", top: 2,
                   left: settings[key] ? 18 : 2,
                   width: 14, height: 14, borderRadius: "50%",
-                  background: settings[key] ? C.gold : "rgba(180,140,80,0.4)",
+                  background: settings[key] ? C.gold : "color-mix(in srgb, var(--primary) 40%, transparent)",
                   transition: "left 0.2s, background 0.2s",
                 }} />
               </div>
@@ -267,7 +267,7 @@ export default function Reminders({ onNavigate }) {
               display: "block", width: "100%",
               padding: "8px 12px", marginBottom: 4,
               background: settings.frequency === k ? C.goldFaint : "none",
-              border: `1px solid ${settings.frequency === k ? "rgba(180,140,80,0.35)" : "transparent"}`,
+              border: `1px solid ${settings.frequency === k ? "color-mix(in srgb, var(--primary) 35%, transparent)" : "transparent"}`,
               borderRadius: 3,
               color: settings.frequency === k ? C.gold : C.textMuted,
               fontSize: 12, textAlign: "left",
@@ -278,10 +278,10 @@ export default function Reminders({ onNavigate }) {
 
         <button onClick={saveSettings} style={{
           padding: "11px", marginTop: "auto",
-          background: saved ? "rgba(120,180,120,0.1)" : C.goldFaint,
-          border: `1px solid ${saved ? "rgba(120,180,120,0.3)" : C.border}`,
+          background: saved ? "color-mix(in srgb, var(--success) 10%, transparent)" : C.goldFaint,
+          border: `1px solid ${saved ? "color-mix(in srgb, var(--success) 30%, transparent)" : C.border}`,
           borderRadius: 3,
-          color: saved ? "#8aba8a" : C.gold,
+          color: saved ? "var(--success)" : C.gold,
           fontSize: 12, letterSpacing: "0.1em",
           cursor: "pointer", fontFamily: "inherit",
           transition: "all 0.2s",
