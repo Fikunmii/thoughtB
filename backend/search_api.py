@@ -161,6 +161,7 @@ def get_dashboard_data(user_id: str) -> dict:
         if le:
             e = dict(le["e"])
             latest = {
+                "id":            e.get("id"),
                 "created_at":    serialize_dt(e.get("created_at")),
                 "emotional_tone": e.get("emotional_tone", ""),
                 "excerpt":        e.get("content", "")[:280],

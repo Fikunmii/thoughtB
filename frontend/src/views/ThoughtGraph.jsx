@@ -190,7 +190,7 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
 
           {/* Actions */}
           <div style={{ display: "flex", gap: 6, marginTop: 14 }}>
-            <button onClick={() => onNavigate?.("drift")} style={{
+            <button onClick={() => onNavigate?.("drift", { concept: concept.label })} style={{
               flex: 1, padding: "6px 0", background: C.goldFaint,
               border: `1px solid ${C.border}`, borderRadius: 3,
               color: C.gold, fontSize: 11, cursor: "pointer",

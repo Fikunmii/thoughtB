@@ -220,7 +220,7 @@ function ConceptItem({ concept, isActive, onClick }) {
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
-export default function ConceptDriftTimeline() {
+export default function ConceptDriftTimeline({ params }) {
   inject();
   const isMobile = useIsMobile();
   const [mobileShowList, setMobileShowList] = useState(true);
@@ -246,11 +246,13 @@ export default function ConceptDriftTimeline() {
           overall_direction: c.drift_direction || "unassessed",
         }));
         setConcepts(enriched);
-        setActive(enriched[0] || null);
+        const asked = enriched.find(c => c.label === params?.concept);
+        setActive(asked || enriched[0] || null);
+        if (asked) setMobileShowList(false);
       })
       .catch(() => { setConcepts([]); setActive(null); setLoadError(true); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [params?.concept]);
 
   useEffect(() => { fetchConcepts(); }, [fetchConcepts]);
 

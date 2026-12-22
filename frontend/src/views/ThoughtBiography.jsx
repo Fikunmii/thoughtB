@@ -388,7 +388,7 @@ async function patchEntry(id, body) {
   }
 }
 
-export default function ThoughtBiography() {
+export default function ThoughtBiography({ params }) {
   injectStyles();
   const isMobile = useIsMobile();
   const [showBrowsePanel, setShowBrowsePanel] = useState(false);
@@ -740,6 +740,22 @@ export default function ThoughtBiography() {
     }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery, activeFolderId, archiveView, showNotice]);
+
+  // Arrived from another screen with a specific entry to read
+  useEffect(() => {
+    if (!params?.entryId) return;
+    let cancelled = false;
+    authFetch(`${API}/entries/${params.entryId}`)
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
+      .then(entry => {
+        if (cancelled) return;
+        setOpenedEntry(entry);
+        setActiveId(entry.id);
+        setMode("view");
+      })
+      .catch(() => { if (!cancelled) setNotice({ text: "Couldn’t open that entry. Find it under All Entries.", tone: "error" }); });
+    return () => { cancelled = true; };
+  }, [params]);
 
   // Word count
   useEffect(() => {
@@ -1308,7 +1324,7 @@ export default function ThoughtBiography() {
               value={draft}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={
+              placeholder={params?.prompt ||
                 `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
               }
               footer={

@@ -144,8 +144,8 @@ function teamTabFromPath() {
 
 // ── View router ────────────────────────────────────────────────────────────────
 
-function ViewRouter({ view, user, onNavigate, team, teamOnly }) {
-  const props = { user, onNavigate };
+function ViewRouter({ view, user, onNavigate, team, teamOnly, params }) {
+  const props = { user, onNavigate, params };
 
   if (SETTINGS_IDS.includes(view)) {
     return <Settings section={view} teamOnly={teamOnly} {...props} />;
@@ -382,7 +382,9 @@ export default function App() {
     }
   }, [effectiveActiveWsId]);
 
-  const navigate = useCallback((viewId) => {
+  const [navParams, setNavParams] = useState(null);
+
+  const navigate = useCallback((viewId, params) => {
     if (!NAV.some((item) => item.id === viewId)) return;
 
     const nextPath = pathForView(viewId);
@@ -391,6 +393,7 @@ export default function App() {
       window.history.pushState({ view: viewId }, "", nextPath);
     }
 
+    setNavParams(params || null);
     setActiveView(viewId);
     setDrawerOpen(false);
   }, []);
@@ -408,6 +411,7 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const nextView = viewFromPath();
+      setNavParams(null);
       setActiveView(nextView);
       if (nextView === "team") setTeamTab(teamTabFromPath());
       setDrawerOpen(false);
@@ -1190,6 +1194,7 @@ export default function App() {
                 teamOnly={teamOnly}
                 user={user}
                 onNavigate={navigate}
+                params={navParams}
                 team={{
                   embedded: true,
                   workspaces,
