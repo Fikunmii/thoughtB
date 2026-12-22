@@ -109,7 +109,7 @@ export default function Billing() {
           </h1>
           {trialEligible && (
             <div style={{ color: C.textMuted, fontSize: 13, marginTop: 12 }}>
-              Card required. You won't be charged for 14 days — cancel anytime before then.
+              No card needed. Add one before your 14 days end to keep writing.
             </div>
           )}
           {error && <div style={{ color: "var(--destructive)", fontSize: 13, marginTop: 12 }}>{error}</div>}
