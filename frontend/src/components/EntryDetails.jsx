@@ -66,8 +66,8 @@ export default function EntryDetails({ entry, onSaved }) {
         {form.authorship !== "self" && <Badge variant="outline">Not all your words</Badge>}
         {failed && <Badge variant="destructive">Not processed</Badge>}
         {waiting && <Badge variant="info">Waiting to be processed</Badge>}
-        {(failed || waiting) && <Button type="button" variant="outline" size="sm" onClick={retry}>Retry</Button>}
-        <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        {(failed || waiting) && <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" onClick={retry}>Retry</Button>}
+        <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11" aria-expanded={open} onClick={() => setOpen(v => !v)}>
           Details
         </Button>
         <span role="status" className="text-muted-foreground">{status}</span>
@@ -88,7 +88,7 @@ export default function EntryDetails({ entry, onSaved }) {
             <select className={SELECT} value={form.domain} onChange={set("domain")}>
               {DOMAINS.map(v => <option key={v} value={v}>{v || "Not set"}</option>)}
             </select></label>
-          <Button type="button" className="self-end justify-self-start" onClick={save}>Save details</Button>
+          <Button type="button" variant="outline" className="self-end justify-self-start max-md:min-h-11" onClick={save}>Save details</Button>
         </div>
       )}
     </div>

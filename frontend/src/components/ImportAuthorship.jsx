@@ -48,10 +48,10 @@ export default function ImportAuthorship() {
         return (
           <div key={source} className="flex flex-wrap items-center gap-2">
             <span>{LABELS[source]}: {counts.self || 0} of {total} marked as yours</span>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => mark(source, "self")}>
+            <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => mark(source, "self")}>
               I wrote all of these
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => mark(source, "mixed")}>
+            <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => mark(source, "mixed")}>
               Not all mine
             </Button>
           </div>

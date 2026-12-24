@@ -393,6 +393,7 @@ async function patchEntry(id, body) {
 export default function ThoughtBiography({ params }) {
   injectStyles();
   const voiceRef = useRef(null);
+  const [editingId, setEditingId] = useState(null);
   const [decision, setDecision] = useState(null); // null, or { rejected, why }
   const isMobile = useIsMobile();
   const [showBrowsePanel, setShowBrowsePanel] = useState(false);
@@ -579,6 +580,7 @@ export default function ThoughtBiography({ params }) {
   const startNew = useCallback(() => {
     setMode("new");
     voiceRef.current = null;
+    setEditingId(null);
     setDecision(null);
     setActiveId(null);
     setDraft("");
@@ -781,6 +783,7 @@ export default function ThoughtBiography({ params }) {
   const [showPublish, setShowPublish]       = useState(false);
 
   async function openEntry(entry) {
+    setEditingId(null);
     setMode("view");
     setActiveId(entry.id);
     setOpenedEntry(entry);
@@ -1317,6 +1320,7 @@ export default function ThoughtBiography({ params }) {
             <EntryDetails key={openedEntry.id} entry={openedEntry}
               onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
             <EntryText key={`text-${openedEntry.id}`} entry={openedEntry}
+              onEditingChange={on => setEditingId(on ? openedEntry.id : null)}
               onSaved={next => { setOpenedEntry(next); setDraft(next.content); patchLocalEntry(next.id, next); }} />
           </>
         )}
@@ -1332,7 +1336,7 @@ export default function ThoughtBiography({ params }) {
                 fontFamily: "'EB Garamond', Georgia, serif",
                 whiteSpace: "pre-wrap", animation: "tb-fade 0.3s ease",
               }}>
-                {draft}
+                {editingId !== activeId && draft}
               </div>
             )
           ) : (
@@ -1361,12 +1365,14 @@ export default function ThoughtBiography({ params }) {
               }
               footer={
                 <>
+                  <div className="flex items-center gap-2">
                   <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
-                  <Button type="button" variant={decision ? "secondary" : "ghost"} size="sm"
+                  <Button type="button" variant={decision ? "secondary" : "ghost"} size="sm" className="max-md:min-h-11"
                     aria-pressed={!!decision}
                     onClick={() => setDecision(d => d ? null : { rejected: "", why: "" })}>
                     Decision
                   </Button>
+                  </div>
                   <Button
                     type="button"
                     size="icon-lg"
