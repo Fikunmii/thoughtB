@@ -1,0 +1,100 @@
+"""
+Run the evidence-layer queries against a throwaway local Neo4j. No AI calls.
+
+    docker run -d --name tb-test -p 7687:7687 -e NEO4J_AUTH=neo4j/testpassword neo4j:5
+    python smoke_evidence.py
+"""
+import os
+import secrets
+
+# Set before any app import, so a .env holding live credentials is never used
+os.environ.update(
+    NEO4J_URI="bolt://localhost:7687", NEO4J_USER="neo4j", NEO4J_PASSWORD="testpassword",
+    JWT_SECRET_KEY=secrets.token_hex(32), ANTHROPIC_API_KEY="test", OPENAI_API_KEY="test",
+)
+
+from fastapi.testclient import TestClient
+
+import api
+import auth
+import chat_api
+import digest
+import evidence
+
+UID = "smoke-user"
+TEXT = "I value freedom but I also want commitment."
+
+
+def fake_extract(content: str) -> dict:
+    return {
+        "concepts": [{"label": "Freedom", "context_snippet": content},
+                     {"label": "Commitment", "context_snippet": content}],
+        "relationships": [{"from": "Freedom", "to": "Commitment", "type": "CONTRADICTS",
+                           "quote": content, "confidence": 0.9}],
+        "people_mentioned": ["Ada"], "sources_referenced": [],
+    }
+
+
+api.extract_with_claude = fake_extract
+user = {"user_id": UID, "email": "smoke@example.com"}
+api.app.dependency_overrides[auth.get_current_user] = lambda: user
+api.app.dependency_overrides[auth.require_subscription] = lambda: user
+api.require_subscription = lambda current_user: current_user
+
+failures = []
+
+
+def check(name, ok):
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        failures.append(name)
+
+
+def call(client, method, path, **kwargs):
+    res = client.request(method, path, **kwargs)
+    check(f"{method} {path} -> {res.status_code}", res.status_code < 400)
+    return res.json() if res.status_code < 400 else {}
+
+
+def wipe():
+    with api.driver.session() as s:
+        s.run("MATCH (n) WHERE n.user_id = $u OR n.id = $u DETACH DELETE n", u=UID)
+
+
+with TestClient(api.app) as client:
+    wipe()
+    with api.driver.session() as s:
+        s.run("CREATE (:User {id: $u, email: 'smoke@example.com'})", u=UID)
+
+    entry = call(client, "POST", "/entries", json={"content": TEXT, "date": "2021-03-12"})["id"]
+    check("own entry draws a tension", call(client, "GET", "/graph/stats").get("contradictions") == 1)
+
+    call(client, "PATCH", f"/entries/{entry}", json={"content": TEXT + " Still."})
+    check("old wording kept", len(call(client, "GET", f"/entries/{entry}/versions")) == 1)
+
+    for path in ("/entries", f"/entries/{entry}", "/graph", "/temporal-data", "/concepts",
+                 "/dashboard", "/authorship/imports"):
+        call(client, "GET", path)
+    digest.get_digest_data(UID)
+    chat_api.retrieve_context(UID, "freedom")
+    check("digest and chat queries run", True)
+
+    first = evidence.insert_entry(api.driver, UID, "An imported page about freedom.",
+                                  "file_import_text", authorship="mixed", dedupe=True)
+    again = evidence.insert_entry(api.driver, UID, "An imported page about freedom.",
+                                  "file_import_text", authorship="mixed", dedupe=True)
+    check("second import is skipped", first[1] and not again[1])
+    evidence.retry_pending(api.driver)
+    check("retry job runs", True)
+    bulk = call(client, "POST", "/authorship/imports", json={"source": "file", "authorship": "self"})
+    check("bulk marking updates one entry", bulk.get("updated") == 1)
+
+    call(client, "PATCH", f"/entries/{entry}", json={"authorship": "other"})
+    call(client, "DELETE", f"/entries/{entry}")
+    with api.driver.session() as s:
+        left = s.run("MATCH (v:EntryVersion {user_id: $u}) RETURN count(v) AS n", u=UID).single()["n"]
+    check("deleting removes old versions", left == 0)
+    wipe()
+
+print(f"\n{len(failures)} failure(s)")
+raise SystemExit(1 if failures else 0)
