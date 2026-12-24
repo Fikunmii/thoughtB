@@ -271,7 +271,11 @@ function HistoryRow({ imp, onDelete }) {
   );
 }
 
+import ImportAuthorship from "@/components/ImportAuthorship";
+
 export default function ImportHistory({ onNavigate }) {
+  const [authorship, setAuthorship] = useState("mixed");
+  const [writtenAt, setWrittenAt] = useState("");
   inject();
 
   const [activeJob,  setActiveJob]  = useState(null);
@@ -301,6 +305,8 @@ export default function ImportHistory({ onNavigate }) {
     try {
       const form = new FormData();
       form.append("file", file, file.name);
+      form.append("authorship", authorship);
+      if (writtenAt) form.append("written_at", writtenAt);
       const res = await authFetch(`${API}/import/file`, {
         method: "POST",
         body: form,
@@ -388,9 +394,23 @@ export default function ImportHistory({ onNavigate }) {
       {/* Active job */}
       {activeJob && <ActiveJobCard job={activeJob} onDone={onJobDone} />}
 
+      <ImportAuthorship />
+
       {/* Upload zone */}
       {!activeJob && (
         <div style={{ marginBottom: 32 }}>
+          <div className="mb-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+            <label className="flex flex-col gap-1">Who wrote this file?
+              <select className="h-9 rounded-input border border-input bg-background px-2 text-foreground"
+                value={authorship} onChange={e => setAuthorship(e.target.value)}>
+                <option value="mixed">Not all me, or not sure</option>
+                <option value="self">I wrote all of it</option>
+                <option value="other">Someone else</option>
+              </select></label>
+            <label className="flex flex-col gap-1">Written on (if the file has no dates)
+              <input type="date" className="h-9 rounded-input border border-input bg-background px-2 text-foreground"
+                value={writtenAt} onChange={e => setWrittenAt(e.target.value)} /></label>
+          </div>
           <UploadZone onFile={handleFile} uploading={uploading} />
           {uploadErr && (
             <div style={{

@@ -50,6 +50,14 @@ def build_json_export(user_id: str) -> dict:
             e["concepts"] = r["concepts"]
             entries.append(e)
 
+        versions = [
+            {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
+            for r in session.run("""
+                MATCH (e:Entry {user_id: $uid})-[:HAS_VERSION]->(v:EntryVersion)
+                RETURN e.id AS entry_id, v ORDER BY v.replaced_at
+            """, uid=user_id)
+        ]
+
         # Concepts with drift history
         concepts_r = session.run("""
             MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid})
@@ -90,6 +98,7 @@ def build_json_export(user_id: str) -> dict:
         "exported_at": datetime.utcnow().isoformat(),
         "user_id": user_id,
         "entries": entries,
+        "entry_versions": versions,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,
@@ -108,7 +117,7 @@ def build_markdown_export(user_id: str) -> str:
         for r in entries_r:
             e = dict(r["e"])
             entries.append({
-                "date":         neo4j_val(e.get("created_at", "")),
+                "date":         "Date unknown" if e.get("date_source") == "unknown" else neo4j_val(e.get("created_at", "")),
                 "tone":         e.get("emotional_tone", ""),
                 "content":      e.get("content", ""),
                 "concepts":     r["concepts"],

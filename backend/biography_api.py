@@ -84,11 +84,12 @@ def assemble_biography_data(user_id: str) -> dict:
     # Entries — include actual content for the generator
     entries = db("""
         MATCH (e:Entry {user_id: $uid})
+        WHERE coalesce(e.authorship, 'self') = 'self'
         OPTIONAL MATCH (e)-[:OCCURRED_DURING]->(lc:LifeContext)
         RETURN
             e.content AS content,
             e.summary AS summary,
-            toString(e.created_at) AS created_at,
+            CASE WHEN e.date_source = 'unknown' THEN null ELSE toString(e.created_at) END AS created_at,
             e.open_question AS open_question,
             e.emotional_tone AS emotional_tone,
             lc.label AS life_context
@@ -174,6 +175,7 @@ def assemble_biography_data(user_id: str) -> dict:
     for label in core_labels[:6]:
         snaps = db("""
             MATCH (e:Entry {user_id: $uid})-[r:SURFACES]->(c:Concept {label: $label, user_id: $uid})
+            WHERE coalesce(e.authorship, 'self') = 'self'
             OPTIONAL MATCH (e)-[:OCCURRED_DURING]->(lc:LifeContext)
             WHERE r.is_new_definition = true OR e.significance_score > 0.75
             RETURN

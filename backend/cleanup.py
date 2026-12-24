@@ -21,6 +21,34 @@ _STEPS = [
 ]
 
 
+def detach_derived(tx, uid: str, entry_id: str) -> list:
+    """Remove what one entry's text supported, keeping the entry and every user review."""
+    row = tx.run("""
+        MATCH (e:Entry {id: $id, user_id: $uid})
+        OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
+        RETURN collect(DISTINCT c.label) AS labels
+    """, id=entry_id, uid=uid).single()
+    tx.run(_STEPS[0].replace("<> 'rejected'", "= 'unreviewed'"), uid=uid, ids=[entry_id])
+    tx.run(_STEPS[1], uid=uid, ids=[entry_id])
+    tx.run("""
+        MATCH (e:Entry {id: $id, user_id: $uid})-[r:SURFACES|MENTIONS|REFERENCES|OCCURRED_DURING]->()
+        DELETE r
+    """, id=entry_id, uid=uid)
+    return row["labels"] if row else []
+
+
+def drop_orphan_concepts(tx, uid: str, labels: list):
+    tx.run("""
+        MATCH (c:Concept {user_id: $uid}) WHERE c.label IN $labels
+        OPTIONAL MATCH (e:Entry)-[:SURFACES]->(c)
+        WITH c, count(e) AS n
+        SET c.entry_count = n, c.frequency = n
+        WITH c, n WHERE n = 0 AND NOT EXISTS {
+            MATCH (c)-[r]-() WHERE r.status IN ['rejected', 'confirmed'] }
+        DETACH DELETE c
+    """, uid=uid, labels=labels)
+
+
 def remove_entries(driver, uid: str, ids: list) -> int:
     if not ids:
         return 0
@@ -37,7 +65,9 @@ def remove_entries(driver, uid: str, ids: list) -> int:
             return 0
         for query in _STEPS:
             tx.run(query, uid=uid, ids=found["ids"])
-        tx.run("MATCH (e:Entry {user_id: $uid}) WHERE e.id IN $ids DETACH DELETE e", uid=uid, ids=found["ids"])
+        tx.run("""MATCH (e:Entry {user_id: $uid}) WHERE e.id IN $ids
+                  OPTIONAL MATCH (e)-[:HAS_VERSION]->(v:EntryVersion)
+                  DETACH DELETE v, e""", uid=uid, ids=found["ids"])
         # concepts: drop orphans, recount the rest and clear their now-stale drift assessment
         tx.run("""
             MATCH (c:Concept {user_id: $uid}) WHERE c.label IN $labels
