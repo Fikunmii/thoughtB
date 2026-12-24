@@ -4,6 +4,7 @@ import { AuthStorage, authFetch } from "./auth/authService";
 import { startCheckout } from "./components/plans";
 import TrialGate from "./components/TrialGate";
 import PasswordReset from "./auth/PasswordReset";
+import { oauthReturn } from "./auth/oauthReturn";
 import { resetToken } from "./auth/resetToken";
 
 // ── Lazy-loaded application sections ─────────────────────────────────────────
@@ -98,6 +99,7 @@ function nextScene() {
 
 function Scenes() {
   const [scene, setScene] = useState(() => {
+    if (oauthReturn) return "auth";
     // /capture — launched from home screen icon.
     // If logged in, show capture page.
     // If not logged in, fall through to auth then return to capture.

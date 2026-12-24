@@ -67,7 +67,7 @@ def register(router, driver, hash_password):
                 """
                 MATCH (u:User {reset_hash: $hash}) WHERE u.reset_expires > $now
                 SET u.password_hash = $pw
-                REMOVE u.reset_hash, u.reset_expires
+                REMOVE u.reset_hash, u.reset_expires, u.google_sub, u.microsoft_sub
                 RETURN u.id AS id
                 """,
                 hash=_digest(body.token), now=int(time.time()), pw=hash_password(body.password),
