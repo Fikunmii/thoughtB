@@ -89,6 +89,33 @@ with TestClient(api.app) as client:
     bulk = call(client, "POST", "/authorship/imports", json={"source": "file", "authorship": "self"})
     check("bulk marking updates one entry", bulk.get("updated") == 1)
 
+    for i in range(3):
+        evidence.insert_entry(api.driver, UID, f"Family comes first, note {i}.", "journal")
+
+    class FakeClaude:
+        def create(self, system, messages, **_):
+            content = messages[0]["content"]
+            if "CANDIDATES:" in content:
+                reply = "[0]"
+            else:
+                import json
+                first = json.loads(content.split("ENTRIES:\n")[1])[0]
+                reply = json.dumps([{"type": "value", "text": "You put family first.",
+                                     "evidence": [{"entry_id": first["id"], "quote": first["text"]}]}])
+            return type("R", (), {"content": [type("B", (), {"text": reply})()]})()
+
+    api.claude.messages = FakeClaude()
+    check("one suggestion is added", call(client, "POST", "/identity/suggest").get("added") == 1)
+    found = call(client, "GET", "/identity/statements").get("statements", [])
+    check("it is unconfirmed and quoted", bool(found) and found[0]["status"] == "unreviewed" and bool(found[0]["evidence"]))
+    if found:
+        path = f"/identity/statements/{found[0]['id']}"
+        call(client, "PUT", path, json={"text": "Family first, always."})
+        call(client, "PUT", path, json={"action": "reject"})
+        check("rejected is hidden", call(client, "GET", "/identity/statements").get("statements") == [])
+        call(client, "DELETE", path)
+    call(client, "GET", "/export?format=json")
+
     call(client, "PATCH", f"/entries/{entry}", json={"authorship": "other"})
     call(client, "DELETE", f"/entries/{entry}")
     with api.driver.session() as s:

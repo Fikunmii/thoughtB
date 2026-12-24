@@ -50,6 +50,15 @@ def build_json_export(user_id: str) -> dict:
             e["concepts"] = r["concepts"]
             entries.append(e)
 
+        identity_statements = [
+            {k: neo4j_val(v) for k, v in dict(r["s"]).items()} | {"evidence": r["evidence"]}
+            for r in session.run("""
+                MATCH (s:IdentityStatement {user_id: $uid})
+                OPTIONAL MATCH (s)-[r:SUPPORTED_BY]->(e:Entry {user_id: $uid})
+                RETURN s, [x IN collect({entry_id: e.id, quote: r.quote}) WHERE x.entry_id IS NOT NULL] AS evidence
+            """, uid=user_id)
+        ]
+
         versions = [
             {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
             for r in session.run("""
@@ -99,6 +108,7 @@ def build_json_export(user_id: str) -> dict:
         "user_id": user_id,
         "entries": entries,
         "entry_versions": versions,
+        "identity_statements": identity_statements,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,

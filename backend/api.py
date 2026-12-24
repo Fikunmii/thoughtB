@@ -58,6 +58,7 @@ from neo4j import GraphDatabase
 import anthropic
 from dotenv import load_dotenv
 
+from identity import register_identity_routes
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
                       insert_entry, legacy_sources_filter, own_concept, parse_date,
                       reprocess, reprocess_many, start_retry_scheduler)
@@ -235,6 +236,7 @@ except Exception as e:
 
 from folders_api import register_folder_routes
 register_folder_routes(app)
+register_identity_routes(app, driver, claude)
 
 try:
     from stripe_api import register_stripe_routes

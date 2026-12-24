@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { authFetch } from "../auth/authService";
 import { DashboardSkeleton, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
+import IdentityReview from "@/components/IdentityReview";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -238,6 +239,8 @@ export default function Dashboard({ onNavigate, user }) {
         <StatCard label="Contradictions" value={d.stats.contradictions} sub={`${d.stats.resolved} resolved`} icon="⟷" delay={120} />
         <StatCard label="Influences"     value={d.stats.influences}   sub="people & sources"    icon="→" delay={180} />
       </div>
+
+      <IdentityReview onNavigate={onNavigate} />
 
       {/* Main grid */}
       <div className="dash-main-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) 360px", gap: 20 }}>
