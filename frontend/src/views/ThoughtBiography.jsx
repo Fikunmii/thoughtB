@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import EntryRow from "./journal/EntryRow";
 import EntryDetails from "@/components/EntryDetails";
+import EntryText from "@/components/EntryText";
 import TopbarTitle from "@/components/TopbarTitle";
 import RenameDialog from "@/components/RenameDialog";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
@@ -1312,8 +1313,12 @@ export default function ThoughtBiography({ params }) {
         )}
 
         {mode === "view" && !openEntryLoading && openedEntry?.content != null && (
-          <EntryDetails key={openedEntry.id} entry={openedEntry}
-            onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
+          <>
+            <EntryDetails key={openedEntry.id} entry={openedEntry}
+              onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
+            <EntryText key={`text-${openedEntry.id}`} entry={openedEntry}
+              onSaved={next => { setOpenedEntry(next); setDraft(next.content); patchLocalEntry(next.id, next); }} />
+          </>
         )}
 
         {/* Textarea / view */}
