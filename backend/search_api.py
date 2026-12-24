@@ -14,6 +14,7 @@ search_api.py — Full-text and semantic search for Thought Biography
 Registers /search endpoint on the FastAPI app.
 """
 from neo4j import GraphDatabase
+from evidence import own_concept
 from fastapi import APIRouter, Query, Depends
 from neo4j import GraphDatabase
 import anthropic
@@ -141,7 +142,7 @@ def get_dashboard_data(user_id: str) -> dict:
         stats = {}
         for label, cypher in [
             ("entries",       "MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid}) RETURN count(e) AS n"),
-            ("concepts",      "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid}) RETURN count(c) AS n"),
+            ("concepts",      "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid}) WHERE " + own_concept("c") + " RETURN count(c) AS n"),
             ("contradictions","MATCH (a:Concept)-[r:CONTRADICTS]->(b:Concept) WHERE r.user_id = $uid AND NOT coalesce(r.resolved,false) AND a.label <> b.label AND coalesce(r.status,'unreviewed') <> 'rejected' RETURN count(r) AS n"),
             ("resolved",      "MATCH (:Concept)-[r:CONTRADICTS]-(:Concept) WHERE r.user_id = $uid AND r.resolved = true RETURN count(r) AS n"),
             ("influences",    "MATCH (p)-[:INTRODUCED|CATALYZED]->(:Concept) WHERE p.user_id = $uid RETURN count(DISTINCT p) AS n"),
@@ -171,7 +172,7 @@ def get_dashboard_data(user_id: str) -> dict:
         # Open questions
         oq = session.run("""
             MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE e.open_question IS NOT NULL
+            WHERE e.open_question IS NOT NULL AND coalesce(e.authorship, 'self') = 'self'
             OPTIONAL MATCH (e)-[:SURFACES]->(c:Concept)
             WITH e, collect(c.label)[0] AS concept
             RETURN e.open_question AS question, toString(e.created_at) AS entry_date,
@@ -205,7 +206,7 @@ def get_dashboard_data(user_id: str) -> dict:
         # Shifting concepts
         shifting = session.run("""
             MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE c.stability_score < 0.75
+            WHERE c.stability_score < 0.75 AND """ + own_concept("c") + """
             RETURN c.label AS label, c.stability_score AS stability
             ORDER BY c.stability_score ASC LIMIT 8
         """, uid=user_id)

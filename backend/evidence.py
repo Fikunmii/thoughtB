@@ -47,6 +47,12 @@ _DATE = (r"(\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9},?\s+\d{4}"
 _HEADING = re.compile(rf"^\s*#{{0,6}}\s*{_WEEKDAY}{_DATE}\s*:?\s*$", re.IGNORECASE)
 
 
+def own_concept(var: str) -> str:
+    """Cypher predicate: at least one entry the user wrote surfaces this concept."""
+    return (f"EXISTS {{ MATCH (oe:Entry)-[:SURFACES]->({var}) "
+            "WHERE coalesce(oe.authorship, 'self') = 'self' }")
+
+
 def split_dated_sections(text: str) -> list[tuple[str | None, str]]:
     """Split a document on lines that are only a date. Text before the first one is undated."""
     sections, current, when = [], [], None
@@ -161,6 +167,21 @@ def reprocess(driver, uid: str, entry_id: str) -> bool:
     with driver.session() as s:
         s.execute_write(drop_orphan_concepts, uid, labels)
     return not extraction.get("failed")
+
+
+def legacy_sources_filter(source: str) -> str:
+    """Cypher predicate for one imported source group. Raises KeyError for anything else."""
+    return {"file": "e.source STARTS WITH 'file_import'",
+            "limitless": "e.source = 'limitless_import'",
+            "forwarded": "e.source = 'email_forward'"}[source]
+
+
+def reprocess_many(driver, uid: str, ids: list):
+    for entry_id in ids:
+        try:
+            reprocess(driver, uid, entry_id)
+        except Exception as exc:  # stays 'pending', so the retry job picks it up
+            log.warning("reprocess failed for %s: %s", entry_id, exc)
 
 
 def retry_pending(driver, limit: int = 20) -> int:

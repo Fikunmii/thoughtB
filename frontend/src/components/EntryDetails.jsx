@@ -22,6 +22,7 @@ export default function EntryDetails({ entry, onSaved }) {
     to: (entry.addressed_to || []).join(", "),
   });
   const [status, setStatus] = useState("");
+  const waiting = !failed && entry.extraction_status === "pending";
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
   const failed = entry.extraction_status === "failed" || entry.extraction_failed;
 
@@ -64,7 +65,8 @@ export default function EntryDetails({ entry, onSaved }) {
         {!dateKnown && <Badge variant="warning">Date unknown</Badge>}
         {form.authorship !== "self" && <Badge variant="outline">Not all your words</Badge>}
         {failed && <Badge variant="destructive">Not processed</Badge>}
-        {failed && <Button type="button" variant="outline" size="sm" onClick={retry}>Retry</Button>}
+        {waiting && <Badge variant="info">Waiting to be processed</Badge>}
+        {(failed || waiting) && <Button type="button" variant="outline" size="sm" onClick={retry}>Retry</Button>}
         <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(v => !v)}>
           Details
         </Button>

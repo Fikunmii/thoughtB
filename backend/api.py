@@ -59,7 +59,8 @@ import anthropic
 from dotenv import load_dotenv
 
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
-                      insert_entry, parse_date, reprocess, start_retry_scheduler)
+                      insert_entry, legacy_sources_filter, own_concept, parse_date,
+                      reprocess, reprocess_many, start_retry_scheduler)
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -463,6 +464,45 @@ def list_archived_entries(
     return _query_entries(current_user["user_id"], True, q, limit, offset)
 
 
+class BulkAuthorship(BaseModel):
+    source:     str   # file | limitless | forwarded
+    authorship: str   # self | other | mixed
+
+
+@app.get("/authorship/imports", tags=["entries"])
+def imported_authorship(current_user: dict = Depends(get_current_user)):
+    uid = current_user["user_id"]
+    out = []
+    with driver.session() as s:
+        for source in ("file", "limitless", "forwarded"):
+            rows = s.run(f"""
+                MATCH (e:Entry {{user_id: $uid}}) WHERE {legacy_sources_filter(source)}
+                RETURN coalesce(e.authorship, 'self') AS authorship, count(e) AS n
+            """, uid=uid).data()
+            if rows:
+                out.append({"source": source, "counts": {r["authorship"]: r["n"] for r in rows}})
+    return out
+
+
+@app.post("/authorship/imports", tags=["entries"])
+def set_imported_authorship(req: BulkAuthorship, background: BackgroundTasks,
+                            current_user: dict = Depends(require_subscription)):
+    if req.authorship not in AUTHORSHIP or req.source not in ("file", "limitless", "forwarded"):
+        raise HTTPException(status_code=422, detail="Unknown source or authorship")
+    uid = current_user["user_id"]
+    with driver.session() as s:
+        ids = [r["id"] for r in s.run(f"""
+            MATCH (e:Entry {{user_id: $uid}})
+            WHERE {legacy_sources_filter(req.source)} AND coalesce(e.authorship, 'self') <> $authorship
+            SET e.authorship = $authorship, e.extraction_status = 'pending',
+                e.extraction_attempts = 0, e.last_attempt_at = datetime()
+            RETURN e.id AS id
+        """, uid=uid, authorship=req.authorship)]
+    if ids:
+        background.add_task(reprocess_many, driver, uid, ids)
+    return {"updated": len(ids)}
+
+
 @app.get("/entries/{entry_id}", tags=["entries"])
 def get_entry(
     entry_id: str,
@@ -606,6 +646,7 @@ def get_graph(current_user: dict = Depends(get_current_user)):
         # Nodes: concepts (primary), also people/sources if any
         nodes_r = s.run("""
             MATCH (n:Concept {user_id: $uid})
+            WHERE """ + own_concept("n") + """
             RETURN
                 n.id             AS id,
                 n.label          AS label,
@@ -628,6 +669,7 @@ def get_graph(current_user: dict = Depends(get_current_user)):
         edges_r = s.run("""
             MATCH (a:Concept {user_id: $uid})-[r:REINFORCES|CONTRADICTS|EVOLVED_INTO]->(b:Concept {user_id: $uid})
             WHERE NOT coalesce(r.resolved, false) AND a.label <> b.label AND coalesce(r.status,'unreviewed') <> 'rejected'
+              AND """ + own_concept("a") + " AND " + own_concept("b") + """
             RETURN
                 a.label AS source,
                 b.label AS target,
@@ -823,7 +865,7 @@ def get_graph_stats(current_user: dict = Depends(get_current_user)):
         stats = {}
         queries = {
             "entries":        "MATCH (e:Entry)-[:BELONGS_TO]->(:User {id:$uid}) RETURN count(e) AS n",
-            "concepts":       "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id:$uid}) RETURN count(c) AS n",
+            "concepts":       "MATCH (c:Concept)-[:BELONGS_TO]->(:User {id:$uid}) WHERE " + own_concept("c") + " RETURN count(c) AS n",
             "contradictions": "MATCH ()-[r:CONTRADICTS {user_id:$uid}]->() WHERE coalesce(r.status,'unreviewed') <> 'rejected' RETURN count(r) AS n",
             "resolved":       "MATCH ()-[r:CONTRADICTS {user_id:$uid, resolved:true}]->() RETURN count(r) AS n",
             "influences":     "MATCH (p)-[:INTRODUCED|CATALYZED]->(:Concept {user_id:$uid}) RETURN count(DISTINCT p) AS n",
@@ -848,7 +890,7 @@ def list_concepts(
         where = "AND c.is_core = true" if core_only else ""
         result = s.run(f"""
             MATCH (c:Concept)-[:BELONGS_TO]->(:User {{id: $uid}})
-            WHERE 1=1 {where}
+            WHERE {own_concept("c")} {where}
             OPTIONAL MATCH (e:Entry)-[r:SURFACES]->(c)
             WITH c, count(e) AS entry_count,
                  collect(CASE WHEN e IS NOT NULL THEN {{date: toString(e.created_at), score: r.weight}} ELSE null END) AS raw_points
@@ -1070,7 +1112,8 @@ def get_temporal_data(current_user: dict = Depends(get_current_user)):
     with driver.session() as s:
         nodes_r = s.run("""
             MATCH (n {user_id: $uid})
-            WHERE n:Concept OR n:Person OR n:Source
+            WHERE (n:Concept OR n:Person OR n:Source)
+              AND (NOT n:Concept OR """ + own_concept("n") + """)
             RETURN
                 n.id       AS id,
                 coalesce(n.label, n.name, n.title) AS label,
@@ -1085,6 +1128,8 @@ def get_temporal_data(current_user: dict = Depends(get_current_user)):
             WHERE r.user_id = $uid
               AND type(r) IN ['REINFORCES','CONTRADICTS','EVOLVED_INTO','INTRODUCED','CATALYZED']
               AND coalesce(r.status,'unreviewed') <> 'rejected'
+              AND (NOT a:Concept OR """ + own_concept("a") + """)
+              AND (NOT b:Concept OR """ + own_concept("b") + """)
             RETURN
                 a.id AS source, b.id AS target,
                 type(r) AS type,

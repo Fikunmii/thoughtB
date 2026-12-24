@@ -271,6 +271,8 @@ function HistoryRow({ imp, onDelete }) {
   );
 }
 
+import ImportAuthorship from "@/components/ImportAuthorship";
+
 export default function ImportHistory({ onNavigate }) {
   const [authorship, setAuthorship] = useState("mixed");
   const [writtenAt, setWrittenAt] = useState("");
@@ -391,6 +393,8 @@ export default function ImportHistory({ onNavigate }) {
 
       {/* Active job */}
       {activeJob && <ActiveJobCard job={activeJob} onDone={onJobDone} />}
+
+      <ImportAuthorship />
 
       {/* Upload zone */}
       {!activeJob && (

@@ -34,6 +34,7 @@ from typing import Optional
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from evidence import own_concept
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -128,6 +129,7 @@ def get_digest_data(user_id: str) -> dict:
         reappeared = s.run("""
             MATCH (c:Concept {user_id: $uid})
             WHERE c.last_seen >= datetime($since) AND c.previous_seen IS NOT NULL
+              AND """ + own_concept("c") + """
             WITH c, duration.inDays(c.previous_seen, c.last_seen).days AS dormant_days
             WHERE dormant_days >= 30
             RETURN c.label AS concept, toString(c.last_seen) AS last_seen,
@@ -139,6 +141,7 @@ def get_digest_data(user_id: str) -> dict:
         milestones = s.run("""
             MATCH (c:Concept {user_id: $uid})
             WHERE c.previous_stability IS NOT NULL AND c.stability_updated >= datetime($since)
+              AND """ + own_concept("c") + """
               AND any(m IN [0.25, 0.5, 0.75, 1.0] WHERE c.previous_stability < m AND c.stability_score >= m)
             RETURN c.label AS concept,
                    toInteger(round(c.stability_score * 100)) AS current_stability,
@@ -149,7 +152,7 @@ def get_digest_data(user_id: str) -> dict:
         # 5. Most active concepts this week (for narrative context)
         most_active = s.run("""
             MATCH (e:Entry {user_id: $uid})-[:SURFACES]->(c:Concept {user_id: $uid})
-            WHERE e.created_at >= datetime($since)
+            WHERE e.created_at >= datetime($since) AND coalesce(e.authorship, 'self') = 'self'
             RETURN c.label AS concept, count(e) AS appearances
             ORDER BY appearances DESC LIMIT 8
         """, uid=user_id, since=since_str).data()
@@ -157,7 +160,7 @@ def get_digest_data(user_id: str) -> dict:
         # 6. Overall graph health snapshot
         graph_stats = s.run("""
             RETURN
-              COUNT { MATCH (:Concept {user_id: $uid}) } AS total_concepts,
+              COUNT { MATCH (c:Concept {user_id: $uid}) WHERE """ + own_concept("c") + """ } AS total_concepts,
               COUNT { MATCH (:Concept {user_id: $uid})-[r:CONTRADICTS]->(:Concept) WHERE coalesce(r.status,'unreviewed') <> 'rejected' } AS total_contradictions,
               COUNT { MATCH (:Entry {user_id: $uid}) } AS total_entries
         """, uid=user_id).single()
