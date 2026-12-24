@@ -62,7 +62,7 @@ export default function EntryRow({
           color: isActive ? C.gold : C.goldMuted, fontSize: 11, letterSpacing: "0.06em",
         }}>
           {entry.pinned && <Pin size={11} aria-label="Pinned" style={{ flexShrink: 0 }} />}
-          {fmtDate(entry.created_at)}
+          {entry.date_source === "unknown" ? "Date unknown" : fmtDate(entry.created_at)}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ color: C.textMuted, fontSize: 10 }}>{entry.word_count}w</span>
@@ -93,7 +93,7 @@ export default function EntryRow({
                 <DropdownMenuLabel className="tb-menu-head normal-case tracking-normal">
                   <div className="tb-menu-head-title">{menuHeading(entry)}</div>
                   <div className="tb-menu-head-sub">
-                    {fmtDate(entry.created_at)}{entry.pinned ? " · Pinned" : ""}{entry.archived ? " · Archived" : ""}
+                    {entry.date_source === "unknown" ? "Date unknown" : fmtDate(entry.created_at)}{entry.pinned ? " · Pinned" : ""}{entry.archived ? " · Archived" : ""}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className={SEP} />

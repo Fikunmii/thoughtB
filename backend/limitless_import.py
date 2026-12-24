@@ -46,6 +46,7 @@ load_dotenv()
 log = logging.getLogger("limitless_import")
 
 # ── Clients ───────────────────────────────────────────────────────────────────
+from evidence import insert_entry, parse_date
 from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
 
 driver = GraphDatabase.driver(
@@ -198,24 +199,9 @@ def _normalise(content, source_filename: str = "") -> list[dict]:
     return sessions
 
 
-def _parse_date(raw: str) -> str:
-    """Best-effort ISO date parsing. Returns today's date if unparseable."""
-    if not raw:
-        return datetime.utcnow().isoformat()
-    for fmt in (
-        "%Y-%m-%dT%H:%M:%S.%fZ",
-        "%Y-%m-%dT%H:%M:%SZ",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d",
-        "%d/%m/%Y",
-        "%m/%d/%Y",
-    ):
-        try:
-            return datetime.strptime(raw[:len(fmt)+4], fmt).isoformat()
-        except (ValueError, TypeError):
-            continue
-    return datetime.utcnow().isoformat()
+def _parse_date(raw: str) -> str | None:
+    """ISO date, or None when the export does not say. Never substitutes today."""
+    return parse_date(raw)
 
 
 # ── Deduplication ─────────────────────────────────────────────────────────────
@@ -258,29 +244,14 @@ def write_session_to_graph(session: dict, user_id: str,
     """
     from api import write_extraction_to_graph
 
-    entry_id = str(uuid.uuid4())
-
-    with driver.session() as s:
-        s.run("""
-            MATCH (u:User {id: $uid})
-            CREATE (e:Entry {
-                id:                     $eid,
-                user_id:                $uid,
-                content:                $content,
-                word_count:             $wc,
-                created_at:             datetime($created_at),
-                source:                 'limitless_import',
-                limitless_original_id:  $original_id,
-                import_batch_id:        $batch_id,
-                is_indexed:             false
-            })
-            CREATE (e)-[:BELONGS_TO]->(u)
-        """,
-            uid=user_id, eid=entry_id,
-            content=session["text"], wc=len(session["text"].split()),
-            created_at=session["date"], original_id=session["original_id"],
-            batch_id=import_batch_id,
-        )
+    entry_id, created = insert_entry(
+        driver, user_id, session["text"], "limitless_import",
+        authorship="mixed",   # recorded conversations include other speakers
+        written_at=session["date"], date_source="recorded", dedupe=True,
+        extra={"limitless_original_id": session["original_id"],
+               "import_batch_id": import_batch_id, "input_mode": "voice"})
+    if not created:
+        return entry_id
 
     write_extraction_to_graph(user_id, entry_id, extraction)
     return entry_id
@@ -315,7 +286,10 @@ def run_import_job(sessions: list[dict], user_id: str, import_batch_id: str):
         try:
             extraction = extract_with_claude(session["text"])
             write_session_to_graph(session, user_id, import_batch_id, extraction)
-            imported += 1
+            if extraction.get("failed"):
+                failed += 1
+            else:
+                imported += 1
         except Exception as e:
             log.error(f"Failed to import session {session['original_id']}: {e}")
             failed += 1

@@ -9,11 +9,13 @@ import os, io, json, uuid, zipfile, logging
 from datetime import datetime, timezone
 
 import anthropic
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks, Form
 from neo4j import GraphDatabase
 
 log = logging.getLogger("file_import")
 
+from evidence import (date_from_filename, insert_entry, parse_date,
+                      split_dated_sections, split_long_text)
 from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
 
 driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
@@ -115,20 +117,15 @@ def extract_limitless_zip(data: bytes) -> list[str]:
         raise HTTPException(422, "Invalid ZIP file.")
     return chunks
 
-def chunks_from_long_text(text: str, max_words: int = 800) -> list[str]:
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
-    chunks, current, count = [], [], 0
-    for para in paragraphs:
-        words = len(para.split())
-        if count + words > max_words and current:
-            chunks.append("\n\n".join(current))
-            current, count = [para], words
-        else:
-            current.append(para)
-            count += words
-    if current:
-        chunks.append("\n\n".join(current))
-    return chunks if chunks else [text]
+def build_chunks(texts: list[str], filename: str, written_at: str | None):
+    """(text, date, date_source) for each piece. Date headings win, then the user, then the filename."""
+    fallback = (parse_date(written_at), "stated") if parse_date(written_at) else (date_from_filename(filename), "filename")
+    out = []
+    for text in texts:
+        for when, section in split_dated_sections(text):
+            for chunk in split_long_text(section):
+                out.append((chunk, when, "heading") if when else (chunk, *fallback))
+    return out
 
 
 # ── Import job runner ─────────────────────────────────────────────────────────
@@ -140,12 +137,11 @@ def _update_job(job_id: str, **kwargs):
               job_id=job_id, **kwargs)
 
 
-def run_import(job_id: str, user_id: str, chunks: list[str], source_label: str):
+def run_import(job_id: str, user_id: str, chunks: list, source_label: str, authorship: str = "mixed"):
     """
     Background task: processes each chunk through the full ingest pipeline.
-    Uses extract_with_claude + write_extraction_to_graph from api.py so that
-    every imported chunk produces the same graph structure as a typed journal entry:
-    Concept nodes, SURFACES, REINFORCES, CONTRADICTS, Person, Source, LifeContext.
+    A chunk already in the journal is skipped. A chunk whose extraction fails is
+    saved, counted as failed and retried later.
     """
     # Import from api at runtime to avoid circular import at module load
     from api import extract_with_claude, write_extraction_to_graph
@@ -153,46 +149,30 @@ def run_import(job_id: str, user_id: str, chunks: list[str], source_label: str):
     total = len(chunks)
     imported = 0
     failed = 0
+    duplicates = 0
 
-    for i, text in enumerate(chunks):
+    for i, (text, written_at, date_source) in enumerate(chunks):
         try:
-            entry_id   = str(uuid.uuid4())
-            created_at = datetime.now(timezone.utc).isoformat()
-
-            # 1. Create the Entry node linked to the User
-            with driver.session() as s:
-                s.run("""
-                    MATCH (u:User {id: $uid})
-                    CREATE (e:Entry {
-                        id:           $id,
-                        content:      $content,
-                        source:       $source,
-                        created_at:   datetime($created_at),
-                        user_id:      $uid,
-                        import_job_id: $job_id,
-                        is_indexed:   false,
-                        word_count:   $wc
-                    })
-                    CREATE (e)-[:BELONGS_TO]->(u)
-                """, uid=user_id, id=entry_id, content=text,
-                     source=source_label, created_at=created_at,
-                     job_id=job_id, wc=len(text.split()))
-
-            # 2. Full Claude extraction
-            extraction = extract_with_claude(text)
-
-            # 3. Write all graph relationships (concepts, REINFORCES, CONTRADICTS,
-            #    Person, Source, LifeContext) — identical to the journal entry pipeline
-            write_extraction_to_graph(user_id, entry_id, extraction)
-
-            imported += 1
+            entry_id, created = insert_entry(
+                driver, user_id, text, source_label, authorship=authorship,
+                written_at=written_at, date_source=date_source, dedupe=True,
+                extra={"import_job_id": job_id})
+            if not created:
+                duplicates += 1
+            else:
+                extraction = extract_with_claude(text)
+                write_extraction_to_graph(user_id, entry_id, extraction)
+                if extraction.get("failed"):
+                    failed += 1
+                else:
+                    imported += 1
         except Exception as e:
             log.warning("Chunk %d failed: %s", i, e)
             failed += 1
 
         pct = int(((i + 1) / total) * 100)
         _update_job(job_id, processed=i + 1, imported=imported,
-                    failed=failed, progress_pct=pct, status="processing")
+                    failed=failed, duplicates=duplicates, progress_pct=pct, status="processing")
 
     _update_job(job_id, status="complete",
                 completed_at=datetime.now(timezone.utc).isoformat(),
@@ -205,6 +185,8 @@ def run_import(job_id: str, user_id: str, chunks: list[str], source_label: str):
 async def upload_file(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    authorship: str = Form("mixed"),
+    written_at: str | None = Form(None),
     current_user: dict = _subscribed_user(),
 ):
     filename = file.filename or "upload"
@@ -217,23 +199,24 @@ async def upload_file(
         raise HTTPException(400, "Empty file.")
 
     if ext in ("txt", "md"):
-        chunks = chunks_from_long_text(extract_txt(data))
+        texts = [extract_txt(data)]
         source_label = "file_import_text"
     elif ext == "pdf":
-        chunks = chunks_from_long_text(extract_pdf(data))
+        texts = [extract_pdf(data)]
         source_label = "file_import_pdf"
     elif ext == "docx":
-        chunks = chunks_from_long_text(extract_docx(data))
+        texts = [extract_docx(data)]
         source_label = "file_import_docx"
     elif ext == "json":
-        chunks = extract_limitless_json(data)
+        texts = extract_limitless_json(data)
         source_label = "file_import_json"
     elif ext == "zip":
-        chunks = extract_limitless_zip(data)
+        texts = extract_limitless_zip(data)
         source_label = "file_import_zip"
     else:
         raise HTTPException(400, f"Unsupported file type: .{ext}. Accepted: .txt .md .pdf .docx .json .zip")
 
+    chunks = build_chunks(texts, filename, written_at)
     if not chunks:
         raise HTTPException(422, "No readable content found in this file.")
 
@@ -253,7 +236,7 @@ async def upload_file(
         """, job_id=job_id, uid=user_id, filename=filename,
              ftype=ext, total=len(chunks), now=now)
 
-    background_tasks.add_task(run_import, job_id, user_id, chunks, source_label)
+    background_tasks.add_task(run_import, job_id, user_id, chunks, source_label, authorship)
 
     return {
         "job_id": job_id, "filename": filename, "status": "processing",

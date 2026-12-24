@@ -93,6 +93,14 @@ def _ensure_chat_schema():
 
 
 # ── Retrieval ─────────────────────────────────────────────────────────────────
+def _provenance(r, serialize_dt) -> dict:
+    day = "" if r["date_source"] == "unknown" else (serialize_dt(r["created_at"]) or "")[:10]
+    text = _clip(r["content"] or "", 1200)
+    if r["authorship"] != "self":
+        text = "[Saved by the user but not all written by them. Do not present it as their view.]\n" + text
+    return {"date": day or "undated", "text": text}
+
+
 def retrieve_context(uid: str, question: str) -> dict:
     """Top-k entry excerpts (Lucene FTS on entry_content) + concept tensions."""
     q = _esc_lucene(question.strip())
@@ -105,7 +113,7 @@ def retrieve_context(uid: str, question: str) -> dict:
             CALL db.index.fulltext.queryNodes('entry_content', $q) YIELD node, score
             WHERE node.user_id = $uid
             RETURN node.id AS id, node.content AS content,
-                   node.created_at AS created_at, score
+                   node.created_at AS created_at, coalesce(node.authorship, 'self') AS authorship, node.date_source AS date_source, score
             ORDER BY score DESC
             LIMIT $limit
             """,
@@ -114,8 +122,7 @@ def retrieve_context(uid: str, question: str) -> dict:
         for r in res:
             excerpts.append({
                 "id": r["id"],
-                "date": (serialize_dt(r["created_at"]) or "")[:10] or "undated",
-                "text": _clip(r["content"] or "", 1200),
+                **_provenance(r, serialize_dt),
             })
 
         if not excerpts:
@@ -123,7 +130,7 @@ def retrieve_context(uid: str, question: str) -> dict:
             res = s.run(
                 """
                 MATCH (e:Entry {user_id: $uid})
-                RETURN e.id AS id, e.content AS content, e.created_at AS created_at
+                RETURN e.id AS id, e.content AS content, e.created_at AS created_at, coalesce(e.authorship, 'self') AS authorship, e.date_source AS date_source
                 ORDER BY e.created_at DESC LIMIT 3
                 """,
                 uid=uid,
@@ -131,8 +138,7 @@ def retrieve_context(uid: str, question: str) -> dict:
             for r in res:
                 excerpts.append({
                     "id": r["id"],
-                    "date": (serialize_dt(r["created_at"]) or "")[:10] or "undated",
-                    "text": _clip(r["content"] or "", 1200),
+                    **_provenance(r, serialize_dt),
                 })
 
         entry_ids = [e["id"] for e in excerpts]

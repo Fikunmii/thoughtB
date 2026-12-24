@@ -49,6 +49,7 @@ def update_drift(driver, claude, uid: str, labels: list) -> None:
         for label in set(labels):
             rows = s.run("""
                 MATCH (e:Entry {user_id: $uid})-[r:SURFACES]->(:Concept {label: $label, user_id: $uid})
+                WHERE coalesce(e.authorship, 'self') = 'self'
                 RETURN substring(toString(e.created_at), 0, 10) AS date,
                        CASE WHEN coalesce(r.context_snippet, '') <> '' AND e.content CONTAINS r.context_snippet
                             THEN r.context_snippet ELSE substring(e.content, 0, 400) END AS text

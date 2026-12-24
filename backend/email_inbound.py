@@ -21,8 +21,9 @@ import json
 import hashlib
 import logging
 import requests
-from datetime import datetime
-from email.utils import parseaddr, getaddresses
+from datetime import datetime, timezone
+from email.utils import parseaddr, getaddresses, parsedate_to_datetime
+from evidence import clean_names, insert_entry
 
 from fastapi import APIRouter, Request, HTTPException, BackgroundTasks, Depends
 from neo4j import GraphDatabase
@@ -265,6 +266,14 @@ def send_confirmation(to_email: str, subject: str, entry_id: str):
         logger.warning(f"[email_inbound] Confirmation email failed: {e}")
 
 
+def _sent_at(header: str) -> str:
+    """When the email was sent, falling back to now (it has just arrived)."""
+    try:
+        return parsedate_to_datetime(header).isoformat()
+    except (TypeError, ValueError):
+        return datetime.now(timezone.utc).isoformat()
+
+
 # Main webhook endpoint 
 
 @router.post("/inbound")
@@ -329,6 +338,7 @@ async def handle_inbound_email(request: Request, background: BackgroundTasks):
         subject=subject,
         classification=classification,
         is_forward=is_forward,
+        written_at=_sent_at(payload.get("Date", "")),
     )
 
     return {"status": "accepted"}
@@ -341,31 +351,21 @@ def _process_email_entry(
     subject: str,
     classification: dict,
     is_forward: bool,
+    written_at: str,
 ):
     """Background task: run the full entry pipeline for an inbound email."""
     try:
-        entry_id   = str(uuid.uuid4())
-        created_at = datetime.utcnow().isoformat()
-        source     = "email_forward" if is_forward else "email"
+        source = "email_forward" if is_forward else "email"
 
-        # 1. Write raw entry
-        with _driver.session() as s:
-            s.run("""
-                MATCH (u:User {id: $uid})
-                CREATE (e:Entry {
-                    id:         $id,
-                    content:    $content,
-                    source:     $source,
-                    created_at: datetime($created_at),
-                    user_id:    $uid,
-                    is_indexed: false,
-                    word_count: $word_count,
-                    email_subject: $subject
-                })
-                CREATE (e)-[:BELONGS_TO]->(u)
-            """, uid=user_id, id=entry_id, content=content,
-                 source=source, created_at=created_at,
-                 word_count=len(content.split()), subject=subject)
+        # 1. Write raw entry. Redelivered webhooks are ignored.
+        entry_id, created = insert_entry(
+            _driver, user_id, content, source,
+            authorship="mixed" if is_forward else "self",
+            written_at=written_at, date_source="recorded", dedupe=True,
+            extra={"email_subject": subject,
+                   "addressed_to": [] if is_forward else clean_names(classification["contact_names"])})
+        if not created:
+            return
 
         # 2. AI extraction
         extraction = _extract_fn(content)

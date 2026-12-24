@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import EntryRow from "./journal/EntryRow";
+import EntryDetails from "@/components/EntryDetails";
 import TopbarTitle from "@/components/TopbarTitle";
 import RenameDialog from "@/components/RenameDialog";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
@@ -390,6 +391,8 @@ async function patchEntry(id, body) {
 
 export default function ThoughtBiography({ params }) {
   injectStyles();
+  const voiceRef = useRef(null);
+  const [decision, setDecision] = useState(null); // null, or { rejected, why }
   const isMobile = useIsMobile();
   const [showBrowsePanel, setShowBrowsePanel] = useState(false);
 
@@ -574,6 +577,8 @@ export default function ThoughtBiography({ params }) {
 
   const startNew = useCallback(() => {
     setMode("new");
+    voiceRef.current = null;
+    setDecision(null);
     setActiveId(null);
     setDraft("");
     setSaveResult(null);
@@ -800,6 +805,7 @@ export default function ThoughtBiography({ params }) {
       if (res.ok) {
         const full = await res.json();
         setDraft(full.content || "");
+        setOpenedEntry(full);
       }
     } catch {
       setDraft("");
@@ -835,11 +841,17 @@ export default function ThoughtBiography({ params }) {
       const res = await authFetch(`${API}/entries`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: draft }),
+        body: JSON.stringify({
+          content: draft,
+          input_mode: voiceRef.current || "typed",
+          ...(decision ? { content: "", decision: { ...decision, chosen: draft } } : {}),
+        }),
       });
       if (res.status === 402) return; // no subscription — the global <TrialGate /> prompts the trial
       if (!res.ok) throw new Error("Save failed");
       const d = await res.json();
+      voiceRef.current = null;
+      setDecision(null);
       setSaveResult(d.extraction_failed
         ? { error: "Your entry is saved, but its concepts couldn't be extracted. It won't appear in your graph yet." }
         : d);
@@ -906,6 +918,7 @@ export default function ThoughtBiography({ params }) {
   }
 
   function handleVoiceTranscript(text) {
+    voiceRef.current = voiceRef.current === "voice" || !draft.trim() ? "voice" : "mixed";
     setDraft(prev => prev ? prev + "\n\n" + text : text);
     setMode("new");
     if (textareaRef.current) textareaRef.current.focus();
@@ -1298,6 +1311,11 @@ export default function ThoughtBiography({ params }) {
         </div>
         )}
 
+        {mode === "view" && !openEntryLoading && openedEntry?.content != null && (
+          <EntryDetails key={openedEntry.id} entry={openedEntry}
+            onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
+        )}
+
         {/* Textarea / view */}
         <div className={`tb-journal-writing ${mode !== "view" ? "tb-journal-writing-editing" : ""}`}>
           {mode === "view" ? (
@@ -1313,6 +1331,15 @@ export default function ThoughtBiography({ params }) {
               </div>
             )
           ) : (
+            <>
+            {decision && (
+              <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                <Input aria-label="What you rejected" placeholder="What did you reject?" value={decision.rejected}
+                  onChange={e => setDecision(d => ({ ...d, rejected: e.target.value }))} />
+                <Input aria-label="Why" placeholder="Why?" value={decision.why}
+                  onChange={e => setDecision(d => ({ ...d, why: e.target.value }))} />
+              </div>
+            )}
             <WritingSurface
               header={
                 <>
@@ -1324,12 +1351,17 @@ export default function ThoughtBiography({ params }) {
               value={draft}
               onChange={e => setDraft(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={params?.prompt ||
+              placeholder={(decision && "What did you decide?") || params?.prompt ||
                 `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening"}. What are you thinking about?`
               }
               footer={
                 <>
                   <VoiceButton onTranscript={handleVoiceTranscript} disabled={saving} />
+                  <Button type="button" variant={decision ? "secondary" : "ghost"} size="sm"
+                    aria-pressed={!!decision}
+                    onClick={() => setDecision(d => d ? null : { rejected: "", why: "" })}>
+                    Decision
+                  </Button>
                   <Button
                     type="button"
                     size="icon-lg"
@@ -1343,6 +1375,7 @@ export default function ThoughtBiography({ params }) {
                 </>
               }
             />
+            </>
           )}
         </div>
 

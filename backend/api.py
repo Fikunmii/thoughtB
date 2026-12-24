@@ -51,12 +51,15 @@ def serialize_dt(val):
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Depends, HTTPException, Query, Body
+from fastapi import FastAPI, BackgroundTasks, Depends, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from neo4j import GraphDatabase
 import anthropic
 from dotenv import load_dotenv
+
+from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
+                      insert_entry, parse_date, reprocess, start_retry_scheduler)
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -94,6 +97,7 @@ except ImportError:
 def setup_indexes():
     with driver.session() as s:
         indexes = [
+            "CREATE INDEX entry_hash IF NOT EXISTS FOR (e:Entry) ON (e.user_id, e.content_hash)",
             "CREATE INDEX entry_created   IF NOT EXISTS FOR (e:Entry)   ON (e.created_at)",
             "CREATE INDEX entry_user      IF NOT EXISTS FOR (e:Entry)   ON (e.user_id)",
             "CREATE INDEX concept_label   IF NOT EXISTS FOR (c:Concept) ON (c.label)",
@@ -140,6 +144,10 @@ async def lifespan(app: FastAPI):
         print("✓ Neo4j indexes ready")
         print("✓ Thought Biography API running")
 
+        try:
+            start_retry_scheduler(driver)
+        except Exception as exc:
+            print(f"⚠ retry scheduler not started: {exc}")
         if _start_digest_scheduler is not None:
             _start_digest_scheduler()
 
@@ -274,10 +282,21 @@ app.include_router(create_health_router(driver))
 #             PUT /entries/{id}  |  DELETE /entries/{id}
 # ─────────────────────────────────────────────────────────────────────────────
 
+class Decision(BaseModel):
+    chosen:   str
+    rejected: str = ""
+    why:      str = ""
+
 class CreateEntryRequest(BaseModel):
-    content: str
+    content: str = ""
     source:  str = "journal"       # journal | voice | import
-    date:    str | None = None     # ISO date string, defaults to now
+    date:    str | None = None     # when it was written, defaults to now
+    input_mode:   str | None = None      # typed | voice | mixed
+    authorship:   str = "self"           # self | other | mixed
+    about:        list[str] = []
+    addressed_to: list[str] = []
+    domain:       str | None = None
+    decision:     Decision | None = None
 
 class UpdateEntryRequest(BaseModel):
     content: str | None = None
@@ -285,6 +304,11 @@ class UpdateEntryRequest(BaseModel):
     title: str | None = None
     pinned: bool | None = None
     archived: bool | None = None
+    written_at:   str | None = None
+    authorship:   str | None = None
+    about:        list[str] | None = None
+    addressed_to: list[str] | None = None
+    domain:       str | None = None
 
 
 @app.post("/entries", tags=["entries"])
@@ -297,29 +321,37 @@ def create_entry(
     Returns the entry ID plus the extracted graph data.
     """
     uid        = current_user["user_id"]
-    entry_id   = str(uuid.uuid4())
+    content    = req.content
+    extra      = {
+        "input_mode":   req.input_mode if req.input_mode in INPUT_MODES else "typed",
+        "about":        clean_names(req.about),
+        "addressed_to": clean_names(req.addressed_to),
+        "domain":       req.domain if req.domain in DOMAINS else None,
+    }
+    if req.decision:
+        d = req.decision
+        content = "\n\n".join(part for part in (
+            f"I decided: {d.chosen.strip()}",
+            d.rejected.strip() and f"I rejected: {d.rejected.strip()}",
+            d.why.strip() and f"Why: {d.why.strip()}",
+            content.strip(),
+        ) if part)
+        extra.update(kind="decision", decision_chosen=d.chosen.strip(),
+                     decision_rejected=d.rejected.strip(), decision_why=d.why.strip())
+    if not content.strip():
+        raise HTTPException(status_code=422, detail="Entry cannot be empty")
+    if req.date and not parse_date(req.date):
+        raise HTTPException(status_code=422, detail="Date must be a valid past date")
     created_at = req.date or datetime.utcnow().isoformat()
 
     # ── Step 1: Write raw entry to Neo4j ─────────────────────────────────────
-    with driver.session() as s:
-        s.run("""
-            MATCH (u:User {id: $uid})
-            CREATE (e:Entry {
-                id:           $id,
-                content:      $content,
-                source:       $source,
-                created_at:   datetime($created_at),
-                user_id:      $uid,
-                is_indexed:   false,
-                word_count:   $word_count
-            })
-            CREATE (e)-[:BELONGS_TO]->(u)
-        """, uid=uid, id=entry_id, content=req.content,
-             source=req.source, created_at=created_at,
-             word_count=len(req.content.split()))
+    entry_id, _ = insert_entry(
+        driver, uid, content, req.source, authorship=req.authorship,
+        written_at=created_at, date_source="stated" if req.date else "recorded",
+        extra=extra)
 
     # ── Step 2: Extract structure via Claude ──────────────────────────────────
-    extraction = extract_with_claude(req.content)
+    extraction = extract_with_claude(content)
 
     # ── Step 3: Write extracted data to graph ─────────────────────────────────
     write_extraction_to_graph(uid, entry_id, extraction)
@@ -335,7 +367,7 @@ def create_entry(
     if _posthog:
         try:
             _posthog.capture(uid, "entry_created", {
-                "word_count": len(req.content.split()),
+                "word_count": len(content.split()),
                 "concept_count": len(extraction.get("concepts", [])),
             })
         except Exception as _ph:
@@ -344,7 +376,7 @@ def create_entry(
     return {
         "id":                entry_id,
         "created_at":        created_at,
-        "word_count":        len(req.content.split()),
+        "word_count":        len(content.split()),
         "extraction_failed": bool(extraction.get("failed")),
         "significance_score": extraction.get("significance_score", 0),
         "emotional_tone":    extraction.get("emotional_tone", ""),
@@ -353,6 +385,9 @@ def create_entry(
         "contradicts_concepts": extraction.get("contradicts_concepts", []),
         "reinforces_concepts":  extraction.get("reinforces_concepts", []),
     }
+
+
+ENTRY_DATES = ("created_at", "imported_at", "last_attempt_at", "edited_at")
 
 
 def _query_entries(uid: str, archived: bool, q: str | None, limit: int, offset: int) -> dict:
@@ -390,7 +425,9 @@ def _query_entries(uid: str, archived: bool, q: str | None, limit: int, offset: 
         for r in result:
             e = dict(r["e"])
             content = e.pop("content", None) or ""
-            e["created_at"] = serialize_dt(e.get("created_at"))
+            for key in ENTRY_DATES:
+                if key in e:
+                    e[key] = serialize_dt(e[key])
             e["concepts"]   = r["concepts"]
             e["pinned"]     = bool(e.get("pinned", False))
             e["archived"]   = bool(e.get("archived", False))
@@ -443,7 +480,9 @@ def get_entry(
         raise HTTPException(status_code=404, detail="Entry not found")
 
     e = dict(result["e"])
-    e["created_at"] = serialize_dt(e.get("created_at"))
+    for key in ENTRY_DATES:
+        if key in e:
+            e[key] = serialize_dt(e[key])
     e["concepts"]   = result["concepts"]
     return e
 
@@ -453,6 +492,7 @@ def get_entry(
 def update_entry(
     entry_id: str,
     req: UpdateEntryRequest,
+    background: BackgroundTasks,
     current_user: dict = Depends(get_current_user),
 ):
     uid = current_user["user_id"]
@@ -470,16 +510,74 @@ def update_entry(
         if len(props["title"]) > 80:
             raise HTTPException(status_code=422, detail="Title must be 80 characters or fewer")
 
-    with driver.session() as s:
-        record = s.run("""
-            MATCH (e:Entry {id: $id})-[:BELONGS_TO]->(:User {id: $uid})
-            SET e += $props
-            RETURN e.id AS id
-        """, id=entry_id, uid=uid, props=props).single()
+    written_at = props.pop("written_at", None)
+    if written_at is not None and not parse_date(written_at):
+        raise HTTPException(status_code=422, detail="Date must be a valid past date")
+    if "authorship" in props and props["authorship"] not in AUTHORSHIP:
+        raise HTTPException(status_code=422, detail="authorship must be self, other or mixed")
+    if props.get("domain") and props["domain"] not in DOMAINS:
+        raise HTTPException(status_code=422, detail="Unknown domain")
+    for key in ("about", "addressed_to"):
+        if key in props:
+            props[key] = clean_names(props[key])
+    content = props.pop("content", None)
+    if content is not None and not content.strip():
+        raise HTTPException(status_code=422, detail="Entry cannot be empty")
 
-    if not record:
-        raise HTTPException(status_code=404, detail="Entry not found")
-    return {"status": "updated"}
+    with driver.session() as s:
+        current = s.run("""
+            MATCH (e:Entry {id: $id})-[:BELONGS_TO]->(:User {id: $uid})
+            RETURN e.content AS content, coalesce(e.authorship, 'self') AS authorship
+        """, id=entry_id, uid=uid).single()
+        if not current:
+            raise HTTPException(status_code=404, detail="Entry not found")
+
+        edited = content is not None and content != current["content"]
+        if edited:
+            # The earlier text is kept, never overwritten
+            s.run("""
+                MATCH (e:Entry {id: $id, user_id: $uid})
+                CREATE (e)-[:HAS_VERSION]->(:EntryVersion {
+                    id: $vid, user_id: $uid, content: e.content, replaced_at: datetime()})
+                SET e.content = $content, e.content_hash = $hash,
+                    e.word_count = $words, e.edited_at = datetime(),
+                    e.extraction_status = 'pending', e.extraction_attempts = 0
+            """, id=entry_id, uid=uid, vid=str(uuid.uuid4()), content=content,
+                 hash=content_hash(content), words=len(content.split()))
+        s.run("MATCH (e:Entry {id: $id, user_id: $uid}) SET e += $props",
+              id=entry_id, uid=uid, props=props)
+        if written_at is not None:
+            s.run("""
+                MATCH (e:Entry {id: $id, user_id: $uid})
+                SET e.created_at = datetime($when), e.date_source = 'stated'
+            """, id=entry_id, uid=uid, when=parse_date(written_at))
+
+    changed_author = props.get("authorship") not in (None, current["authorship"])
+    if edited or changed_author or written_at is not None:
+        background.add_task(reprocess, driver, uid, entry_id)
+    return {"status": "updated", "reprocessing": bool(edited or changed_author or written_at)}
+
+
+@app.get("/entries/{entry_id}/versions", tags=["entries"])
+def entry_versions(entry_id: str, current_user: dict = Depends(get_current_user)):
+    with driver.session() as s:
+        rows = s.run("""
+            MATCH (e:Entry {id: $id, user_id: $uid})-[:HAS_VERSION]->(v:EntryVersion)
+            RETURN v.content AS content, v.replaced_at AS replaced_at
+            ORDER BY v.replaced_at DESC
+        """, id=entry_id, uid=current_user["user_id"])
+        return [{"content": r["content"], "replaced_at": serialize_dt(r["replaced_at"])} for r in rows]
+
+
+@app.post("/entries/{entry_id}/reprocess", tags=["entries"])
+def retry_entry(entry_id: str, background: BackgroundTasks,
+                current_user: dict = Depends(require_subscription)):
+    uid = current_user["user_id"]
+    with driver.session() as s:
+        if not s.run("MATCH (e:Entry {id: $id, user_id: $uid}) RETURN 1", id=entry_id, uid=uid).single():
+            raise HTTPException(status_code=404, detail="Entry not found")
+    background.add_task(reprocess, driver, uid, entry_id)
+    return {"status": "queued"}
 
 
 @app.delete("/entries/{entry_id}", tags=["entries"])
@@ -1166,7 +1264,8 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
         when = (dated and dated["at"]) or datetime.utcnow().isoformat()
 
         if extraction.get("failed"):
-            s.run("MATCH (e:Entry {id: $id}) SET e.is_indexed = false, e.extraction_failed = true", id=entry_id)
+            s.run("MATCH (e:Entry {id: $id}) SET e.is_indexed = false, e.extraction_failed = true, "
+                  "e.extraction_status = 'failed', e.extraction_attempts = coalesce(e.extraction_attempts, 0) + 1", id=entry_id)
             return
 
         # Update entry with extracted metadata
@@ -1175,7 +1274,9 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
             SET e.significance_score = $sig,
                 e.emotional_tone     = $tone,
                 e.open_question      = $oq,
-                e.is_indexed         = true
+                e.is_indexed         = true,
+                e.extraction_failed  = false,
+                e.extraction_status  = 'done'
         """, id=entry_id,
              sig=extraction.get("significance_score", 0.5),
              tone=extraction.get("emotional_tone", ""),
@@ -1222,10 +1323,13 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
 
         # Relationship edges, each carrying the entry + quote that justify it
         entry_text = ""
-        row = s.run("MATCH (e:Entry {id: $eid}) RETURN e.content AS c", eid=entry_id).single()
+        row = s.run("MATCH (e:Entry {id: $eid}) RETURN e.content AS c, coalesce(e.authorship, 'self') AS a",
+                    eid=entry_id).single()
+        # Only the user's own words can show what the user believes
+        own_words = not row or row["a"] == "self"
         if row and row["c"]:
             entry_text = row["c"]
-        for rel in clean_relationships(extraction, entry_text):
+        for rel in clean_relationships(extraction, entry_text) if own_words else []:
             upsert_relationship(s, user_id, entry_id, rel, when)
 
         # People nodes
