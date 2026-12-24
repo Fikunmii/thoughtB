@@ -495,3 +495,10 @@ select:disabled {
 .tb-title-trigger svg { flex-shrink: 0; color: rgba(232, 220, 200, 0.55); }
 .tb-title-trigger:hover, .tb-title-trigger[data-state="open"] { background: rgba(232, 220, 200, 0.055); }
 .tb-title-trigger:focus-visible { outline: 2px solid rgba(200, 169, 110, 0.6); outline-offset: 1px; }
+
+/* Keep browser autofill on the theme instead of its blue-grey fill. */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  box-shadow: 0 0 0 1000px var(--card) inset;
+}

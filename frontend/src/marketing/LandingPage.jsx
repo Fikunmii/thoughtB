@@ -976,7 +976,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   {[
-                    "Your entries are encrypted with a key derived from your password — we cannot read them, even if we wanted to.",
+                    "Your entries are private to your account. AI processes them to build your map.",
                     "You can export your complete graph at any time, in formats compatible with other tools.",
                     "Some entries can be marked permanently unindexed — readable by you, invisible to the graph.",
                   ].map((item, i) => (
@@ -1077,7 +1077,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               color: T.creamMuted, fontSize: 17, lineHeight: 1.7, marginBottom: 40,
               maxWidth: 500, margin: "0 auto 40px", fontFamily: T.body,
             }}>
-              14 days free, no card required, cancel anytime. Your data is encrypted and yours to keep.
+              14 days free, no card required, cancel anytime. Your data is yours to keep and export.
             </p>
             <button className="lp-btn-primary" onClick={() => onGetStarted()} style={{
               padding: "17px 44px",
