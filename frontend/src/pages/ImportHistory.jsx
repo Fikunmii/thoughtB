@@ -367,9 +367,7 @@ export default function ImportHistory({ onNavigate }) {
         <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.16em", marginBottom: 6 }}>TOOLS &nbsp;·&nbsp; IMPORT</div>
         <div style={{ fontSize: 26, color: C.gold, fontStyle: "italic" }}>Import Data</div>
         <div style={{ color: C.textMuted, fontSize: 13, marginTop: 6, lineHeight: 1.6, maxWidth: 580 }}>
-          Import any file into your knowledge graph. Books, notes, documents, transcripts — 
-          anything you've read or written gets processed through the same concept extraction 
-          pipeline as your journal entries.
+          Import books, notes, documents or transcripts. Everything is saved and read like a journal entry, but only writing marked as yours shapes your graph and biography.
         </div>
       </div>
 
@@ -401,14 +399,14 @@ export default function ImportHistory({ onNavigate }) {
         <div style={{ marginBottom: 32 }}>
           <div className="mb-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
             <label className="flex flex-col gap-1">Who wrote this file?
-              <select className="h-9 rounded-input border border-input bg-background px-2 text-foreground"
+              <select className="h-9 max-md:h-11 rounded-input border border-input bg-background px-2 text-foreground"
                 value={authorship} onChange={e => setAuthorship(e.target.value)}>
                 <option value="mixed">Not all me, or not sure</option>
                 <option value="self">I wrote all of it</option>
                 <option value="other">Someone else</option>
               </select></label>
             <label className="flex flex-col gap-1">Written on (if the file has no dates)
-              <input type="date" className="h-9 rounded-input border border-input bg-background px-2 text-foreground"
+              <input type="date" className="h-9 max-md:h-11 rounded-input border border-input bg-background px-2 text-foreground"
                 value={writtenAt} onChange={e => setWrittenAt(e.target.value)} /></label>
           </div>
           <UploadZone onFile={handleFile} uploading={uploading} />
