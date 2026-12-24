@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { AuthStorage } from "./authService";
 import PasswordReset from "./PasswordReset";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -538,7 +540,7 @@ export default function Auth({
   return (
     <div style={{
       minHeight: "100dvh",
-      background: "#0f0e0b",
+      background: "var(--background)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -562,7 +564,7 @@ export default function Auth({
         position: "absolute",
         width: 600,
         height: 600,
-        background: "radial-gradient(circle, rgba(180,140,80,0.06) 0%, transparent 70%)",
+        background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 6%, transparent) 0%, transparent 70%)",
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
@@ -574,10 +576,10 @@ export default function Auth({
         width: "min(440px, 100%)",
         boxSizing: "border-box",
         padding: "clamp(28px, 6vw, 48px) clamp(20px, 6vw, 40px)",
-        background: "rgba(20,18,14,0.95)",
-        border: "1px solid rgba(180,140,80,0.2)",
-        borderRadius: 4,
-        boxShadow: "0 32px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(180,140,80,0.1)",
+        background: "var(--card)",
+        border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+        borderRadius: 18,
+        boxShadow: "0 32px 80px rgba(0,0,0,0.6)",
         opacity: fadeIn ? 1 : 0,
         transform: fadeIn ? "translateY(0)" : "translateY(16px)",
         transition: "opacity 0.5s ease, transform 0.5s ease",
@@ -593,7 +595,7 @@ export default function Auth({
             width: 48,
             height: 48,
             borderRadius: "50%",
-            border: "1.5px solid rgba(180,140,80,0.5)",
+            border: "1.5px solid color-mix(in srgb, var(--primary) 50%, transparent)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -603,17 +605,12 @@ export default function Auth({
             ◎
           </div>
 
-          <div style={{
-            color: "#c8a96e",
-            fontSize: 22,
-            letterSpacing: "0.08em",
-            fontStyle: "italic",
-          }}>
+          <h1 className="font-editorial text-3xl italic leading-tight text-primary">
             Thought Biography
-          </div>
+          </h1>
 
           <div style={{
-            color: "rgba(200,169,110,0.45)",
+            color: "var(--muted-foreground)",
             fontSize: 13,
             marginTop: 6,
             letterSpacing: "0.12em",
@@ -629,40 +626,19 @@ export default function Auth({
         <div style={{
           display: "flex",
           marginBottom: 24,
-          borderBottom: "1px solid rgba(180,140,80,0.15)",
+          borderBottom: "1px solid color-mix(in srgb, var(--primary) 15%, transparent)",
         }}>
 
           {["login", "register"].map(m => (
-            <button
+            <Button
               key={m}
               type="button"
               onClick={() => changeMode(m)}
               disabled={recording || converting || loading}
-              style={{
-                flex: 1,
-                padding: "10px 0",
-                minHeight: 44,
-                background: "none",
-                border: "none",
-                cursor: recording || converting || loading
-                  ? "not-allowed"
-                  : "pointer",
-                color: mode === m
-                  ? "#c8a96e"
-                  : "rgba(200,169,110,0.35)",
-                fontSize: 12,
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-                borderBottom: mode === m
-                  ? "1px solid #c8a96e"
-                  : "1px solid transparent",
-                marginBottom: -1,
-                transition: "color 0.2s",
-                fontFamily: "inherit",
-              }}
+              variant={mode === m ? "secondary" : "ghost"} className="h-11 flex-1"
             >
               {m === "login" ? "Sign In" : "Create Account"}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -679,7 +655,7 @@ export default function Auth({
               { id: "password", label: "Password Login" },
               { id: "voice", label: "Voice Login" },
             ].map(method => (
-              <button
+              <Button
                 key={method.id}
                 type="button"
                 onClick={() => {
@@ -689,26 +665,10 @@ export default function Auth({
                   setError("");
                 }}
                 disabled={recording || converting || loading}
-                style={{
-                  flex: 1,
-                  padding: "11px 6px",
-                  background: loginMethod === method.id
-                    ? "rgba(180,140,80,0.15)"
-                    : "transparent",
-                  border: loginMethod === method.id
-                    ? "1px solid rgba(180,140,80,0.5)"
-                    : "1px solid rgba(180,140,80,0.15)",
-                  color: loginMethod === method.id
-                    ? "#c8a96e"
-                    : "rgba(200,169,110,0.4)",
-                  cursor: "pointer",
-                  fontFamily: "inherit",
-                  fontSize: 11,
-                  letterSpacing: "0.06em",
-                }}
+              variant={loginMethod === method.id ? "outline" : "ghost"} className="h-11 flex-1"
               >
                 {method.label}
-              </button>
+              </Button>
             ))}
 
           </div>
@@ -741,12 +701,6 @@ export default function Auth({
           />
 
 
-          {mode === "login" && loginMethod === "password" && (
-            <button type="button" onClick={() => setForgot(true)} style={{ background: "none", border: "none", padding: 0, marginBottom: 8, color: "var(--primary)", cursor: "pointer", fontSize: 13 }}>
-              Forgot password?
-            </button>
-          )}
-
           {(mode === "register" || loginMethod === "password") && (
             <Field
               label="Password"
@@ -762,19 +716,26 @@ export default function Auth({
             />
           )}
 
+          {mode === "login" && loginMethod === "password" && (
+            <Button type="button" onClick={() => setForgot(true)}
+              variant="link" className="h-11 self-end px-0">
+              Forgot password?
+            </Button>
+          )}
+
 
           {/* Enregistrement vocal */}
           {showVoicePanel && (
             <div style={{
               marginTop: 12,
               padding: 18,
-              background: "rgba(180,140,80,0.04)",
-              border: "1px solid rgba(180,140,80,0.2)",
-              borderRadius: 4,
+              background: "color-mix(in srgb, var(--primary) 4%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+              borderRadius: 12,
             }}>
 
               <div style={{
-                color: "#c8a96e",
+                color: "var(--primary)",
                 fontSize: 13,
                 letterSpacing: "0.12em",
                 textTransform: "uppercase",
@@ -787,7 +748,7 @@ export default function Auth({
 
 
               <p style={{
-                color: "rgba(200,169,110,0.55)",
+                color: "var(--muted-foreground)",
                 fontSize: 13,
                 lineHeight: 1.6,
                 margin: "0 0 16px",
@@ -801,7 +762,7 @@ export default function Auth({
               <div style={{
                 textAlign: "center",
                 padding: "12px 0",
-                color: recording ? "#e07070" : "#c8a96e",
+                color: recording ? "var(--destructive)" : "var(--primary)",
                 fontSize: 14,
               }}>
                 {recording
@@ -814,7 +775,7 @@ export default function Auth({
               </div>
 
 
-              <button
+              <Button
                 type="button"
                 onClick={
                   recording
@@ -822,32 +783,14 @@ export default function Auth({
                     : startRecording
                 }
                 disabled={loading || converting}
-                style={{
-                  width: "100%",
-                  padding: 13,
-                  marginTop: 8,
-                  background: recording
-                    ? "rgba(180,60,60,0.12)"
-                    : "rgba(180,140,80,0.12)",
-                  border: recording
-                    ? "1px solid rgba(180,60,60,0.4)"
-                    : "1px solid rgba(180,140,80,0.4)",
-                  borderRadius: 3,
-                  color: recording ? "#e07070" : "#c8a96e",
-                  cursor: loading || converting
-                    ? "not-allowed"
-                    : "pointer",
-                  fontFamily: "inherit",
-                  fontSize: 13,
-                  letterSpacing: "0.08em",
-                }}
+              variant={recording ? "destructive" : "outline"} className="mt-2 h-11 w-full"
               >
                 {recording
                   ? "■ Stop recording"
                   : voiceFile
                     ? "↻ Record again"
                     : "● Start recording"}
-              </button>
+              </Button>
 
 
               {/* Consentement demandé uniquement à l'inscription */}
@@ -857,7 +800,7 @@ export default function Auth({
                   alignItems: "flex-start",
                   gap: 10,
                   marginTop: 18,
-                  color: "rgba(200,169,110,0.65)",
+                  color: "var(--muted-foreground)",
                   fontSize: 12,
                   lineHeight: 1.6,
                   cursor: "pointer",
@@ -891,10 +834,10 @@ export default function Auth({
           <div style={{
             marginTop: 16,
             padding: "10px 14px",
-            background: "rgba(180,60,60,0.12)",
-            border: "1px solid rgba(180,60,60,0.3)",
-            borderRadius: 3,
-            color: "#e07070",
+            background: "color-mix(in srgb, var(--destructive) 12%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--destructive) 30%, transparent)",
+            borderRadius: 12,
+            color: "var(--destructive)",
             fontSize: 13,
             lineHeight: 1.5,
           }}>
@@ -904,32 +847,11 @@ export default function Auth({
 
 
         {/* Bouton principal */}
-        <button
+        <Button
           type="button"
           onClick={submit}
           disabled={loading || recording || converting}
-          style={{
-            width: "100%",
-            marginTop: 24,
-            padding: "14px",
-            minHeight: 44,
-            background: loading
-              ? "rgba(180,140,80,0.12)"
-              : "rgba(180,140,80,0.15)",
-            border: "1px solid rgba(180,140,80,0.4)",
-            borderRadius: 3,
-            color: loading
-              ? "rgba(200,169,110,0.4)"
-              : "#c8a96e",
-            fontSize: 13,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            cursor: loading || recording || converting
-              ? "not-allowed"
-              : "pointer",
-            fontFamily: "inherit",
-            transition: "all 0.2s",
-          }}
+              className="mt-6 h-11 w-full"
         >
           {loading
             ? "..."
@@ -938,14 +860,14 @@ export default function Auth({
                 ? "Verify My Voice"
                 : "Enter"
               : "Create Account"}
-        </button>
+        </Button>
 
 
         {mode === "login" && (
           <div style={{
             marginTop: 20,
             textAlign: "center",
-            color: "rgba(200,169,110,0.3)",
+            color: "var(--muted-foreground)",
             fontSize: 12,
             letterSpacing: "0.06em",
           }}>
@@ -970,43 +892,18 @@ function Field({
   return (
     <div>
 
-      <label style={{
-        display: "block",
-        marginBottom: 6,
-        color: "rgba(200,169,110,0.55)",
-        fontSize: 11,
-        letterSpacing: "0.14em",
-        textTransform: "uppercase",
-      }}>
+      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </label>
 
-      <input
+      <Input
+        aria-label={label}
+        className="h-11"
         type={type}
         value={value}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => e.key === "Enter" && onEnter?.()}
         placeholder={placeholder}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          padding: "11px 14px",
-          minHeight: 44,
-          background: "rgba(255,255,255,0.03)",
-          border: "1px solid rgba(180,140,80,0.2)",
-          borderRadius: 3,
-          color: "#e8dcc8",
-          fontSize: 15,
-          fontFamily: "var(--font-sans)",
-          outline: "none",
-          transition: "border-color 0.2s",
-        }}
-        onFocus={e => {
-          e.target.style.borderColor = "rgba(180,140,80,0.5)";
-        }}
-        onBlur={e => {
-          e.target.style.borderColor = "rgba(180,140,80,0.2)";
-        }}
       />
 
     </div>
