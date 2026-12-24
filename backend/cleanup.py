@@ -68,6 +68,11 @@ def remove_entries(driver, uid: str, ids: list) -> int:
         tx.run("""MATCH (e:Entry {user_id: $uid}) WHERE e.id IN $ids
                   OPTIONAL MATCH (e)-[:HAS_VERSION]->(v:EntryVersion)
                   DETACH DELETE v, e""", uid=uid, ids=found["ids"])
+        # A statement goes with the last entry behind it. Rejections and corrections stay.
+        tx.run("""MATCH (s:IdentityStatement {user_id: $uid})
+                  WHERE s.status <> 'rejected' AND NOT coalesce(s.corrected, false)
+                    AND NOT EXISTS { MATCH (s)-[:SUPPORTED_BY]->(:Entry) }
+                  DETACH DELETE s""", uid=uid)
         # concepts: drop orphans, recount the rest and clear their now-stale drift assessment
         tx.run("""
             MATCH (c:Concept {user_id: $uid}) WHERE c.label IN $labels
