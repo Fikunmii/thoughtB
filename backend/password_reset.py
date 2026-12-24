@@ -53,7 +53,16 @@ def register(router, driver, hash_password):
 
     @router.post("/reset-password")
     def reset_password(body: ResetRequest):
+        from auth import verify_password  # imported here: auth imports this module
+
         with driver.session() as session:
+            current = session.run(
+                "MATCH (u:User {reset_hash: $hash}) WHERE u.reset_expires > $now "
+                "RETURN u.password_hash AS pw",
+                hash=_digest(body.token), now=int(time.time()),
+            ).single()
+            if current and current["pw"] and verify_password(body.password, current["pw"]):
+                raise HTTPException(400, "That is already your password. Choose a different one.")
             found = session.run(
                 """
                 MATCH (u:User {reset_hash: $hash}) WHERE u.reset_expires > $now
