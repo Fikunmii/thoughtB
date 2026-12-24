@@ -94,17 +94,52 @@ def propose(claude, entries: list, seen: list) -> list:
     return [c for i, c in enumerate(candidates) if i in keep]
 
 
-def list_statements(session, uid: str) -> list:
+def build_history(statements: list) -> list:
+    """
+    Dated snapshots, newest first. Each day holds what changed and every statement
+    the user held to be true at the end of it.
+    """
+    events = []
+    for st in statements:
+        changes = st.get("changes") or []
+        if not changes and st["status"] == "confirmed" and st.get("reviewed_at"):
+            # Confirmed before changes were recorded
+            changes = [{"kind": "confirmed", "text": st["text"], "at": st["reviewed_at"]}]
+        events += [{**c, "id": st["id"]} for c in changes]
+    held, days = {}, {}
+    for event in sorted(events, key=lambda e: e["at"]):
+        day = days.setdefault(event["at"][:10], {"date": event["at"][:10], "changes": []})
+        day["changes"].append({"id": event["id"], "kind": event["kind"],
+                               "text": event["text"], "before": held.get(event["id"])})
+        if event["kind"] == "retired":
+            held.pop(event["id"], None)
+        else:
+            held[event["id"]] = event["text"]
+        day["held"] = list(held.values())
+    return list(reversed(list(days.values())))
+
+
+def record_change(session, uid: str, statement_id: str, kind: str, text: str, at: str | None = None):
+    session.run("""
+        MATCH (s:IdentityStatement {id: $id, user_id: $uid})
+        CREATE (s)-[:CHANGED]->(:StatementChange {
+            id: $cid, user_id: $uid, kind: $kind, text: $text,
+            at: CASE WHEN $at IS NULL THEN datetime() ELSE datetime($at) END})
+    """, id=statement_id, uid=uid, cid=str(uuid.uuid4()), kind=kind, text=text, at=at)
+
+
+def list_statements(session, uid: str, include_retired: bool = False) -> list:
     rows = session.run("""
-        MATCH (s:IdentityStatement {user_id: $uid}) WHERE s.status <> 'rejected'
+        MATCH (s:IdentityStatement {user_id: $uid}) WHERE s.status <> 'rejected' AND ($retired OR s.status <> 'retired')
         OPTIONAL MATCH (s)-[r:SUPPORTED_BY]->(e:Entry {user_id: $uid})
           WHERE coalesce(e.authorship, 'self') = 'self'
         RETURN s.id AS id, s.type AS type, s.text AS text, s.status AS status,
                coalesce(s.corrected, false) AS corrected, toString(s.created_at) AS created_at,
+               toString(s.reviewed_at) AS reviewed_at,
                collect(CASE WHEN e IS NULL THEN null
                        ELSE {entry_id: e.id, quote: r.quote, content: e.content} END) AS evidence
         ORDER BY created_at DESC
-    """, uid=uid).data()
+    """, uid=uid, retired=include_retired).data()
     out = []
     for row in rows:
         # An edited entry may no longer contain the quote
@@ -116,7 +151,7 @@ def list_statements(session, uid: str) -> list:
 
 
 class ReviewRequest(BaseModel):
-    action: str | None = None   # confirm | reject
+    action: str | None = None   # confirm | reject | retire (no longer true)
     text:   str | None = None   # the user's correction
 
 
@@ -167,28 +202,62 @@ def register_identity_routes(app, driver, claude):
 
     @app.put("/identity/statements/{statement_id}", tags=["identity"])
     def review(statement_id: str, req: ReviewRequest, current_user: dict = Depends(get_current_user)):
+        uid = current_user["user_id"]
         text = (req.text or "").strip()[:300]
-        if not text and req.action not in ("confirm", "reject"):
-            raise HTTPException(status_code=422, detail="Send confirm, reject or a correction")
+        if not text and req.action not in ("confirm", "reject", "retire"):
+            raise HTTPException(status_code=422, detail="Send confirm, reject, retire or a correction")
+        status = "confirmed" if text or req.action == "confirm" else \
+                 "retired" if req.action == "retire" else "rejected"
         with driver.session() as s:
-            row = s.run("""
+            before = s.run("""
+                MATCH (s:IdentityStatement {id: $id, user_id: $uid})
+                RETURN s.status AS status, s.text AS text, toString(s.reviewed_at) AS reviewed_at,
+                       COUNT { (s)-[:CHANGED]->() } AS changes
+            """, id=statement_id, uid=uid).single()
+            if not before:
+                raise HTTPException(status_code=404, detail="Statement not found")
+            if status == "retired" and before["status"] != "confirmed":
+                raise HTTPException(status_code=422, detail="Only a confirmed statement can stop being true")
+            was_confirmed = before["status"] == "confirmed"
+            if was_confirmed and not before["changes"]:
+                record_change(s, uid, statement_id, "confirmed", before["text"], before["reviewed_at"])
+            s.run("""
                 MATCH (s:IdentityStatement {id: $id, user_id: $uid})
                 SET s.status = $status, s.reviewed_at = datetime(),
                     s.text = CASE WHEN $text = '' THEN s.text ELSE $text END,
                     s.corrected = coalesce(s.corrected, false) OR $text <> ''
-                RETURN s.id AS id
-            """, id=statement_id, uid=current_user["user_id"], text=text,
-                 status="confirmed" if text or req.action == "confirm" else "rejected").single()
-        if not row:
-            raise HTTPException(status_code=404, detail="Statement not found")
+            """, id=statement_id, uid=uid, status=status, text=text)
+            new_text = text or before["text"]
+            if status == "confirmed" and not was_confirmed:
+                record_change(s, uid, statement_id, "confirmed", new_text)
+            elif status == "confirmed" and new_text != before["text"]:
+                record_change(s, uid, statement_id, "reworded", new_text)
+            elif status == "retired":
+                record_change(s, uid, statement_id, "retired", new_text)
         return {"status": "updated"}
+
+    @app.get("/identity/history", tags=["identity"])
+    def history(current_user: dict = Depends(get_current_user)):
+        uid = current_user["user_id"]
+        with driver.session() as s:
+            statements = list_statements(s, uid, include_retired=True)
+            rows = s.run("""
+                MATCH (s:IdentityStatement {user_id: $uid})-[:CHANGED]->(c:StatementChange)
+                RETURN s.id AS id, c.kind AS kind, c.text AS text, toString(c.at) AS at
+            """, uid=uid).data()
+        for st in statements:
+            st["changes"] = [{k: r[k] for k in ("kind", "text", "at")} for r in rows if r["id"] == st["id"]]
+        return {"days": build_history(statements)}
 
     @app.delete("/identity/statements/{statement_id}", tags=["identity"])
     def delete(statement_id: str, current_user: dict = Depends(get_current_user)):
         with driver.session() as s:
             row = s.run("""
                 MATCH (s:IdentityStatement {id: $id, user_id: $uid})
-                WITH s, s.id AS id DETACH DELETE s RETURN id
+                OPTIONAL MATCH (s)-[:CHANGED]->(c:StatementChange)
+                WITH s, s.id AS id, collect(c) AS changes
+                FOREACH (c IN changes | DETACH DELETE c)
+                DETACH DELETE s RETURN id
             """, id=statement_id, uid=current_user["user_id"]).single()
         if not row:
             raise HTTPException(status_code=404, detail="Statement not found")
