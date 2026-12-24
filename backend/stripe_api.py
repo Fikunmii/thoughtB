@@ -169,7 +169,7 @@ def create_checkout(body: dict, current_user: dict = Depends(get_current_user)):
 
     subscription_data = {}
     if trial_eligible(customer_id):
-        # Card is always collected; if it's missing when the trial ends, cancel
+        # No card up front; if none has been added when the trial ends, cancel
         # rather than leaving a zombie subscription.
         subscription_data = {
             "trial_period_days": plan["trial_days"],
@@ -183,7 +183,7 @@ def create_checkout(body: dict, current_user: dict = Depends(get_current_user)):
         customer=customer_id,
         mode="subscription",
         line_items=[{"price": plan["price_id"], "quantity": seats}],
-        payment_method_collection="always",
+        payment_method_collection="if_required",  # no card needed to start a trial
         subscription_data=subscription_data,
         success_url=f"{FRONTEND_URL}?subscribed=true&plan={plan_key}&session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{FRONTEND_URL}?subscribed=false",

@@ -85,7 +85,7 @@ export default function TrialGate() {
               {busy === "upgrade" ? "Upgrading…" : "Upgrade to Professional — $49.99/mo"}
             </button>
             <div style={{ color: C.textMuted, fontSize: 12, lineHeight: 1.5, margin: "4px 0 14px" }}>
-              Your plan changes immediately, on the card you already added. If you're still in your free trial you won't be charged until it ends.
+              Your plan changes immediately, on your payment method, if you’ve added one. If you're still in your free trial you won't be charged until it ends.
             </div>
           </>
         ) : (

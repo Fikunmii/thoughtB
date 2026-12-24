@@ -719,7 +719,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
             marginTop: 24, color: T.creamMuted, fontSize: 12,
             animation: "lp-fade-up 0.6s ease 0.5s both",
           }}>
-            14 days free · card required · cancel anytime
+            14 days free · no card required · cancel anytime
           </div>
         </div>
       </section>
@@ -1077,7 +1077,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
               color: T.creamMuted, fontSize: 17, lineHeight: 1.7, marginBottom: 40,
               maxWidth: 500, margin: "0 auto 40px", fontFamily: T.body,
             }}>
-              14 days free, card required, cancel anytime. Your data is encrypted and yours to keep.
+              14 days free, no card required, cancel anytime. Your data is encrypted and yours to keep.
             </p>
             <button className="lp-btn-primary" onClick={() => onGetStarted()} style={{
               padding: "17px 44px",

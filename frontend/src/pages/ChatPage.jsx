@@ -303,6 +303,9 @@ export default function ChatPage({ onNavigate }) {
           return copy;
         });
       }
+      // Reload so the reply carries the entries it was based on
+      const saved = await authFetch(`${API}/chat/sessions/${sid}/messages`);
+      if (saved.ok) setMessages(await saved.json());
       if (quota?.remaining != null) setQuota((q) => ({ ...q, remaining: Math.max(0, q.remaining - 1) }));
     } catch (err) {
       setMessages((m) => m.slice(0, -2)); // drop the optimistic user+assistant bubbles
@@ -415,6 +418,17 @@ export default function ChatPage({ onNavigate }) {
                 {m.content || (streaming && i === messages.length - 1
                   ? <span className="chat-cursor">▍</span>
                   : "…")}
+                {m.cited_ids?.length > 0 && (
+                  <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, color: "var(--muted-foreground)" }}>
+                    Entries it read:
+                    {m.cited_ids.map((id, n) => (
+                      <button key={id} type="button" onClick={() => onNavigate?.("journal", { entryId: id })}
+                        style={{ background: "none", border: "1px solid var(--border)", borderRadius: 3, color: "var(--primary)", cursor: "pointer", padding: "2px 8px" }}>
+                        {n + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}

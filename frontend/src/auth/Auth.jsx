@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { AuthStorage } from "./authService";
+import PasswordReset from "./PasswordReset";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -126,6 +127,7 @@ export default function Auth({
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [fadeIn, setFadeIn] = useState(false);
 
   const [recording, setRecording] = useState(false);
@@ -531,6 +533,8 @@ export default function Auth({
     (mode === "login" && loginMethod === "voice");
 
 
+  if (forgot) return <PasswordReset onBack={() => setForgot(false)} />;
+
   return (
     <div style={{
       minHeight: "100dvh",
@@ -736,6 +740,12 @@ export default function Auth({
             placeholder="your@email.com"
           />
 
+
+          {mode === "login" && loginMethod === "password" && (
+            <button type="button" onClick={() => setForgot(true)} style={{ background: "none", border: "none", padding: 0, marginBottom: 8, color: "var(--primary)", cursor: "pointer", fontSize: 13 }}>
+              Forgot password?
+            </button>
+          )}
 
           {(mode === "register" || loginMethod === "password") && (
             <Field

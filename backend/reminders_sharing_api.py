@@ -6,12 +6,12 @@ Registers:
   /shared/*    — Public shared graph viewer endpoint (no auth required)
 """
 from neo4j import GraphDatabase
+from mailer import send_email
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
 from neo4j import GraphDatabase
 import anthropic
 import os, re, uuid, json, smtplib
-from email.mime.text import MIMEText
 from datetime import datetime, timedelta
 from auth import get_current_user, get_user_by_id, require_subscription, require_professional
 from dotenv import load_dotenv
@@ -234,10 +234,6 @@ def _dt(v):
 
 def _send_share_email(to_email: str, link: str, owner_name: str, role: str, expires_at: datetime) -> bool:
     """Best-effort: a failed email never blocks link creation. Returns True if sent."""
-    smtp_user = os.getenv("SMTP_USER", "")
-    if not smtp_user:
-        print("[share] SMTP not configured — share email not sent")
-        return False
     body = (
         f"{owner_name} has shared their Thought Biography with you.\n\n"
         f"You can see {_ROLE_TEXT.get(role, 'their concept graph')}.\n"
@@ -245,19 +241,7 @@ def _send_share_email(to_email: str, link: str, owner_name: str, role: str, expi
         f"Open it here (link is private — don't forward it):\n{link}\n\n"
         f"Access expires on {expires_at.strftime('%B %d, %Y')}.\n"
     )
-    msg = MIMEText(body)
-    msg["Subject"] = f"{owner_name} shared their Thought Biography with you"
-    msg["From"]    = f"Thought Biography <{os.getenv('EMAIL_FROM', smtp_user)}>"
-    msg["To"]      = to_email
-    try:
-        with smtplib.SMTP(os.getenv("SMTP_HOST", "smtp.gmail.com"), int(os.getenv("SMTP_PORT", "587")), timeout=10) as server:
-            server.starttls()
-            server.login(smtp_user, os.getenv("SMTP_PASSWORD", ""))
-            server.sendmail(msg["From"], to_email, msg.as_string())
-        return True
-    except Exception as e:
-        print(f"[share] email send failed: {e}")
-        return False
+    return send_email(to_email, f"{owner_name} shared their Thought Biography with you", body)
 
 
 @router.get("/shares")

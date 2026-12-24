@@ -177,6 +177,18 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
           )}
 
           {/* Influences */}
+          {detail.entries?.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em", marginBottom: 6 }}>FROM YOUR ENTRIES</div>
+              {detail.entries.map(e => (
+                <button key={e.id} type="button" onClick={() => onNavigate?.("journal", { entryId: e.id })}
+                  style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "4px 0", color: C.textMuted, fontSize: 12, cursor: "pointer" }}>
+                  <span style={{ color: C.gold }}>{String(e.date).slice(0, 10)}</span> {e.excerpt?.slice(0, 60)}…
+                </button>
+              ))}
+            </div>
+          )}
+
           {detail.influences?.length > 0 && (
             <div style={{ marginBottom: 12 }}>
               <div style={{ color: C.goldMuted, fontSize: 10, letterSpacing: "0.12em", marginBottom: 6 }}>INTRODUCED BY</div>

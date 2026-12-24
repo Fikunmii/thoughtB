@@ -7,7 +7,7 @@ const C = {
 };
 
 /**
- * Shown right after registration. The 14-day Stripe trial (card required) is the
+ * Shown right after registration. The 14-day Stripe trial (no card required) is the
  * only way in: picking a plan goes to Stripe Checkout. "Skip for now" lands in
  * the app read-only — the first attempt to journal prompts the trial again.
  */

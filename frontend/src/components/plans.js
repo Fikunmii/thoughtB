@@ -2,7 +2,7 @@ import { authFetch } from "../auth/authService";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// The 14-day Stripe trial (card required) is the only way into the product.
+// The 14-day Stripe trial (no card required) is the only way into the product.
 export const PLANS = [
   {
     key: "personal", name: "Personal", price: "$15.99", period: "per month",
@@ -22,7 +22,7 @@ export const PLANS = [
 ];
 
 export const TRIAL_FINE_PRINT =
-  "Card required. You won't be charged for 14 days — cancel anytime before then and it costs nothing.";
+  "No card needed. Add one before your 14 days end to keep writing.";
 
 async function redirectTo(req, key, errorMessage) {
   const res = await authFetch(`${API}${req.url}`, {
