@@ -40,9 +40,6 @@ export default function ImportAuthorship() {
   if (!groups.length && !status) return null;
   return (
     <div className="mb-8 flex flex-col gap-2 text-sm">
-      {groups.length > 0 && <p className="text-muted-foreground">
-        Only writing marked as yours shapes your graph and biography.
-      </p>}
       {groups.map(({ source, counts }) => {
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
         return (

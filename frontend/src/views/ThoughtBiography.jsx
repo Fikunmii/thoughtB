@@ -1238,10 +1238,12 @@ export default function ThoughtBiography({ params }) {
         }}>
           <>
               <span style={{ color: C.goldMuted, fontSize: 12, flex: 1, minWidth: 0, paddingLeft: 12 }}>
-                {fmtDate(activeEntry.created_at, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                {activeEntry.date_source === "unknown" ? "Date unknown"
+                  : fmtDate(activeEntry.created_at, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-                <Button type="button" variant="ghost" className="tb-ghost-action" onClick={() => setMode("new")}>
+                <Button type="button" variant="ghost" className="tb-ghost-action" aria-label="Edit" disabled={openedEntry?.id !== activeId || openedEntry?.content == null}
+                  onClick={() => setEditingId(activeId)}>
                   <Pencil aria-hidden="true" /><span className="tb-ghost-label">Edit</span>
                 </Button>
 
@@ -1316,13 +1318,14 @@ export default function ThoughtBiography({ params }) {
         )}
 
         {mode === "view" && !openEntryLoading && openedEntry?.content != null && (
-          <>
+          <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <EntryDetails key={openedEntry.id} entry={openedEntry}
               onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
             <EntryText key={`text-${openedEntry.id}`} entry={openedEntry}
-              onEditingChange={on => setEditingId(on ? openedEntry.id : null)}
+              editing={editingId === openedEntry.id}
+              onClose={() => setEditingId(null)}
               onSaved={next => { setOpenedEntry(next); setDraft(next.content); patchLocalEntry(next.id, next); }} />
-          </>
+          </div>
         )}
 
         {/* Textarea / view */}

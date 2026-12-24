@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const AUTHORS = [["self", "I wrote it"], ["mixed", "Partly me"], ["other", "Someone else"]];
 const DOMAINS = ["", "work", "family", "health", "money", "faith", "other"];
-const SELECT = "h-9 rounded-input border border-input bg-background px-2 text-sm text-foreground";
+const SELECT = "h-9 max-md:h-11 rounded-input border border-input bg-background px-2 text-sm text-foreground";
 const names = text => text.split(",").map(s => s.trim()).filter(Boolean);
 
 /** When an entry was written, who wrote it and who it concerns. Keyed by entry id. */
@@ -22,9 +22,9 @@ export default function EntryDetails({ entry, onSaved }) {
     to: (entry.addressed_to || []).join(", "),
   });
   const [status, setStatus] = useState("");
-  const waiting = !failed && entry.extraction_status === "pending";
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
   const failed = entry.extraction_status === "failed" || entry.extraction_failed;
+  const waiting = !failed && entry.extraction_status === "pending";
 
   async function save() {
     setStatus("Saving…");
@@ -75,15 +75,15 @@ export default function EntryDetails({ entry, onSaved }) {
       {open && (
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-muted-foreground">Written on
-            <Input type="date" value={form.date} onChange={set("date")} /></label>
+            <Input className="max-md:h-11" type="date" value={form.date} onChange={set("date")} /></label>
           <label className="flex flex-col gap-1 text-muted-foreground">Author
             <select className={SELECT} value={form.authorship} onChange={set("authorship")}>
               {AUTHORS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select></label>
           <label className="flex flex-col gap-1 text-muted-foreground">About (comma separated)
-            <Input value={form.about} onChange={set("about")} /></label>
+            <Input className="max-md:h-11" value={form.about} onChange={set("about")} /></label>
           <label className="flex flex-col gap-1 text-muted-foreground">Addressed to
-            <Input value={form.to} onChange={set("to")} /></label>
+            <Input className="max-md:h-11" value={form.to} onChange={set("to")} /></label>
           <label className="flex flex-col gap-1 text-muted-foreground">Area of life
             <select className={SELECT} value={form.domain} onChange={set("domain")}>
               {DOMAINS.map(v => <option key={v} value={v}>{v || "Not set"}</option>)}
