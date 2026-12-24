@@ -130,7 +130,7 @@ export default function Auth({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const [fadeIn, setFadeIn] = useState(false);
+  const [voiceSetup, setVoiceSetup] = useState(false);
 
   const [recording, setRecording] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -145,16 +145,6 @@ export default function Auth({
   const recordingStartRef = useRef(null);
   const recordingFailedRef = useRef(false);
 
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      setFadeIn(true);
-    }, 50);
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, []);
 
 
   useEffect(() => {
@@ -531,200 +521,52 @@ export default function Auth({
   }
 
   const showVoicePanel =
-    mode === "register" ||
+    (mode === "register" && voiceSetup) ||
     (mode === "login" && loginMethod === "voice");
 
 
   if (forgot) return <PasswordReset onBack={() => setForgot(false)} />;
 
+  const register = mode === "register";
+  const voiceLogin = !register && loginMethod === "voice";
+  const busy = loading || recording || converting;
+
+  function chooseMethod(method) {
+    setLoginMethod(method);
+    setVoiceFile(null);
+    setRecordingDuration(0);
+    setError("");
+  }
+
   return (
-    <div style={{
-      minHeight: "100dvh",
-      background: "var(--background)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      fontFamily: "var(--font-sans)",
-      position: "relative",
-      overflow: "hidden",
-      padding: "16px",
-      boxSizing: "border-box",
-    }}>
+    <div className="flex min-h-dvh items-center justify-center bg-background px-5 py-10 font-sans text-foreground">
+      <main className="flex w-full max-w-sm flex-col gap-4">
+        <header className="mb-2 text-center">
+          <h1 className="font-editorial text-3xl italic leading-tight text-primary">Thought Biography</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {register ? "Create your account" : "Sign in to your journal"}
+          </p>
+        </header>
 
-      <div style={{
-        position: "absolute",
-        inset: 0,
-        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E")`,
-        opacity: 0.6,
-        pointerEvents: "none",
-      }} />
-
-
-      <div style={{
-        position: "absolute",
-        width: 600,
-        height: 600,
-        background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 6%, transparent) 0%, transparent 70%)",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        pointerEvents: "none",
-      }} />
-
-
-      <div style={{
-        width: "min(440px, 100%)",
-        boxSizing: "border-box",
-        padding: "clamp(28px, 6vw, 48px) clamp(20px, 6vw, 40px)",
-        background: "var(--card)",
-        border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
-        borderRadius: 18,
-        boxShadow: "0 32px 80px rgba(0,0,0,0.6)",
-        opacity: fadeIn ? 1 : 0,
-        transform: fadeIn ? "translateY(0)" : "translateY(16px)",
-        transition: "opacity 0.5s ease, transform 0.5s ease",
-      }}>
-
-
-        <div style={{
-          textAlign: "center",
-          marginBottom: 40,
-        }}>
-
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            border: "1.5px solid color-mix(in srgb, var(--primary) 50%, transparent)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 16px",
-            fontSize: 20,
-          }}>
-            ◎
-          </div>
-
-          <h1 className="font-editorial text-3xl italic leading-tight text-primary">
-            Thought Biography
-          </h1>
-
-          <div style={{
-            color: "var(--muted-foreground)",
-            fontSize: 13,
-            marginTop: 6,
-            letterSpacing: "0.12em",
-          }}>
-            {mode === "login"
-              ? "CONTINUE YOUR RECORD"
-              : "BEGIN YOUR RECORD"}
-          </div>
-        </div>
-
-
-        {/* Choix entre connexion et inscription */}
-        <div style={{
-          display: "flex",
-          marginBottom: 24,
-          borderBottom: "1px solid color-mix(in srgb, var(--primary) 15%, transparent)",
-        }}>
-
-          {["login", "register"].map(m => (
-            <Button
-              key={m}
-              type="button"
-              onClick={() => changeMode(m)}
-              disabled={recording || converting || loading}
-              variant={mode === m ? "secondary" : "ghost"} className="h-11 flex-1"
-            >
-              {m === "login" ? "Sign In" : "Create Account"}
-            </Button>
-          ))}
-        </div>
-
-
-        {/* Choix de la méthode de connexion */}
-        {mode === "login" && (
-          <div style={{
-            display: "flex",
-            gap: 10,
-            marginBottom: 24,
-          }}>
-
-            {[
-              { id: "password", label: "Password Login" },
-              { id: "voice", label: "Voice Login" },
-            ].map(method => (
-              <Button
-                key={method.id}
-                type="button"
-                onClick={() => {
-                  setLoginMethod(method.id);
-                  setVoiceFile(null);
-                  setRecordingDuration(0);
-                  setError("");
-                }}
-                disabled={recording || converting || loading}
-              variant={loginMethod === method.id ? "outline" : "ghost"} className="h-11 flex-1"
-              >
-                {method.label}
-              </Button>
-            ))}
-
-          </div>
+        {register && (
+          <Field label="Your name" type="text" value={form.display_name}
+            onChange={v => update("display_name", v)} placeholder="How you'll be known here" onEnter={submit} />
         )}
 
+        <Field label="Email" type="email" value={form.email}
+          onChange={v => update("email", v)} placeholder="your@email.com" onEnter={submit} />
 
-        <div style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        }}>
+        {!voiceLogin && (
+          <Field label="Password" type="password" value={form.password}
+            onChange={v => update("password", v)}
+            placeholder={register ? "At least 8 characters" : "Your password"} onEnter={submit}
+            action={!register && (
+              <Button type="button" variant="link" className="h-11 px-0 text-xs" onClick={() => setForgot(true)}>
+                Forgot password?
+              </Button>
+            )} />
+        )}
 
-          {mode === "register" && (
-            <Field
-              label="Your name"
-              type="text"
-              value={form.display_name}
-              onChange={v => update("display_name", v)}
-              placeholder="How you'll be known here"
-            />
-          )}
-
-
-          <Field
-            label="Email"
-            type="email"
-            value={form.email}
-            onChange={v => update("email", v)}
-            placeholder="your@email.com"
-          />
-
-
-          {(mode === "register" || loginMethod === "password") && (
-            <Field
-              label="Password"
-              type="password"
-              value={form.password}
-              onChange={v => update("password", v)}
-              placeholder={
-                mode === "register"
-                  ? "At least 8 characters"
-                  : "Your password"
-              }
-              onEnter={submit}
-            />
-          )}
-
-          {mode === "login" && loginMethod === "password" && (
-            <Button type="button" onClick={() => setForgot(true)}
-              variant="link" className="h-11 self-end px-0">
-              Forgot password?
-            </Button>
-          )}
-
-
-          {/* Enregistrement vocal */}
           {showVoicePanel && (
             <div style={{
               marginTop: 12,
@@ -827,9 +669,6 @@ export default function Auth({
             </div>
           )}
 
-        </div>
-
-
         {error && (
           <div style={{
             marginTop: 16,
@@ -845,41 +684,37 @@ export default function Auth({
           </div>
         )}
 
-
-        {/* Bouton principal */}
-        <Button
-          type="button"
-          onClick={submit}
-          disabled={loading || recording || converting}
-              className="mt-6 h-11 w-full"
-        >
-          {loading
-            ? "..."
-            : mode === "login"
-              ? loginMethod === "voice"
-                ? "Verify My Voice"
-                : "Enter"
-              : "Create Account"}
+        <Button type="button" className="h-11 w-full" onClick={submit} disabled={busy}>
+          {loading ? "Please wait…" : register ? "Create account" : voiceLogin ? "Verify my voice" : "Enter"}
         </Button>
 
-
-        {mode === "login" && (
-          <div style={{
-            marginTop: 20,
-            textAlign: "center",
-            color: "var(--muted-foreground)",
-            fontSize: 12,
-            letterSpacing: "0.06em",
-          }}>
-            Your thoughts are encrypted locally. We cannot read them.
-          </div>
+        {register ? (
+          <Button type="button" variant="ghost" className="h-11 w-full" aria-expanded={voiceSetup} disabled={busy}
+            onClick={() => { setVoiceSetup(v => !v); setVoiceFile(null); setVoiceConsent(false); }}>
+            {voiceSetup ? "Skip voice sign-in" : "Add voice sign-in (optional)"}
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" className="h-11 w-full" disabled={busy}
+            onClick={() => chooseMethod(voiceLogin ? "password" : "voice")}>
+            {voiceLogin ? "Use password instead" : "Use voice instead"}
+          </Button>
         )}
 
-      </div>
+        <p className="flex items-center justify-center text-sm text-muted-foreground">
+          {register ? "Already have an account?" : "New here?"}
+          <Button type="button" variant="link" className="h-11 px-2" disabled={busy}
+            onClick={() => changeMode(register ? "login" : "register")}>
+            {register ? "Sign in" : "Create account"}
+          </Button>
+        </p>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Your entries are private to your account. AI processes them to build your map.
+        </p>
+      </main>
     </div>
   );
 }
-
 
 function Field({
   label,
@@ -888,13 +723,15 @@ function Field({
   onChange,
   placeholder,
   onEnter,
+  action,
 }) {
   return (
     <div>
 
-      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </label>
+      <div className="flex min-h-7 items-center justify-between">
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+        {action}
+      </div>
 
       <Input
         aria-label={label}
