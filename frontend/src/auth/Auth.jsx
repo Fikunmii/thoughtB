@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { AuthStorage } from "./authService";
 import PasswordReset from "./PasswordReset";
+import SocialSignIn from "./SocialSignIn";
+import { oauthReturn, OAUTH_ERRORS } from "./oauthReturn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -525,6 +527,23 @@ export default function Auth({
     (mode === "login" && loginMethod === "voice");
 
 
+  useEffect(() => {
+    if (!oauthReturn) return;
+    const { oauth, oauth_error } = oauthReturn;
+    delete oauthReturn.oauth;
+    if (oauth_error) { setError(OAUTH_ERRORS[oauth_error] || OAUTH_ERRORS.failed); return; }
+    if (!oauth) return;
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8000"}/auth/oauth/exchange`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: oauth }),
+    })
+      .then(res => (res.ok ? res.json() : Promise.reject()))
+      .then(data => {
+        AuthStorage.save({ access_token: data.access_token, refresh_token: data.refresh_token }, data.user);
+        onAuthenticated(data.user, data.is_new ? "register" : "login");
+      })
+      .catch(() => setError(OAUTH_ERRORS.failed));
+  }, [onAuthenticated]);
+
   if (forgot) return <PasswordReset onBack={() => setForgot(false)} />;
 
   const register = mode === "register";
@@ -688,6 +707,8 @@ export default function Auth({
           {loading ? "Please wait…" : register ? "Create account" : voiceLogin ? "Verify my voice" : "Enter"}
         </Button>
 
+        <SocialSignIn />
+
         {register ? (
           <Button type="button" variant="ghost" className="h-11 w-full" aria-expanded={voiceSetup} disabled={busy}
             onClick={() => { setVoiceSetup(v => !v); setVoiceFile(null); setVoiceConsent(false); }}>
@@ -708,8 +729,14 @@ export default function Auth({
           </Button>
         </p>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Your entries are private to your account. AI processes them to build your map.
+        <p className="text-center text-xs leading-relaxed text-muted-foreground">
+          By continuing, you acknowledge that you understand<br className="hidden sm:block" />{" "}
+          and agree to the{" "}
+          <a className="underline underline-offset-2 hover:text-foreground" target="_blank" rel="noopener noreferrer"
+            href="https://app.notion.com/p/Terms-and-Privacy-4408b406c41280a59cb8d293997023f3">Terms &amp; Conditions</a>{" "}
+          and{" "}
+          <a className="underline underline-offset-2 hover:text-foreground" target="_blank" rel="noopener noreferrer"
+            href="/privacy.html">Privacy Policy</a>
         </p>
       </main>
     </div>
