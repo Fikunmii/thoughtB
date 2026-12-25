@@ -16,7 +16,8 @@ URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:batchEmb
 MAX_CHARS = 8000      # the model reads about 2,048 tokens of each text
 # Neo4j's cosine score runs 0 to 1. A starting value: tune from real searches.
 MIN_SCORE = float(os.getenv("SEARCH_MIN_SCORE", "0.75"))
-BATCH = 50
+BATCH = 20
+BATCH_CHARS = 16000   # small enough to stay under a per-minute allowance
 PRIVATE_FIELDS = ("embedding", "embedding_hash", "embedding_model")
 STOP_STATUSES = (401, 403, 429)   # bad key or out of quota: retrying each entry won't help
 
@@ -46,6 +47,25 @@ def embed(texts: list, task: str = "RETRIEVAL_DOCUMENT") -> list:
     return vectors
 
 
+def _fit(rows: list) -> list:
+    """The first rows that fit in one request. Always at least one."""
+    picked, size = [], 0
+    for row in rows:
+        size += min(len(row["content"]), MAX_CHARS)
+        if picked and size > BATCH_CHARS:
+            break
+        picked.append(row)
+    return picked
+
+
+def _reason(exc) -> str:
+    """Google's explanation of a refusal (which limit was hit). Holds no entry text."""
+    try:
+        return exc.response.json()["error"]["message"][:400]
+    except Exception:
+        return ""
+
+
 def index_pending(driver, limit: int = BATCH) -> int:
     """Index entries that are new, or edited since they were last indexed."""
     with driver.session() as s:
@@ -59,11 +79,12 @@ def index_pending(driver, limit: int = BATCH) -> int:
         """, limit=limit, model=MODEL).data()
     if not rows:
         return 0
+    rows = _fit(rows)
     try:
         vectors = embed([r["content"] for r in rows])
     except Exception as exc:
         if getattr(getattr(exc, "response", None), "status_code", None) in STOP_STATUSES:
-            log.warning("indexing paused: %s", exc)
+            log.warning("indexing paused: %s %s", exc, _reason(exc))
             return 0
         log.warning("indexing batch failed, trying one at a time: %s", exc)
         vectors = []
