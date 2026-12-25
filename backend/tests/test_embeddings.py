@@ -56,3 +56,9 @@ def test_gemini_request_and_response(monkeypatch):
     request = sent["json"]["requests"][0]
     assert request["outputDimensionality"] == 1536 and request["taskType"] == "RETRIEVAL_QUERY"
     assert "gemini-embedding-001:batchEmbedContents" in sent["url"]
+
+
+def test_one_request_stays_small():
+    rows = [{"content": "x" * 7000} for _ in range(5)]
+    assert len(embeddings._fit(rows)) == 2
+    assert len(embeddings._fit([{"content": "x" * 90000}])) == 1
