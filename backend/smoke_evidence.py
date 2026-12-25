@@ -127,6 +127,14 @@ with TestClient(api.app) as client:
         call(client, "DELETE", path)
     call(client, "GET", "/export?format=json")
 
+    with api.driver.session() as s:
+        s.run("CALL db.awaitIndexes()").consume()
+    import time
+    time.sleep(2)
+    for mode, q in (("fulltext", "freedom"), ("concept", "freedom"), ("fulltext", "freedom (")):
+        found = call(client, "GET", "/search", params={"q": q, "mode": mode}).get("results", [])
+        check(f"{mode} search '{q}' returns entries with dates", bool(found) and bool(found[0]["created_at"]))
+
     wed = evidence.insert_entry(api.driver, UID, "I visited the marriage registry.", "journal")[0]
     embeddings.index_pending(api.driver, 500)
     hits = call(client, "GET", "/search?q=settling+down&mode=semantic").get("results", [])
