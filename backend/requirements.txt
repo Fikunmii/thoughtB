@@ -11,7 +11,7 @@ neo4j>=5.19.0
 
 # ── AI ────────────────────────────────────────────────────────────────────────
 anthropic>=0.28.0             # Claude API (concept extraction, biography, digest)
-openai>=1.30.0                # Whisper transcription only
+openai>=1.30.0                # client for Groq voice transcription
 
 # ── Auth & security ───────────────────────────────────────────────────────────
 python-jose[cryptography]>=3.3.0

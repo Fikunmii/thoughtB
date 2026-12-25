@@ -10,7 +10,7 @@ import secrets
 # Set before any app import, so a .env holding live credentials is never used
 os.environ.update(
     NEO4J_URI="bolt://localhost:7687", NEO4J_USER="neo4j", NEO4J_PASSWORD="testpassword",
-    JWT_SECRET_KEY=secrets.token_hex(32), ANTHROPIC_API_KEY="test", OPENAI_API_KEY="test",
+    JWT_SECRET_KEY=secrets.token_hex(32), ANTHROPIC_API_KEY="test", GROQ_API_KEY="test", GEMINI_API_KEY="test",
 )
 
 from fastapi.testclient import TestClient
@@ -39,7 +39,7 @@ def fake_extract(content: str) -> dict:
 api.extract_with_claude = fake_extract
 
 # Stand-in vectors: entries about marriage point one way, everything else another
-embeddings.embed = lambda texts: [[1.0, 0.0] if ("marri" in t.lower() or "settl" in t.lower()) else [0.0, 1.0]
+embeddings.embed = lambda texts, task=None: [[1.0, 0.0] if ("marri" in t.lower() or "settl" in t.lower()) else [0.0, 1.0]
                                   for t in texts]
 user = {"user_id": UID, "email": "smoke@example.com"}
 api.app.dependency_overrides[auth.get_current_user] = lambda: user
