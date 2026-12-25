@@ -59,6 +59,7 @@ import anthropic
 from dotenv import load_dotenv
 
 from identity import register_identity_routes
+from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
                       insert_entry, legacy_sources_filter, own_concept, parse_date,
                       reprocess, reprocess_many, start_retry_scheduler)
@@ -148,6 +149,7 @@ async def lifespan(app: FastAPI):
 
         try:
             start_retry_scheduler(driver)
+            start_index_scheduler(driver)
         except Exception as exc:
             print(f"⚠ retry scheduler not started: {exc}")
         if _start_digest_scheduler is not None:
@@ -426,7 +428,7 @@ def _query_entries(uid: str, archived: bool, q: str | None, limit: int, offset: 
 
         entries = []
         for r in result:
-            e = dict(r["e"])
+            e = public(dict(r["e"]))
             content = e.pop("content", None) or ""
             for key in ENTRY_DATES:
                 if key in e:
@@ -521,7 +523,7 @@ def get_entry(
     if not result:
         raise HTTPException(status_code=404, detail="Entry not found")
 
-    e = dict(result["e"])
+    e = public(dict(result["e"]))
     for key in ENTRY_DATES:
         if key in e:
             e[key] = serialize_dt(e[key])

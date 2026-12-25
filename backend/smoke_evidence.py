@@ -19,6 +19,7 @@ import api
 import auth
 import chat_api
 import digest
+import embeddings
 import evidence
 
 UID = "smoke-user"
@@ -36,6 +37,10 @@ def fake_extract(content: str) -> dict:
 
 
 api.extract_with_claude = fake_extract
+
+# Stand-in vectors: entries about marriage point one way, everything else another
+embeddings.embed = lambda texts: [[1.0, 0.0] if ("marri" in t.lower() or "settl" in t.lower()) else [0.0, 1.0]
+                                  for t in texts]
 user = {"user_id": UID, "email": "smoke@example.com"}
 api.app.dependency_overrides[auth.get_current_user] = lambda: user
 api.app.dependency_overrides[auth.require_subscription] = lambda: user
@@ -121,6 +126,13 @@ with TestClient(api.app) as client:
         check("rejected is hidden", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "DELETE", path)
     call(client, "GET", "/export?format=json")
+
+    wed = evidence.insert_entry(api.driver, UID, "I visited the marriage registry.", "journal")[0]
+    embeddings.index_pending(api.driver, 500)
+    hits = call(client, "GET", "/search?q=settling+down&mode=semantic").get("results", [])
+    check("search by meaning finds different words", [h["id"] for h in hits] == [wed])
+    check("chat uses it too", chat_api.retrieve_context(UID, "settling down")["excerpts"][0]["id"] == wed)
+    check("index data is not returned", "embedding" not in call(client, "GET", f"/entries/{wed}"))
 
     call(client, "PATCH", f"/entries/{entry}", json={"authorship": "other"})
     call(client, "DELETE", f"/entries/{entry}")

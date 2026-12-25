@@ -3,6 +3,7 @@ export_api.py — Data export endpoints for Thought Biography
 Generates JSON, Markdown, and graph topology exports from Neo4j.
 """
 from neo4j import GraphDatabase
+from embeddings import public
 from fastapi import APIRouter, Query, Depends
 from fastapi.responses import Response
 from neo4j import GraphDatabase
@@ -46,7 +47,7 @@ def build_json_export(user_id: str) -> dict:
         """, uid=user_id)
         entries = []
         for r in entries_r:
-            e = {k: neo4j_val(v) for k, v in dict(r["e"]).items()}
+            e = {k: neo4j_val(v) for k, v in public(dict(r["e"])).items()}
             e["concepts"] = r["concepts"]
             entries.append(e)
 
