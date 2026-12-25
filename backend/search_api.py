@@ -41,13 +41,23 @@ client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 
 # ── Full-text search ──────────────────────────────────────────────────────────
+def _rows(result) -> list[dict]:
+    """Neo4j dates are not JSON: convert them before the response is built."""
+    return [{**dict(r), "created_at": serialize_dt(r["created_at"])} for r in result]
+
+
+def _plain(query: str) -> str:
+    """Treat punctuation as text, so it can't break the search index's query syntax."""
+    return _re.sub(r'([+\-&|!(){}\[\]^"~*?:\\/])', r'\\\1', query)
+
+
 def fulltext_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
     with driver.session() as session:
         result = session.run("""
-            CALL db.index.fulltext.queryNodes('entry_content', $query)
+            CALL db.index.fulltext.queryNodes('entry_content', $q)
             YIELD node, score
             WHERE (node)-[:BELONGS_TO]->(:User {id: $user_id})
-            MATCH (node)-[:SURFACES]->(c:Concept)
+            OPTIONAL MATCH (node)-[:SURFACES]->(c:Concept)
             WITH node, score, collect(c.label)[0..5] AS concepts
             RETURN
                 node.id          AS id,
@@ -58,8 +68,8 @@ def fulltext_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
                 score
             ORDER BY score DESC
             LIMIT $limit
-        """, query=query, user_id=user_id, limit=limit)
-        return [dict(r) for r in result]
+        """, q=_plain(query), user_id=user_id, limit=limit)
+        return _rows(result)
 
 
 # ── Concept search ────────────────────────────────────────────────────────────
@@ -67,7 +77,7 @@ def concept_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
     with driver.session() as session:
         result = session.run("""
             MATCH (c:Concept)
-            WHERE toLower(c.label) CONTAINS toLower($query)
+            WHERE toLower(c.label) CONTAINS toLower($q)
             MATCH (e:Entry)-[:SURFACES]->(c)
             WHERE (e)-[:BELONGS_TO]->(:User {id: $user_id})
             MATCH (e)-[:SURFACES]->(allC:Concept)
@@ -80,8 +90,8 @@ def concept_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
                 concepts
             ORDER BY e.created_at DESC
             LIMIT $limit
-        """, query=query, user_id=user_id, limit=limit)
-        return [dict(r) for r in result]
+        """, q=query, user_id=user_id, limit=limit)
+        return _rows(result)
 
 
 # ── Search by meaning ─────────────────────────────────────────────────────────
@@ -91,6 +101,8 @@ def semantic_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
         if not available():
             return fulltext_search(user_id, query, limit)
         rows = similar_entries(driver, user_id, query, limit)
+        if not rows:   # not indexed yet, or nothing close enough
+            return fulltext_search(user_id, query, limit)
     except Exception as exc:
         log.warning("search by meaning failed: %s", exc)
         return fulltext_search(user_id, query, limit)

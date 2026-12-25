@@ -80,6 +80,7 @@ def index_pending(driver, limit: int = BATCH) -> int:
             MATCH (e:Entry {id: row.id})
             SET e.embedding = row.vector, e.embedding_hash = row.hash, e.embedding_model = $model
         """, rows=done, model=MODEL)
+    print(f"search index: added {len(done)} of {len(rows)} entries", flush=True)
     return len(done)
 
 
@@ -89,6 +90,16 @@ def similar_entries(driver, uid: str, query: str, limit: int) -> list:
         return []
     vector = embed([query], "RETRIEVAL_QUERY")[0]
     with driver.session() as s:
+        # Counts and scores only: never log the query or entry text
+        stats = s.run("""
+            MATCH (e:Entry {user_id: $uid})
+            WITH e, CASE WHEN e.embedding_model = $model AND e.embedding_hash = e.content_hash
+                    THEN vector.similarity.cosine(e.embedding, $vector) END AS score
+            RETURN count(e) AS total, count(score) AS indexed, max(score) AS best
+        """, uid=uid, vector=vector, model=MODEL).single()
+        if stats:
+            print(f"search by meaning: {stats['indexed']} of {stats['total']} entries indexed, "
+                  f"best score {stats['best']}, needs {MIN_SCORE}", flush=True)
         return s.run("""
             MATCH (e:Entry {user_id: $uid})
             WHERE e.embedding IS NOT NULL AND e.embedding_hash = e.content_hash AND e.embedding_model = $model

@@ -6,6 +6,16 @@ Run the evidence-layer queries against a throwaway local Neo4j. No AI calls.
 """
 import os
 import secrets
+import sys
+import traceback
+
+
+def _report(kind, value, tb):
+    print("::error::" + "".join(traceback.format_exception(kind, value, tb))[-900:].replace("\n", "%0A"))
+    sys.__excepthook__(kind, value, tb)
+
+
+sys.excepthook = _report
 
 # Set before any app import, so a .env holding live credentials is never used
 os.environ.update(
@@ -53,6 +63,7 @@ def check(name, ok):
     print(("PASS " if ok else "FAIL ") + name)
     if not ok:
         failures.append(name)
+        print(f"::error::{name}")   # shows on the GitHub run without opening the log
 
 
 def call(client, method, path, **kwargs):
@@ -126,6 +137,14 @@ with TestClient(api.app) as client:
         check("rejected is hidden", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "DELETE", path)
     call(client, "GET", "/export?format=json")
+
+    with api.driver.session() as s:
+        s.run("CALL db.awaitIndexes()").consume()
+    import time
+    time.sleep(2)
+    for mode, q in (("fulltext", "freedom"), ("concept", "freedom"), ("fulltext", "freedom (")):
+        found = call(client, "GET", "/search", params={"q": q, "mode": mode}).get("results", [])
+        check(f"{mode} search '{q}' returns entries with dates", bool(found) and bool(found[0]["created_at"]))
 
     wed = evidence.insert_entry(api.driver, UID, "I visited the marriage registry.", "journal")[0]
     embeddings.index_pending(api.driver, 500)
