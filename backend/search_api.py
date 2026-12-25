@@ -54,7 +54,7 @@ def _plain(query: str) -> str:
 def fulltext_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
     with driver.session() as session:
         result = session.run("""
-            CALL db.index.fulltext.queryNodes('entry_content', $query)
+            CALL db.index.fulltext.queryNodes('entry_content', $q)
             YIELD node, score
             WHERE (node)-[:BELONGS_TO]->(:User {id: $user_id})
             OPTIONAL MATCH (node)-[:SURFACES]->(c:Concept)
@@ -68,7 +68,7 @@ def fulltext_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
                 score
             ORDER BY score DESC
             LIMIT $limit
-        """, query=_plain(query), user_id=user_id, limit=limit)
+        """, q=_plain(query), user_id=user_id, limit=limit)
         return _rows(result)
 
 
@@ -77,7 +77,7 @@ def concept_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
     with driver.session() as session:
         result = session.run("""
             MATCH (c:Concept)
-            WHERE toLower(c.label) CONTAINS toLower($query)
+            WHERE toLower(c.label) CONTAINS toLower($q)
             MATCH (e:Entry)-[:SURFACES]->(c)
             WHERE (e)-[:BELONGS_TO]->(:User {id: $user_id})
             MATCH (e)-[:SURFACES]->(allC:Concept)
@@ -90,7 +90,7 @@ def concept_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
                 concepts
             ORDER BY e.created_at DESC
             LIMIT $limit
-        """, query=query, user_id=user_id, limit=limit)
+        """, q=query, user_id=user_id, limit=limit)
         return _rows(result)
 
 
