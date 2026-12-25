@@ -111,7 +111,13 @@ with TestClient(api.app) as client:
     if found:
         path = f"/identity/statements/{found[0]['id']}"
         call(client, "PUT", path, json={"text": "Family first, always."})
+        call(client, "PUT", path, json={"action": "retire"})
+        days = call(client, "GET", "/identity/history").get("days", [])
+        check("history keeps the retired statement",
+              bool(days) and [c["kind"] for c in days[0]["changes"]] == ["confirmed", "retired"])
+        check("retired leaves the current list", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "PUT", path, json={"action": "reject"})
+        check("rejected leaves history", call(client, "GET", "/identity/history").get("days") == [])
         check("rejected is hidden", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "DELETE", path)
     call(client, "GET", "/export?format=json")

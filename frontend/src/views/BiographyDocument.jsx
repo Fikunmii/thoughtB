@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { authFetch, AuthStorage } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 
+import IdentityHistory from "@/components/IdentityHistory";
+
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -428,7 +430,7 @@ export default function BiographyDocument({ user }) {
         </div>
 
         <div style={{ display: "flex", borderBottom: `1px solid ${C.border}` }}>
-          {["generate", "history"].map(t => (
+          {["generate", "history", "you"].map(t => (
             <button key={t} onClick={() => setTab(t)} style={{
               flex: 1, padding: "8px 0",
               background: tab === t ? C.goldFaint : "none",
@@ -442,7 +444,11 @@ export default function BiographyDocument({ user }) {
         </div>
 
         <div style={{ flex: 1, overflowY: "auto", padding: "0 16px" }}>
-          {tab === "generate" ? (
+          {tab === "you" ? (
+            <p style={{ color: C.textMuted, fontSize: 13, padding: "12px 0" }}>
+              What you’ve said is true about you, and how it has changed.
+            </p>
+          ) : tab === "generate" ? (
             <GeneratePanel
               onGenerate={generate}
               generating={generating}
@@ -486,7 +492,7 @@ export default function BiographyDocument({ user }) {
           </div>
         )}
 
-        {hasBiography ? (
+        {tab === "you" ? <IdentityHistory /> : hasBiography ? (
           <div style={{ maxWidth: 720, margin: "0 auto", padding: isMobile ? "28px 20px" : "48px 52px" }}>
 
             {/* Document header */}

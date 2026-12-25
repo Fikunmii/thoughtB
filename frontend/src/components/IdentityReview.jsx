@@ -16,6 +16,7 @@ const EMPTY = {
 function Statement({ item, onOpen, onChange }) {
   const [draft, setDraft] = useState(null); // null unless correcting
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [retiring, setRetiring] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const confirmed = item.status === "confirmed";
@@ -60,6 +61,12 @@ function Statement({ item, onOpen, onChange }) {
               { ...item, text: draft.trim(), status: "confirmed", corrected: true }).then(() => setDraft(null)), "outline")}
             {act("Cancel", () => setDraft(null))}
           </>
+        ) : retiring ? (
+          <>
+            <span className="text-sm text-muted-foreground">Move this to your history?</span>
+            {act("Yes, no longer true", () => send("PUT", { action: "retire" }, null), "outline")}
+            {act("Keep", () => setRetiring(false))}
+          </>
         ) : confirmingDelete ? (
           <>
             <span className="text-sm text-muted-foreground">Delete this statement?</span>
@@ -70,6 +77,7 @@ function Statement({ item, onOpen, onChange }) {
           <>
             {!confirmed && act("Confirm", () => send("PUT", { action: "confirm" }, { ...item, status: "confirmed" }), "outline")}
             {act("Correct", () => setDraft(item.text))}
+            {confirmed && act("No longer true", () => setRetiring(true))}
             {!confirmed && act("Reject", () => send("PUT", { action: "reject" }, null))}
             {act("Delete", () => setConfirmingDelete(true))}
           </>
