@@ -1,5 +1,5 @@
 """
-POST /transcribe: Whisper voice transcription for the journal recorder.
+POST /transcribe: Whisper voice transcription (on Groq) for the journal recorder.
 Audio is written to a temp file for the API call and deleted afterwards.
 """
 
@@ -22,6 +22,9 @@ SUPPORTED_EXTENSIONS = {
     ".webm", ".ogg", ".mp3", ".mp4", ".wav", ".flac", ".m4a"
 }
 
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+MODEL = "whisper-large-v3-turbo"
+
 router = APIRouter()
 
 
@@ -38,7 +41,7 @@ def transcribe_audio(
     """
     
     # Read per request: a missing key must not stop the whole API from starting
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         raise HTTPException(status_code=503, detail="Voice transcription is not configured")
     
@@ -78,8 +81,8 @@ def transcribe_audio(
         
         # Call Whisper
         with open(tmp_path, "rb") as audio_file:
-            response = openai.OpenAI(api_key=api_key).audio.transcriptions.create(
-                model="whisper-1",
+            response = openai.OpenAI(api_key=api_key, base_url=GROQ_BASE_URL, timeout=60).audio.transcriptions.create(
+                model=MODEL,
                 file=audio_file,
                 response_format="text",
                 # Prompt helps Whisper understand it's personal reflection

@@ -1,18 +1,24 @@
 """
 embeddings.py: search by meaning. Each entry's text is turned into a vector by
-OpenAI and stored on the entry. A background job indexes new and edited entries.
+Google Gemini and stored on the entry. A background job indexes new and edited entries.
 """
 import logging
 import os
 from datetime import datetime, timezone
 
+import requests
+
 log = logging.getLogger("embeddings")
 
-MODEL = "text-embedding-3-small"
-MAX_CHARS = 12000     # stays inside the model's input limit
-MIN_SCORE = 0.6       # Neo4j's cosine score runs 0 to 1, with 0.5 meaning unrelated
+MODEL = "gemini-embedding-001"
+DIMENSIONS = 1536     # same size as the vectors stored before
+URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:batchEmbedContents"
+MAX_CHARS = 8000      # the model reads about 2,048 tokens of each text
+# Neo4j's cosine score runs 0 to 1. A starting value: tune from real searches.
+MIN_SCORE = float(os.getenv("SEARCH_MIN_SCORE", "0.75"))
 BATCH = 50
-PRIVATE_FIELDS = ("embedding", "embedding_hash")
+PRIVATE_FIELDS = ("embedding", "embedding_hash", "embedding_model")
+STOP_STATUSES = (401, 403, 429)   # bad key or out of quota: retrying each entry won't help
 
 
 def public(entry: dict) -> dict:
@@ -21,14 +27,23 @@ def public(entry: dict) -> dict:
 
 
 def available() -> bool:
-    return bool(os.getenv("OPENAI_API_KEY"))
+    return bool(os.getenv("GEMINI_API_KEY"))
 
 
-def embed(texts: list) -> list:
-    from openai import OpenAI
-    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), timeout=20)
-    response = client.embeddings.create(model=MODEL, input=[t[:MAX_CHARS] for t in texts])
-    return [item.embedding for item in response.data]
+def embed(texts: list, task: str = "RETRIEVAL_DOCUMENT") -> list:
+    response = requests.post(
+        URL, timeout=20, headers={"x-goog-api-key": os.getenv("GEMINI_API_KEY", "")},
+        json={"requests": [{
+            "model": f"models/{MODEL}",
+            "content": {"parts": [{"text": t[:MAX_CHARS]}]},
+            "taskType": task,
+            "outputDimensionality": DIMENSIONS,
+        } for t in texts]})
+    response.raise_for_status()
+    vectors = [item["values"] for item in response.json()["embeddings"]]
+    if len(vectors) != len(texts) or any(len(v) != DIMENSIONS for v in vectors):
+        raise ValueError("unexpected embedding response")
+    return vectors
 
 
 def index_pending(driver, limit: int = BATCH) -> int:
@@ -37,15 +52,19 @@ def index_pending(driver, limit: int = BATCH) -> int:
         rows = s.run("""
             MATCH (e:Entry)
             WHERE e.content_hash IS NOT NULL AND trim(coalesce(e.content, '')) <> ''
-              AND coalesce(e.embedding_hash, '') <> e.content_hash
+              AND (coalesce(e.embedding_hash, '') <> e.content_hash
+                   OR coalesce(e.embedding_model, '') <> $model)
             RETURN e.id AS id, e.content AS content, e.content_hash AS hash
             ORDER BY e.imported_at DESC LIMIT $limit
-        """, limit=limit).data()
+        """, limit=limit, model=MODEL).data()
     if not rows:
         return 0
     try:
         vectors = embed([r["content"] for r in rows])
     except Exception as exc:
+        if getattr(getattr(exc, "response", None), "status_code", None) in STOP_STATUSES:
+            log.warning("indexing paused: %s", exc)
+            return 0
         log.warning("indexing batch failed, trying one at a time: %s", exc)
         vectors = []
         for row in rows:
@@ -59,8 +78,8 @@ def index_pending(driver, limit: int = BATCH) -> int:
         s.run("""
             UNWIND $rows AS row
             MATCH (e:Entry {id: row.id})
-            SET e.embedding = row.vector, e.embedding_hash = row.hash
-        """, rows=done)
+            SET e.embedding = row.vector, e.embedding_hash = row.hash, e.embedding_model = $model
+        """, rows=done, model=MODEL)
     return len(done)
 
 
@@ -68,11 +87,11 @@ def similar_entries(driver, uid: str, query: str, limit: int) -> list:
     """This user's entries closest in meaning to the query, best first."""
     if not available() or not query.strip():
         return []
-    vector = embed([query])[0]
+    vector = embed([query], "RETRIEVAL_QUERY")[0]
     with driver.session() as s:
         return s.run("""
             MATCH (e:Entry {user_id: $uid})
-            WHERE e.embedding IS NOT NULL AND e.embedding_hash = e.content_hash
+            WHERE e.embedding IS NOT NULL AND e.embedding_hash = e.content_hash AND e.embedding_model = $model
             WITH e, vector.similarity.cosine(e.embedding, $vector) AS score
             WHERE score >= $min
             ORDER BY score DESC LIMIT $limit
@@ -81,12 +100,12 @@ def similar_entries(driver, uid: str, query: str, limit: int) -> list:
                    coalesce(e.authorship, 'self') AS authorship, e.date_source AS date_source,
                    e.emotional_tone AS emotional_tone, score, collect(c.label)[0..5] AS concepts
             ORDER BY score DESC
-        """, uid=uid, vector=vector, min=MIN_SCORE, limit=limit).data()
+        """, uid=uid, vector=vector, min=MIN_SCORE, limit=limit, model=MODEL).data()
 
 
 def start_index_scheduler(driver):
     if not available():
-        log.warning("OPENAI_API_KEY is not set: search by meaning is off")
+        log.warning("GEMINI_API_KEY is not set: search by meaning is off")
         return None
     from apscheduler.schedulers.background import BackgroundScheduler
     scheduler = BackgroundScheduler(timezone="UTC")

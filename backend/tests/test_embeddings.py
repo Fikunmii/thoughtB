@@ -22,7 +22,7 @@ def driver_for(session):
 
 
 def test_one_bad_entry_does_not_block_the_rest(monkeypatch):
-    def fake(texts):
+    def fake(texts, task=None):
         if "bad" in texts:
             raise ValueError("rejected")
         return [[1.0] for _ in texts]
@@ -35,3 +35,24 @@ def test_one_bad_entry_does_not_block_the_rest(monkeypatch):
 
 def test_index_data_is_never_returned():
     assert embeddings.public({"id": "1", "embedding": [0.1], "embedding_hash": "a"}) == {"id": "1"}
+
+
+def test_gemini_request_and_response(monkeypatch):
+    sent = {}
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"embeddings": [{"values": [0.0] * 1536}]}
+
+    def post(url, **kwargs):
+        sent.update(kwargs, url=url)
+        return Response()
+
+    monkeypatch.setattr(embeddings.requests, "post", post)
+    assert len(embeddings.embed(["hi"], "RETRIEVAL_QUERY")[0]) == 1536
+    request = sent["json"]["requests"][0]
+    assert request["outputDimensionality"] == 1536 and request["taskType"] == "RETRIEVAL_QUERY"
+    assert "gemini-embedding-001:batchEmbedContents" in sent["url"]
