@@ -14,7 +14,10 @@ search_api.py — Full-text and semantic search for Thought Biography
 Registers /search endpoint on the FastAPI app.
 """
 from neo4j import GraphDatabase
+import logging
+from embeddings import available, similar_entries
 from evidence import own_concept
+log = logging.getLogger("search")
 from fastapi import APIRouter, Query, Depends
 from neo4j import GraphDatabase
 import anthropic
@@ -81,58 +84,24 @@ def concept_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
         return [dict(r) for r in result]
 
 
-# ── Semantic search via Claude embeddings ─────────────────────────────────────
+# ── Search by meaning ─────────────────────────────────────────────────────────
 def semantic_search(user_id: str, query: str, limit: int = 20) -> list[dict]:
-    """
-    True semantic search requires a vector database (Pinecone / Weaviate).
-    This implementation uses Claude to identify relevant concepts, then
-    queries the graph for entries containing those concepts.
-    Production path: store entry embeddings in Pinecone, use cosine similarity.
-    """
-    # Step 1: Ask Claude to expand the query into related concepts
-    response = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=200,
-        system="Extract 3-5 philosophical concepts or themes from the user's search query. Return ONLY a JSON array of strings. No explanation.",
-        messages=[{"role": "user", "content": f"Search query: {query}"}],
-    )
-
+    """Closest entries in meaning. Falls back to word search if the AI service is unavailable."""
     try:
-        expanded = json.loads(response.content[0].text)
-    except Exception:
-        expanded = [query]
-
-    # Step 2: Find entries containing any of the expanded concepts
-    with driver.session() as session:
-        results = []
-        seen = set()
-        for concept in expanded:
-            r = session.run("""
-                MATCH (c:Concept)
-                WHERE toLower(c.label) CONTAINS toLower($concept)
-                MATCH (e:Entry)-[s:SURFACES]->(c)
-                WHERE (e)-[:BELONGS_TO]->(:User {id: $user_id})
-                  AND NOT e.id IN $seen
-                MATCH (e)-[:SURFACES]->(allC:Concept)
-                WITH e, s, collect(DISTINCT allC.label)[0..5] AS concepts
-                RETURN
-                    e.id           AS id,
-                    e.created_at   AS created_at,
-                    e.emotional_tone AS emotional_tone,
-                    substring(e.content, 0, 300) AS excerpt,
-                    concepts,
-                    s.weight       AS similarity_score
-                ORDER BY s.weight DESC
-                LIMIT 10
-            """, concept=concept, user_id=user_id, seen=list(seen))
-
-            for record in r:
-                d = dict(record)
-                if d["id"] not in seen:
-                    seen.add(d["id"])
-                    results.append(d)
-
-        return sorted(results, key=lambda x: -(x.get("similarity_score") or 0))[:limit]
+        if not available():
+            return fulltext_search(user_id, query, limit)
+        rows = similar_entries(driver, user_id, query, limit)
+    except Exception as exc:
+        log.warning("search by meaning failed: %s", exc)
+        return fulltext_search(user_id, query, limit)
+    return [{
+        "id": r["id"],
+        "created_at": serialize_dt(r["created_at"]),
+        "emotional_tone": r["emotional_tone"],
+        "excerpt": (r["content"] or "")[:300],
+        "concepts": r["concepts"],
+        "similarity_score": max(0.0, 2 * r["score"] - 1),
+    } for r in rows]
 
 
 # ── Dashboard data ────────────────────────────────────────────────────────────

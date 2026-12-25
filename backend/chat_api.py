@@ -27,9 +27,12 @@ Registered from api.py (alongside the other register_* calls):
 import os
 import re
 import uuid
+import logging
+from itertools import zip_longest
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from embeddings import similar_entries
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -93,6 +96,9 @@ def _ensure_chat_schema():
 
 
 # ── Retrieval ─────────────────────────────────────────────────────────────────
+log = logging.getLogger("chat")
+
+
 def _provenance(r, serialize_dt) -> dict:
     day = "" if r["date_source"] == "unknown" else (serialize_dt(r["created_at"]) or "")[:10]
     text = _clip(r["content"] or "", 1200)
@@ -107,6 +113,12 @@ def retrieve_context(uid: str, question: str) -> dict:
     excerpts: List[dict] = []
     tensions: List[dict] = []
 
+    try:
+        by_meaning = similar_entries(driver, uid, question, MAX_CONTEXT_ENTRIES)
+    except Exception as exc:  # word search still works without it
+        log.warning("search by meaning failed: %s", exc)
+        by_meaning = []
+
     with driver.session() as s:
         res = s.run(
             """
@@ -119,11 +131,13 @@ def retrieve_context(uid: str, question: str) -> dict:
             """,
             q=q, uid=uid, limit=MAX_CONTEXT_ENTRIES,
         )
-        for r in res:
-            excerpts.append({
-                "id": r["id"],
-                **_provenance(r, serialize_dt),
-            })
+        # Take turns between the two kinds of match, without repeating an entry
+        picked = {}
+        for pair in zip_longest(by_meaning, res.data()):
+            for r in pair:
+                if r and r["id"] not in picked and len(picked) < MAX_CONTEXT_ENTRIES:
+                    picked[r["id"]] = r
+        excerpts = [{"id": i, **_provenance(r, serialize_dt)} for i, r in picked.items()]
 
         if not excerpts:
             # Cold start: give Claude the most recent entries instead
