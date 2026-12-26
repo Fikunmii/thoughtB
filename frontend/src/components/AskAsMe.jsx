@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { authFetch } from "../auth/authService";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+
+const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const REASONS = {
+  confirm_first: "Confirm at least one statement about yourself first.",
+  not_enough: "I don’t know what you’d say to this yet. Write about it, then ask again.",
+};
+
+/** A draft of what the user might say. It is shown, never saved or sent. */
+export default function AskAsMe({ onNavigate }) {
+  const [question, setQuestion] = useState("");
+  const [result, setResult] = useState(null);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function ask() {
+    setBusy(true);
+    setResult(null);
+    setStatus("Thinking it through…");
+    try {
+      const res = await authFetch(`${API}/identity/ask`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      if (res.status === 402) return setStatus("");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setResult(data.answer ? data : null);
+      setStatus(data.answer ? "" : REASONS[data.reason] || REASONS.not_enough);
+    } catch {
+      setStatus("Couldn’t draft an answer. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="mb-8">
+      <CardHeader>
+        <CardTitle>What would I say?</CardTitle>
+        <CardDescription>A draft in your voice, from what you’ve confirmed and written. Only you see it.</CardDescription>
+      </CardHeader>
+      <Textarea aria-label="Your question" rows={2} maxLength={600} value={question}
+        placeholder="My brother asks whether he should take the job. What would I tell him?"
+        onChange={e => setQuestion(e.target.value)} />
+      <Button type="button" variant="outline" className="self-start max-md:min-h-11"
+        disabled={busy || !question.trim()} onClick={ask}>
+        {busy ? "Drafting…" : "Draft my answer"}
+      </Button>
+      <p role="status" className="text-sm text-muted-foreground">{status}</p>
+      {result && (
+        <div className="flex flex-col gap-3">
+          <Badge variant="outline">AI draft, not your words</Badge>
+          <p className="whitespace-pre-wrap font-editorial text-lg leading-relaxed text-foreground">{result.answer}</p>
+          <p className="text-sm text-muted-foreground">Based on:</p>
+          <ul className="list-disc pl-5 text-sm text-muted-foreground">
+            {result.statements.map(text => <li key={text}>{text}</li>)}
+          </ul>
+          {result.entries.map(entry => (
+            <button key={entry.id} type="button" onClick={() => onNavigate?.("journal", { entryId: entry.id })}
+              className="min-h-11 text-left font-editorial italic text-muted-foreground hover:text-foreground">
+              “{entry.excerpt.slice(0, 160)}{entry.excerpt.length > 160 ? "…" : ""}”
+            </button>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
