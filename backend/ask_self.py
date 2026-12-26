@@ -11,9 +11,7 @@ import logging
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from auth import require_subscription
 from embeddings import similar_entries
-from identity import MODEL, list_statements
 from readable import readable
 
 log = logging.getLogger("ask_self")
@@ -48,6 +46,9 @@ class AskRequest(BaseModel):
 
 
 def register_ask_routes(app, driver, claude):
+    # Imported here so the parsing above can be tested without app settings
+    from auth import require_subscription
+    from identity import MODEL, list_statements
 
     @app.post("/identity/ask", tags=["identity"])
     def ask(req: AskRequest, current_user: dict = Depends(require_subscription)):

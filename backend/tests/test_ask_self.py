@@ -1,14 +1,7 @@
 import json
-import os
-import secrets
 
-# auth.py needs these at import time
-for name, value in (("NEO4J_URI", "bolt://localhost:1"), ("NEO4J_USER", "test"), ("NEO4J_PASSWORD", "test"),
-                    ("JWT_SECRET_KEY", secrets.token_hex(32))):
-    os.environ.setdefault(name, value)
-
-from ask_self import parse  # noqa: E402
-from readable import readable  # noqa: E402
+from ask_self import parse
+from readable import readable
 
 
 def test_answer_must_rest_on_real_material():
