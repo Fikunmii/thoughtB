@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from readable import readable
+
 log = logging.getLogger("embeddings")
 
 MODEL = "gemini-embedding-001"
@@ -79,6 +81,17 @@ def index_pending(driver, limit: int = BATCH) -> int:
         """, limit=limit, model=MODEL).data()
     if not rows:
         return 0
+    unreadable = [{"id": r["id"], "hash": r["hash"]} for r in rows if not readable(r["content"])]
+    if unreadable:   # mark as handled, without sending it anywhere
+        with driver.session() as s:
+            s.run("""
+                UNWIND $rows AS row
+                MATCH (e:Entry {id: row.id})
+                SET e.embedding = null, e.embedding_hash = row.hash, e.embedding_model = $model
+            """, rows=unreadable, model=MODEL)
+    rows = [r for r in rows if readable(r["content"])]
+    if not rows:
+        return 0
     rows = _fit(rows)
     try:
         vectors = embed([r["content"] for r in rows])
@@ -121,7 +134,7 @@ def similar_entries(driver, uid: str, query: str, limit: int) -> list:
         if stats:
             print(f"search by meaning: {stats['indexed']} of {stats['total']} entries indexed, "
                   f"best score {stats['best']}, needs {MIN_SCORE}", flush=True)
-        return s.run("""
+        rows = s.run("""
             MATCH (e:Entry {user_id: $uid})
             WHERE e.embedding IS NOT NULL AND e.embedding_hash = e.content_hash AND e.embedding_model = $model
             WITH e, vector.similarity.cosine(e.embedding, $vector) AS score
@@ -133,6 +146,7 @@ def similar_entries(driver, uid: str, query: str, limit: int) -> list:
                    e.emotional_tone AS emotional_tone, score, collect(c.label)[0..5] AS concepts
             ORDER BY score DESC
         """, uid=uid, vector=vector, min=MIN_SCORE, limit=limit, model=MODEL).data()
+    return [r for r in rows if readable(r["content"])]   # vectors made before this check
 
 
 def start_index_scheduler(driver):

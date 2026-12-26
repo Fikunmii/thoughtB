@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from auth import get_current_user, require_subscription
+from readable import readable
 
 log = logging.getLogger("identity")
 
@@ -177,6 +178,7 @@ def register_identity_routes(app, driver, claude):
                             ELSE left(toString(e.created_at), 10) END AS date
                 ORDER BY e.created_at DESC LIMIT 60
             """, uid=uid).data()
+            entries = [e for e in entries if readable(e["text"])]
             if len(entries) < MIN_ENTRIES:
                 return {"added": 0, "reason": "not_enough_writing"}
             seen = [t for r in s.run("""

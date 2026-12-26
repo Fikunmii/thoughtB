@@ -14,6 +14,7 @@ from neo4j import GraphDatabase
 
 log = logging.getLogger("file_import")
 
+from readable import readable
 from evidence import (date_from_filename, insert_entry, parse_date,
                       split_dated_sections, split_long_text)
 from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
@@ -216,9 +217,9 @@ async def upload_file(
     else:
         raise HTTPException(400, f"Unsupported file type: .{ext}. Accepted: .txt .md .pdf .docx .json .zip")
 
-    chunks = build_chunks(texts, filename, written_at)
+    chunks = [c for c in build_chunks(texts, filename, written_at) if readable(c[0])]
     if not chunks:
-        raise HTTPException(422, "No readable content found in this file.")
+        raise HTTPException(422, "The text in this file couldn't be read. If it is a PDF, try a .docx or .txt copy.")
 
     user_id = current_user["user_id"]
     job_id  = str(uuid.uuid4())

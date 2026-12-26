@@ -127,6 +127,17 @@ with TestClient(api.app) as client:
     if found:
         path = f"/identity/statements/{found[0]['id']}"
         call(client, "PUT", path, json={"text": "Family first, always."})
+        class Drafter:
+            def create(self, messages, **_):
+                import json
+                material = json.loads(messages[0]["content"].split("\n\nQUESTION:")[0])
+                reply = {"enough": True, "answer": "Family first.", "statements": list(material["STATEMENTS"])}
+                return type("R", (), {"content": [type("B", (), {"text": json.dumps(reply)})()]})()
+
+        api.claude.messages = Drafter()
+        draft = call(client, "POST", "/identity/ask", json={"question": "What matters most?"})
+        check("draft rests on the confirmed statement", draft.get("statements") == ["Family first, always."])
+
         call(client, "PUT", path, json={"action": "retire"})
         days = call(client, "GET", "/identity/history").get("days", [])
         check("history keeps the retired statement",

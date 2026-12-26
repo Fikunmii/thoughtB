@@ -4,6 +4,7 @@ import { authFetch } from "../auth/authService";
 import { DashboardSkeleton, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
 import IdentityReview from "@/components/IdentityReview";
+import AskAsMe from "@/components/AskAsMe";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -241,6 +242,7 @@ export default function Dashboard({ onNavigate, user }) {
       </div>
 
       <IdentityReview onNavigate={onNavigate} />
+      <AskAsMe onNavigate={onNavigate} />
 
       {/* Main grid */}
       <div className="dash-main-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) 360px", gap: 20 }}>
