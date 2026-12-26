@@ -5,6 +5,7 @@ The AI only proposes. A statement is shown only while it rests on a verbatim quo
 from an entry the user wrote, or on the user's own correction. Rejected statements
 are kept, hidden, so they are never proposed again.
 """
+from ai_model import CLAUDE_MODEL
 import json
 import logging
 import uuid
@@ -18,7 +19,7 @@ from readable import readable
 log = logging.getLogger("identity")
 
 TYPES = ("value", "decision", "communication", "relationship", "tension", "belief")
-MODEL = "claude-sonnet-4-6"
+MODEL = CLAUDE_MODEL
 BATCH = 3          # suggestions waiting for review at any one time
 MIN_ENTRIES = 3
 

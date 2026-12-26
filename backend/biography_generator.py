@@ -3,6 +3,7 @@ biography_generator.py — Thought Biography Document Generator
 Works with any amount of data: 5 entries minimum, no LifeContext or core concepts required.
 """
 
+from ai_model import CLAUDE_MODEL
 import os
 import asyncio
 from typing import AsyncGenerator, Dict, Any
@@ -58,7 +59,7 @@ def _pick_top_concepts(nodes: list, limit: int = 6) -> list:
 
 async def _stream_section(prompt: str, max_tokens: int = 700) -> AsyncGenerator[str, None]:
     with claude.messages.stream(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=max_tokens,
         system=WRITER_SYSTEM,
         messages=[{"role": "user", "content": prompt}]

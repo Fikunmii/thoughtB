@@ -25,6 +25,7 @@ Run with:
   or
   uvicorn api:app --reload --port 8000
 """
+from ai_model import CLAUDE_MODEL
 from neo4j import GraphDatabase
 import os
 import uuid
@@ -853,7 +854,7 @@ Respond in this exact JSON format, no markdown:
 }}"""
 
     resp = claude.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=600,
         messages=[{"role": "user", "content": prompt}],
     )
@@ -1198,7 +1199,7 @@ Rules for "relationships":
 def extract_with_claude(content: str) -> dict:
     try:
         response = claude.messages.create(
-            model="claude-sonnet-4-5",
+            model=CLAUDE_MODEL,
             max_tokens=1800,
             system=EXTRACTION_PROMPT,
             messages=[{"role": "user", "content": content}],
@@ -1316,7 +1317,8 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
 
         if extraction.get("failed"):
             s.run("MATCH (e:Entry {id: $id}) SET e.is_indexed = false, e.extraction_failed = true, "
-                  "e.extraction_status = 'failed', e.extraction_attempts = coalesce(e.extraction_attempts, 0) + 1", id=entry_id)
+                  "e.extraction_status = 'failed', e.extraction_attempts = coalesce(e.extraction_attempts, 0) + 1, "
+                  "e.extraction_model = $model", id=entry_id, model=CLAUDE_MODEL)
             return
 
         # Update entry with extracted metadata

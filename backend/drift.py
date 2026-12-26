@@ -1,4 +1,5 @@
 """Concept drift: how the user's framing of a concept changed across entries. Output is inference."""
+from ai_model import CLAUDE_MODEL
 import json
 import re
 
@@ -61,7 +62,7 @@ def update_drift(driver, claude, uid: str, labels: list) -> None:
         return
 
     resp = claude.messages.create(
-        model="claude-sonnet-4-6", max_tokens=2000, system=PROMPT,
+        model=CLAUDE_MODEL, max_tokens=2000, system=PROMPT,
         messages=[{"role": "user", "content": json.dumps(passages)}],
     )
     raw = re.sub(r"^```(json)?|```$", "", resp.content[0].text.strip(), flags=re.MULTILINE).strip()

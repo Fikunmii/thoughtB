@@ -24,6 +24,7 @@ Registered from api.py (alongside the other register_* calls):
         print(f"⚠ chat_api not loaded: {e}")
 """
 
+from ai_model import CLAUDE_MODEL
 import os
 import re
 import uuid
@@ -37,7 +38,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-CHAT_MODEL = os.getenv("CHAT_MODEL", "claude-sonnet-4-6")
+CHAT_MODEL = os.getenv("CHAT_MODEL") or CLAUDE_MODEL
 MAX_CONTEXT_ENTRIES = int(os.getenv("CHAT_MAX_CONTEXT_ENTRIES", "8"))
 MAX_HISTORY_TURNS = int(os.getenv("CHAT_MAX_HISTORY_TURNS", "6"))
 

@@ -164,6 +164,14 @@ with TestClient(api.app) as client:
     check("chat uses it too", chat_api.retrieve_context(UID, "settling down")["excerpts"][0]["id"] == wed)
     check("index data is not returned", "embedding" not in call(client, "GET", f"/entries/{wed}"))
 
+    old = evidence.insert_entry(api.driver, UID, "An entry the retired model missed.", "journal")[0]
+    with api.driver.session() as s:
+        s.run("""MATCH (e:Entry {id: $id}) SET e.extraction_status = 'done', e.emotional_tone = 'searching',
+                 e.significance_score = 0.5""", id=old)
+    evidence.retry_pending(api.driver)
+    check("an earlier silent failure is redone",
+          bool(call(client, "GET", f"/entries/{old}").get("concepts")))
+
     call(client, "PATCH", f"/entries/{entry}", json={"authorship": "other"})
     call(client, "DELETE", f"/entries/{entry}")
     with api.driver.session() as s:

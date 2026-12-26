@@ -19,6 +19,7 @@ Flow:
   Folder creation ALWAYS requires explicit user approval via
   POST /folders/suggestions/{id}/accept — nothing is created silently.
 """
+from ai_model import CLAUDE_MODEL
 import os
 import json
 import uuid
@@ -238,7 +239,7 @@ def _generate_folder_name(session, entry_ids: list[str], concepts: set[str]) -> 
     try:
         client = _claude()
         response = client.messages.create(
-            model="claude-sonnet-4-6",
+            model=CLAUDE_MODEL,
             max_tokens=200,
             system=(
                 "You name thematic folders for a personal journaling app. Given journal "

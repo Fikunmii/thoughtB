@@ -2,6 +2,7 @@
 backfill_influences.py — Re-extract people/sources from existing entries
 and create INTRODUCED/CATALYZED edges for Influence Trees.
 """
+from ai_model import CLAUDE_MODEL
 import os, json, uuid
 import anthropic
 from neo4j import GraphDatabase
@@ -35,7 +36,7 @@ with driver.session() as s:
         # Extract via Claude
         try:
             resp = claude.messages.create(
-                model="claude-sonnet-4-6",
+                model=CLAUDE_MODEL,
                 max_tokens=300,
                 system=EXTRACTION_PROMPT,
                 messages=[{"role": "user", "content": text}],
