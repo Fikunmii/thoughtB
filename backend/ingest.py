@@ -13,6 +13,7 @@ Requirements:
     pip install anthropic neo4j python-dotenv
 """
 
+from ai_model import CLAUDE_MODEL
 import os
 import json
 import uuid
@@ -90,7 +91,7 @@ def extract_thought_structure(entry_text: str, entry_date: str = None) -> dict:
     """Call Claude and return structured thought data as a dict."""
     
     response = claude.messages.create(
-        model="claude-opus-4-5",
+        model=CLAUDE_MODEL,
         max_tokens=1500,
         system=SYSTEM_PROMPT,
         messages=[

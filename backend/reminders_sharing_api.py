@@ -5,6 +5,7 @@ Registers:
   /shares/*    — Create/revoke read-only share links
   /shared/*    — Public shared graph viewer endpoint (no auth required)
 """
+from ai_model import CLAUDE_MODEL
 from neo4j import GraphDatabase
 from mailer import send_email
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -133,7 +134,7 @@ def generate_prompts(user_id: str, force: bool = False) -> list[dict]:
     context = "\n".join(context_lines)
 
     response = client.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=800,
         system="""You generate reflection prompts for a thought biography app. 
 Given signals from the user's concept graph, write 4-5 sharp, honest prompts that invite genuine reflection.

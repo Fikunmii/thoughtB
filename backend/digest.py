@@ -24,6 +24,7 @@ Register in api.py:
   start_digest_scheduler()          # call after app starts
 """
 
+from ai_model import CLAUDE_MODEL
 import os
 import json
 import logging
@@ -266,7 +267,7 @@ Write a 3-5 sentence narrative that:
 Write only the narrative. No subject line. No greeting. No sign-off. Just the paragraph."""
 
     response = claude.messages.create(
-        model="claude-sonnet-4-20250514",
+        model=CLAUDE_MODEL,
         max_tokens=300,
         messages=[{"role": "user", "content": prompt}]
     )

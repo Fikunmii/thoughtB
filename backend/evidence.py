@@ -2,11 +2,13 @@
 evidence.py: the raw record. When an entry was written, who wrote it,
 what it is about, its earlier versions, and whether it has been processed.
 """
+from ai_model import CLAUDE_MODEL
 import hashlib
 import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
+
 
 log = logging.getLogger("evidence")
 
@@ -187,6 +189,17 @@ def reprocess_many(driver, uid: str, ids: list):
 def retry_pending(driver, limit: int = 20) -> int:
     """Failed or interrupted entries, oldest attempt first."""
     with driver.session() as s:
+        # Entries that failed on another model get a fresh set of attempts. That includes
+        # older failures saved as if they had worked: the fallback values and no ideas.
+        s.run("""
+            MATCH (e:Entry)
+            WHERE coalesce(e.extraction_model, '') <> $model
+              AND (e.extraction_status = 'failed'
+                   OR (e.emotional_tone = 'searching' AND e.significance_score = 0.5
+                       AND NOT EXISTS { MATCH (e)-[:SURFACES]->() }))
+            SET e.extraction_status = 'failed', e.extraction_attempts = 0,
+                e.extraction_model = $model, e.last_attempt_at = null
+        """, model=CLAUDE_MODEL)
         rows = s.run("""
             MATCH (e:Entry)
             WHERE (e.extraction_status IN ['failed', 'pending'] OR e.extraction_failed = true)

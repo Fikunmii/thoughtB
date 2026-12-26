@@ -35,6 +35,7 @@ DELETE /entries/{entry_id}/publish      — unpublish
 POST   /github/webhook                  — GitHub PR webhook → auto-ADR
 """
 
+from ai_model import CLAUDE_MODEL
 import os
 import uuid
 import json
@@ -750,7 +751,7 @@ Return ONLY valid JSON with these fields:
 
     try:
         msg = claude.messages.create(
-            model="claude-sonnet-4-6",
+            model=CLAUDE_MODEL,
             max_tokens=600,
             messages=[{"role": "user", "content": prompt}]
         )
@@ -936,7 +937,7 @@ Practical guidance: what kinds of entries are most valuable here, how the team g
 Tone: warm but professional. Length: 500-600 words total. Use markdown headers and bullet points."""
 
     msg = claude.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=1000,
         messages=[{"role": "user", "content": prompt}]
     )
@@ -976,7 +977,7 @@ import re
 from typing import List
 from fastapi.responses import StreamingResponse
 
-TEAM_CHAT_MODEL = "claude-sonnet-4-6"
+TEAM_CHAT_MODEL = CLAUDE_MODEL
 TEAM_MAX_ENTRIES = 6
 
 TEAM_SYSTEM_PROMPT = """You are the ThoughtB Org assistant — an AI that helps team members explore their collective knowledge graph.
