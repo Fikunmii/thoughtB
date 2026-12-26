@@ -29,6 +29,15 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # The build passes even when a component was never imported, and the page then crashes
+      - name: Check for names that were never imported
+        working-directory: frontend
+        run: |
+          npx -y -p typescript@5.6.3 tsc --allowJs --checkJs --noEmit --jsx preserve --target es2022 \
+            --module esnext --moduleResolution bundler --skipLibCheck \
+            $(find src -name '*.jsx' -o -name '*.js') > /tmp/tsc.txt || true
+          ! grep -E 'error (TS2304|TS2552)' /tmp/tsc.txt
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build
