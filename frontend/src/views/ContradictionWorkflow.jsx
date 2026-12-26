@@ -4,6 +4,7 @@ import { authFetch } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 import SplitPane from "../components/SplitPane";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
