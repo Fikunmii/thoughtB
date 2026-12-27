@@ -52,7 +52,7 @@ export default function People({ onNavigate }) {
         </>
       ) : (
         <>
-          <h1 className="font-editorial text-2xl italic text-foreground">People</h1>
+          <h1 className="font-editorial text-xl italic leading-snug text-foreground">People</h1>
           <p className="mt-1 text-sm text-muted-foreground">Your side of each relationship. Only you see this.</p>
           <div className="mt-4 flex gap-2">
             <Input aria-label="Add a person" placeholder="Add a person" value={name} maxLength={80}

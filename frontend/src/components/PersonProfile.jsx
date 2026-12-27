@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "../auth/authService";
+import EvidenceQuote from "@/components/EvidenceQuote";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,13 +46,10 @@ function Line({ fact, base, run, onNavigate }) {
     <li className="flex flex-col gap-2 py-3">
       {!confirmed && <Badge variant="outline">Unconfirmed</Badge>}
       {draft === null
-        ? <p className="text-base text-foreground">{fact.text}</p>
-        : <Textarea aria-label="Your wording" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} />}
+        ? <p className={fact.corrected ? "font-editorial text-lg leading-relaxed text-foreground" : "text-base text-foreground"}>{fact.text}</p>
+        : <Textarea aria-label="Your wording" className="font-editorial" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} />}
       {fact.evidence.map(ev => (
-        <button key={ev.entry_id} type="button" onClick={() => onNavigate?.("journal", { entryId: ev.entry_id })}
-          className="min-h-11 text-left font-editorial italic text-muted-foreground hover:text-foreground">
-          “{ev.quote}”
-        </button>
+        <EvidenceQuote key={ev.entry_id} quote={ev.quote} date={ev.date} onOpen={() => onNavigate?.("journal", { entryId: ev.entry_id })} />
       ))}
       <div className="flex flex-wrap gap-2">
         {draft !== null ? (
@@ -140,7 +138,7 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
 
       <div className="flex flex-col gap-2">
         <label className="text-base text-foreground" htmlFor="person-answer">{asking[2](person.name)}</label>
-        <Textarea id="person-answer" rows={2} maxLength={300} value={answer} onChange={e => setAnswer(e.target.value)} />
+        <Textarea id="person-answer" className="font-editorial" rows={2} maxLength={300} value={answer} onChange={e => setAnswer(e.target.value)} />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" className={TOUCH} disabled={busy || !answer.trim()}
             onClick={() => run(() => send(base, "POST", { field: asking[0], text: answer }), "Added")

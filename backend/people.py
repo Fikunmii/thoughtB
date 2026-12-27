@@ -82,12 +82,13 @@ def list_facts(session, uid: str, person_id: str) -> list:
         RETURN f.id AS id, f.field AS field, f.text AS text, f.status AS status,
                coalesce(f.corrected, false) AS corrected, toString(f.created_at) AS created_at,
                collect(CASE WHEN e IS NULL THEN null
-                       ELSE {entry_id: e.id, quote: r.quote, content: e.content} END) AS evidence
+                       ELSE {entry_id: e.id, quote: r.quote, content: e.content,
+                             date: CASE WHEN e.date_source = 'unknown' THEN null ELSE toString(e.created_at) END} END) AS evidence
         ORDER BY created_at
     """, uid=uid, pid=person_id).data()
     out = []
     for row in rows:
-        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"]} for e in row["evidence"]
+        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"], "date": e["date"]} for e in row["evidence"]
                            if " ".join(e["quote"].lower().split()) in " ".join(e["content"].lower().split())]
         if row["evidence"] or row["corrected"]:
             out.append(row)

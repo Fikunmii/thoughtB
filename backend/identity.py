@@ -140,13 +140,14 @@ def list_statements(session, uid: str, include_retired: bool = False) -> list:
                coalesce(s.corrected, false) AS corrected, toString(s.created_at) AS created_at,
                toString(s.reviewed_at) AS reviewed_at,
                collect(CASE WHEN e IS NULL THEN null
-                       ELSE {entry_id: e.id, quote: r.quote, content: e.content} END) AS evidence
+                       ELSE {entry_id: e.id, quote: r.quote, content: e.content,
+                             date: CASE WHEN e.date_source = 'unknown' THEN null ELSE toString(e.created_at) END} END) AS evidence
         ORDER BY created_at DESC
     """, uid=uid, retired=include_retired).data()
     out = []
     for row in rows:
         # An edited entry may no longer contain the quote
-        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"]}
+        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"], "date": e["date"]}
                            for e in row["evidence"] if norm(e["quote"]) in norm(e["content"])]
         if row["evidence"] or row["corrected"]:
             out.append(row)
