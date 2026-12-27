@@ -61,6 +61,7 @@ from dotenv import load_dotenv
 
 from identity import register_identity_routes
 from ask_self import register_ask_routes
+from people import register_people_routes
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
                       insert_entry, legacy_sources_filter, own_concept, parse_date,
@@ -242,6 +243,7 @@ from folders_api import register_folder_routes
 register_folder_routes(app)
 register_identity_routes(app, driver, claude)
 register_ask_routes(app, driver, claude)
+register_people_routes(app, driver, claude)
 
 try:
     from stripe_api import register_stripe_routes
@@ -1387,6 +1389,9 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
 
         # People nodes
         for name in extraction.get("people_mentioned", []):
+            known = s.run("""MATCH (p:Person {user_id: $uid}) WHERE $name IN coalesce(p.aliases, [])
+                             RETURN p.name AS name LIMIT 1""", name=name, uid=user_id).single()
+            written, name = name, known["name"] if known else name
             s.run("""
                 MERGE (p:Person {name: $name, user_id: $uid})
                 ON CREATE SET
@@ -1406,7 +1411,7 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
 
             # Link person to concepts mentioned in same entry
             for concept in extraction.get("concepts", []):
-                if name.lower() not in (concept.get("context_snippet") or "").lower():
+                if written.lower() not in (concept.get("context_snippet") or "").lower():
                     continue
                 s.run("""
                     MATCH (p:Person {name: $name, user_id: $uid})

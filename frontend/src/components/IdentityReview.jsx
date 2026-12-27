@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "../auth/authService";
+import EvidenceQuote from "@/components/EvidenceQuote";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,13 +47,10 @@ function Statement({ item, onOpen, onChange }) {
     <li className="flex flex-col gap-2 py-4">
       <Badge variant={confirmed ? "success" : "outline"}>{confirmed ? "Confirmed by you" : "Unconfirmed"}</Badge>
       {draft === null
-        ? <p className="text-base text-foreground">{item.text}</p>
+        ? <p className={item.corrected ? "font-editorial text-lg leading-relaxed text-foreground" : "text-base text-foreground"}>{item.text}</p>
         : <Textarea aria-label="Your wording" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} />}
       {item.evidence.map(ev => (
-        <button key={ev.entry_id} type="button" onClick={() => onOpen(ev.entry_id)}
-          className="min-h-11 text-left font-editorial text-base italic text-muted-foreground hover:text-foreground">
-          “{ev.quote}”
-        </button>
+        <EvidenceQuote key={ev.entry_id} quote={ev.quote} date={ev.date} onOpen={() => onOpen(ev.entry_id)} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
         {draft !== null ? (

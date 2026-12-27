@@ -55,7 +55,7 @@ def parse_json_list(text: str) -> list:
     return json.loads(text[start:end + 1])
 
 
-def clean_candidates(raw: list, entries: dict, seen: list) -> list:
+def clean_candidates(raw: list, entries: dict, seen: list, types=TYPES) -> list:
     """Keep well-formed, new candidates whose quotes appear verbatim in the named entry."""
     taken = {norm(t) for t in seen}
     out = []
@@ -63,7 +63,7 @@ def clean_candidates(raw: list, entries: dict, seen: list) -> list:
         if not isinstance(item, dict):
             continue
         text = str(item.get("text") or "").strip()[:300]
-        if item.get("type") not in TYPES or not text or norm(text) in taken:
+        if item.get("type") not in types or not text or norm(text) in taken:
             continue
         evidence = []
         for ev in item.get("evidence") or []:
@@ -79,7 +79,8 @@ def clean_candidates(raw: list, entries: dict, seen: list) -> list:
     return out
 
 
-def propose(claude, entries: list, seen: list) -> list:
+def propose(claude, entries: list, seen: list, draft_prompt=PROPOSE_PROMPT, check_prompt=CHECK_PROMPT,
+            types=TYPES) -> list:
     """Two passes: draft from the entries, then screen out repeats and clinical claims."""
     def ask(system, content):
         response = claude.messages.create(model=MODEL, max_tokens=2000, system=system,
@@ -87,12 +88,12 @@ def propose(claude, entries: list, seen: list) -> list:
         return parse_json_list(response.content[0].text)
 
     already = "ALREADY SEEN:\n" + json.dumps(seen, ensure_ascii=False)
-    drafted = ask(PROPOSE_PROMPT, already + "\n\nENTRIES:\n" + json.dumps(entries, ensure_ascii=False))
-    candidates = clean_candidates(drafted, {e["id"]: e["text"] for e in entries}, seen)
+    drafted = ask(draft_prompt, already + "\n\nENTRIES:\n" + json.dumps(entries, ensure_ascii=False))
+    candidates = clean_candidates(drafted, {e["id"]: e["text"] for e in entries}, seen, types)
     if not candidates:
         return []
     numbered = [{"n": i, **c} for i, c in enumerate(candidates)]
-    keep = ask(CHECK_PROMPT, already + "\n\nCANDIDATES:\n" + json.dumps(numbered, ensure_ascii=False))
+    keep = ask(check_prompt, already + "\n\nCANDIDATES:\n" + json.dumps(numbered, ensure_ascii=False))
     return [c for i, c in enumerate(candidates) if i in keep]
 
 
@@ -139,13 +140,14 @@ def list_statements(session, uid: str, include_retired: bool = False) -> list:
                coalesce(s.corrected, false) AS corrected, toString(s.created_at) AS created_at,
                toString(s.reviewed_at) AS reviewed_at,
                collect(CASE WHEN e IS NULL THEN null
-                       ELSE {entry_id: e.id, quote: r.quote, content: e.content} END) AS evidence
+                       ELSE {entry_id: e.id, quote: r.quote, content: e.content,
+                             date: CASE WHEN e.date_source = 'unknown' THEN null ELSE toString(e.created_at) END} END) AS evidence
         ORDER BY created_at DESC
     """, uid=uid, retired=include_retired).data()
     out = []
     for row in rows:
         # An edited entry may no longer contain the quote
-        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"]}
+        row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"], "date": e["date"]}
                            for e in row["evidence"] if norm(e["quote"]) in norm(e["content"])]
         if row["evidence"] or row["corrected"]:
             out.append(row)
