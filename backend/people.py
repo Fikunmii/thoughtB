@@ -314,6 +314,24 @@ def register_people_routes(app, driver, claude):
             """, id=fact_id, pid=person_id, uid=user["user_id"])
         return {"status": "deleted"}
 
+    @app.delete("/people/{person_id}/profile", tags=["people"])
+    def clear(person_id: str, user: dict = Depends(get_current_user)):
+        """Delete everything recorded about the relationship, history included. Entries stay."""
+        uid = user["user_id"]
+        with driver.session() as s:
+            find(s, uid, person_id)
+            s.run("""
+                MATCH (p:Person {id: $pid, user_id: $uid})
+                OPTIONAL MATCH (f:PersonFact)-[:ABOUT]->(p)
+                OPTIONAL MATCH (f)-[:CHANGED]->(c:PersonChange)
+                OPTIONAL MATCH (p)-[:CHANGED]->(own:PersonChange)
+                WITH p, collect(DISTINCT f) AS facts, collect(DISTINCT c) + collect(DISTINCT own) AS changes
+                FOREACH (c IN changes | DETACH DELETE c)
+                FOREACH (f IN facts | DETACH DELETE f)
+                REMOVE p.role, p.closeness, p.status, p.added_by_user
+            """, pid=person_id, uid=uid)
+        return {"status": "deleted"}
+
     @app.post("/people/{person_id}/suggest", tags=["people"])
     def suggest(person_id: str, user: dict = Depends(require_subscription)):
         uid = user["user_id"]

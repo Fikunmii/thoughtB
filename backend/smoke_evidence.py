@@ -176,12 +176,12 @@ with TestClient(api.app) as client:
         call(client, "DELETE", f"/people/{ada}/profile")
         told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
         check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
-        check("profile can be deleted", call(client, "GET", f"/people/{ada}").get("facts", []) == [])
+        check("profile can be deleted", all(x["id"] != ada for x in call(client, "GET", "/people").get("people", [])))
 
         call(client, "PUT", path, json={"action": "retire"})
         days = call(client, "GET", "/identity/history").get("days", [])
-        check("history keeps the retired statement",
-              bool(days) and [c["kind"] for c in days[0]["changes"]] == ["confirmed", "retired"])
+        mine = [c["kind"] for d in days for c in d["changes"] if not c["text"].startswith("About ")]
+        check("history keeps the retired statement", mine == ["confirmed", "retired"])
         check("retired leaves the current list", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "PUT", path, json={"action": "reject"})
         check("rejected leaves history", call(client, "GET", "/identity/history").get("days") == [])
