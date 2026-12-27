@@ -79,6 +79,15 @@ def build_json_export(user_id: str) -> dict:
             """, uid=user_id)
         ]
 
+        relationship_history = [
+            {k: neo4j_val(v) for k, v in dict(r["c"]).items()} | {"name": r["name"]}
+            for r in session.run("""
+                MATCH (p:Person {user_id: $uid})
+                MATCH (p)-[:ABOUT|CHANGED*1..2]-(c:PersonChange {user_id: $uid})
+                RETURN DISTINCT p.name AS name, c ORDER BY c.at
+            """, uid=user_id)
+        ]
+
         versions = [
             {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
             for r in session.run("""
@@ -131,6 +140,7 @@ def build_json_export(user_id: str) -> dict:
         "identity_statements": identity_statements,
         "identity_history": identity_history,
         "relationships": relationships,
+        "relationship_history": relationship_history,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,

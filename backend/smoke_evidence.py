@@ -167,13 +167,22 @@ with TestClient(api.app) as client:
         check("draft rests on the confirmed statement", "Family first, always." in draft.get("statements", []))
         about = call(client, "POST", "/identity/ask", json={"question": "Addy is sad. What do I say?"})
         check("the person's profile is used", any(x.startswith("About Ada") for x in about.get("statements", [])))
+        line = call(client, "GET", f"/people/{ada}")["facts"][0]
+        call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
+        call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
+        told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
+        check("profile changes are in history",
+              any(t.startswith("About Ada:") for t in told) and "About Ada: you have grown distant" in told)
         call(client, "DELETE", f"/people/{ada}/profile")
-        check("profile can be deleted", call(client, "GET", f"/people/{ada}").get("facts", []) == [])
+        told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
+        check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
+        cleared = call(client, "GET", f"/people/{ada}")
+        check("profile can be deleted", cleared.get("facts") == [] and cleared["person"]["role"] == "")
 
         call(client, "PUT", path, json={"action": "retire"})
         days = call(client, "GET", "/identity/history").get("days", [])
-        check("history keeps the retired statement",
-              bool(days) and [c["kind"] for c in days[0]["changes"]] == ["confirmed", "retired"])
+        mine = [c["kind"] for d in days for c in d["changes"] if not c["text"].startswith("About ")]
+        check("history keeps the retired statement", mine == ["confirmed", "retired"])
         check("retired leaves the current list", call(client, "GET", "/identity/statements").get("statements") == [])
         call(client, "PUT", path, json={"action": "reject"})
         check("rejected leaves history", call(client, "GET", "/identity/history").get("days") == [])

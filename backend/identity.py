@@ -252,7 +252,10 @@ def register_identity_routes(app, driver, claude):
             """, uid=uid).data()
         for st in statements:
             st["changes"] = [{k: r[k] for k in ("kind", "text", "at")} for r in rows if r["id"] == st["id"]]
-        return {"days": build_history(statements)}
+        from people import history_items
+        with driver.session() as s:
+            people = history_items(s, uid)
+        return {"days": build_history(statements + people)}
 
     @app.delete("/identity/statements/{statement_id}", tags=["identity"])
     def delete(statement_id: str, current_user: dict = Depends(get_current_user)):

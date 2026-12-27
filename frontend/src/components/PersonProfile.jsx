@@ -38,6 +38,7 @@ async function send(path, method, body) {
 
 function Line({ fact, base, run, onNavigate }) {
   const [draft, setDraft] = useState(null);
+  const [retiring, setRetiring] = useState(false);
   const confirmed = fact.status === "confirmed";
   const act = (label, onClick, variant = "ghost") => (
     <Button type="button" variant={variant} size="sm" className={TOUCH} onClick={onClick}>{label}</Button>
@@ -57,11 +58,18 @@ function Line({ fact, base, run, onNavigate }) {
             {act("Save", () => run(() => send(`${base}/${fact.id}`, "PUT", { text: draft })).then(ok => ok && setDraft(null)), "outline")}
             {act("Cancel", () => setDraft(null))}
           </>
+        ) : retiring ? (
+          <>
+            <span className="text-sm text-muted-foreground">Move this to your history?</span>
+            {act("Yes, no longer true", () => run(() => send(`${base}/${fact.id}`, "PUT", { action: "retire" })), "outline")}
+            {act("Keep", () => setRetiring(false))}
+          </>
         ) : (
           <>
             {!confirmed && act("Confirm", () => run(() => send(`${base}/${fact.id}`, "PUT", { action: "confirm" })), "outline")}
             {act("Correct", () => setDraft(fact.text))}
             {!confirmed && act("Reject", () => run(() => send(`${base}/${fact.id}`, "PUT", { action: "reject" })))}
+            {confirmed && act("No longer true", () => setRetiring(true))}
             {confirmed && act("Delete", () => run(() => send(`${base}/${fact.id}`, "DELETE")))}
           </>
         )}

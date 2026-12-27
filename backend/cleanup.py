@@ -78,7 +78,8 @@ def remove_entries(driver, uid: str, ids: list) -> int:
         tx.run("""MATCH (f:PersonFact {user_id: $uid})
                   WHERE f.status <> 'rejected' AND NOT coalesce(f.corrected, false)
                     AND NOT EXISTS { MATCH (f)-[:SUPPORTED_BY]->(:Entry) }
-                  DETACH DELETE f""", uid=uid)
+                  OPTIONAL MATCH (f)-[:CHANGED]->(c:PersonChange)
+                  DETACH DELETE c, f""", uid=uid)
         # concepts: drop orphans, recount the rest and clear their now-stale drift assessment
         tx.run("""
             MATCH (c:Concept {user_id: $uid}) WHERE c.label IN $labels

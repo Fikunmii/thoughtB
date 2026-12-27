@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authFetch } from "../auth/authService";
+import EvidenceQuote from "@/components/EvidenceQuote";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,10 +63,8 @@ export default function AskAsMe({ onNavigate, personId, personName }) {
             {result.statements.map(text => <li key={text}>{text}</li>)}
           </ul>
           {result.entries.map(entry => (
-            <button key={entry.id} type="button" onClick={() => onNavigate?.("journal", { entryId: entry.id })}
-              className="min-h-11 text-left font-editorial italic text-muted-foreground hover:text-foreground">
-              “{entry.excerpt.slice(0, 160)}{entry.excerpt.length > 160 ? "…" : ""}”
-            </button>
+            <EvidenceQuote key={entry.id} date={entry.date} onOpen={() => onNavigate?.("journal", { entryId: entry.id })}
+              quote={`${entry.excerpt.slice(0, 160)}${entry.excerpt.length > 160 ? "…" : ""}`} />
           ))}
         </div>
       )}
