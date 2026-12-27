@@ -72,7 +72,7 @@ def register_ask_routes(app, driver, claude):
                     if fact["status"] == "confirmed":
                         statements[fact["id"]] = f"About {person['name']} ({fact['field']}): {fact['text']}"
                 for e in own_entries_about(s, uid, person, 6):
-                    their_entries[e["id"]] = {"id": e["id"], "excerpt": e["text"][:600]}
+                    their_entries[e["id"]] = {"id": e["id"], "excerpt": e["text"][:600], "date": e["date"]}
         if not statements:
             return {"answer": None, "reason": "confirm_first"}
         try:
@@ -80,7 +80,8 @@ def register_ask_routes(app, driver, claude):
         except Exception as exc:   # confirmed statements still work on their own
             log.warning("could not search entries: %s", exc)
             rows = []
-        entries = {r["id"]: {"id": r["id"], "excerpt": r["content"][:600]}
+        entries = {r["id"]: {"id": r["id"], "excerpt": r["content"][:600],
+                              "date": None if r["date_source"] == "unknown" else str(r["created_at"])[:10]}
                    for r in rows if r["authorship"] == "self" and readable(r["content"])}
         entries = {**their_entries, **entries}
         material = json.dumps({"STATEMENTS": statements, "PEOPLE": about,

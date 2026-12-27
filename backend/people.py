@@ -18,6 +18,8 @@ log = logging.getLogger("people")
 
 FIELDS = ("bond", "owe", "expect", "around", "tone", "support", "trust", "limits")
 STATUSES = ("current", "distant", "ended", "passed")
+STATUS_WORDS = {"current": "this relationship is current", "distant": "you have grown distant",
+                "ended": "this relationship has ended", "passed": "they have passed away"}
 CLOSENESS = ("", "close", "friendly", "formal", "strained")
 BATCH = 4   # suggestions waiting for review at any one time
 
@@ -74,10 +76,10 @@ def all_people(session, uid: str) -> list:
     """, uid=uid).data()
 
 
-def list_facts(session, uid: str, person_id: str) -> list:
+def list_facts(session, uid: str, person_id: str, include_retired: bool = False) -> list:
     rows = session.run("""
         MATCH (f:PersonFact {user_id: $uid})-[:ABOUT]->(:Person {id: $pid, user_id: $uid})
-        WHERE f.status <> 'rejected'
+        WHERE f.status <> 'rejected' AND ($retired OR f.status <> 'retired')
         OPTIONAL MATCH (f)-[r:SUPPORTED_BY]->(e:Entry {user_id: $uid}) WHERE coalesce(e.authorship, 'self') = 'self'
         RETURN f.id AS id, f.field AS field, f.text AS text, f.status AS status,
                coalesce(f.corrected, false) AS corrected, toString(f.created_at) AS created_at,
@@ -85,7 +87,7 @@ def list_facts(session, uid: str, person_id: str) -> list:
                        ELSE {entry_id: e.id, quote: r.quote, content: e.content,
                              date: CASE WHEN e.date_source = 'unknown' THEN null ELSE toString(e.created_at) END} END) AS evidence
         ORDER BY created_at
-    """, uid=uid, pid=person_id).data()
+    """, uid=uid, pid=person_id, retired=include_retired).data()
     out = []
     for row in rows:
         row["evidence"] = [{"entry_id": e["entry_id"], "quote": e["quote"], "date": e["date"]} for e in row["evidence"]
@@ -95,17 +97,51 @@ def list_facts(session, uid: str, person_id: str) -> list:
     return out
 
 
+def record_fact_change(session, uid: str, fact_id: str, kind: str, text: str, at: str | None = None):
+    session.run("""
+        MATCH (f:PersonFact {id: $id, user_id: $uid})
+        CREATE (f)-[:CHANGED]->(:PersonChange {id: $cid, user_id: $uid, kind: $kind, text: $text,
+            at: CASE WHEN $at IS NULL THEN datetime() ELSE datetime($at) END})
+    """, id=fact_id, uid=uid, cid=str(uuid.uuid4()), kind=kind, text=text, at=at)
+
+
+def history_items(session, uid: str) -> list:
+    """Profile lines and relationship status over time, in the shape identity.build_history reads."""
+    items = []
+    people = session.run("""
+        MATCH (p:Person {user_id: $uid}) WHERE p.id IS NOT NULL
+          AND (EXISTS { MATCH (:PersonFact)-[:ABOUT]->(p) } OR EXISTS { MATCH (p)-[:CHANGED]->() })
+        RETURN p.id AS id, coalesce(p.name, p.email) AS name
+    """, uid=uid).data()
+    for person in people:
+        label = f"About {person['name']}: "
+        changes = session.run("""
+            MATCH (:Person {id: $pid, user_id: $uid})-[:ABOUT|CHANGED*1..2]-(c:PersonChange {user_id: $uid})
+            OPTIONAL MATCH (f:PersonFact)-[:CHANGED]->(c)
+            RETURN DISTINCT f.id AS fact_id, c.kind AS kind, c.text AS text, toString(c.at) AS at
+        """, uid=uid, pid=person["id"]).data()
+        of = lambda fact_id: [{"kind": c["kind"], "text": label + c["text"], "at": c["at"]}
+                              for c in changes if c["fact_id"] == fact_id]
+        for fact in list_facts(session, uid, person["id"], include_retired=True):
+            items.append({"id": fact["id"], "status": fact["status"], "text": label + fact["text"],
+                          "reviewed_at": fact["created_at"], "changes": of(fact["id"])})
+        if of(None):
+            items.append({"id": f"status:{person['id']}", "status": "confirmed", "text": "", "changes": of(None)})
+    return items
+
+
 def own_entries_about(session, uid: str, person: dict, limit: int = 30) -> list:
     rows = session.run("""
         MATCH (e:Entry {user_id: $uid}) WHERE coalesce(e.authorship, 'self') = 'self'
         OPTIONAL MATCH (e)-[m:MENTIONS]->(:Person {id: $pid, user_id: $uid})
         WITH e, m WHERE m IS NOT NULL OR any(n IN $names WHERE toLower(e.content) CONTAINS n)
-        RETURN e.id AS id, substring(e.content, 0, 1500) AS text, m IS NOT NULL AS linked
+        RETURN e.id AS id, substring(e.content, 0, 1500) AS text, m IS NOT NULL AS linked,
+               CASE WHEN e.date_source = 'unknown' THEN null ELSE left(toString(e.created_at), 10) END AS date
         ORDER BY e.created_at DESC LIMIT 200
     """, uid=uid, pid=person["id"], names=[n.lower() for n in [person["name"], *person["aliases"]]]).data()
     # A short name can sit inside another word, so unlinked matches need a whole-word check
     keep = [r for r in rows if readable(r["text"]) and (r["linked"] or names_in(r["text"], [person]))]
-    return [{"id": r["id"], "text": r["text"]} for r in keep[:limit]]
+    return [{"id": r["id"], "text": r["text"], "date": r["date"]} for r in keep[:limit]]
 
 
 class PersonIn(BaseModel):
@@ -128,7 +164,7 @@ class FactIn(BaseModel):
 
 
 class ReviewIn(BaseModel):
-    action: str | None = None   # confirm | reject
+    action: str | None = None   # confirm | reject | retire (no longer true)
     text: str | None = None     # the user's wording
 
 
@@ -173,7 +209,13 @@ def register_people_routes(app, driver, claude):
             raise HTTPException(status_code=422, detail="Unknown status or closeness")
         uid = user["user_id"]
         with driver.session() as s:
-            find(s, uid, person_id)
+            before = find(s, uid, person_id)
+            if req.status != before["status"]:
+                s.run("""
+                    MATCH (p:Person {id: $pid, user_id: $uid})
+                    CREATE (p)-[:CHANGED]->(:PersonChange {id: $cid, user_id: $uid, kind: 'confirmed',
+                                                          text: $text, at: datetime()})
+                """, pid=person_id, uid=uid, cid=str(uuid.uuid4()), text=STATUS_WORDS[req.status])
             s.run("""
                 MATCH (p:Person {id: $pid, user_id: $uid})
                 SET p.role = $role, p.closeness = $closeness, p.status = $status
@@ -201,6 +243,10 @@ def register_people_routes(app, driver, claude):
                 tx.run(match + """
                     SET k.aliases = [x IN coalesce(k.aliases, []) + coalesce(g.aliases, []) + [g.name]
                                      WHERE x IS NOT NULL AND x <> k.name]
+                    WITH g
+                    OPTIONAL MATCH (g)-[:CHANGED]->(c:PersonChange)
+                    WITH g, collect(c) AS changes
+                    FOREACH (c IN changes | DETACH DELETE c)
                     DETACH DELETE g""", **ids)
 
             s.execute_write(work)
@@ -213,28 +259,47 @@ def register_people_routes(app, driver, claude):
             raise HTTPException(status_code=422, detail="Write something first")
         with driver.session() as s:
             find(s, uid, person_id)
+            fact_id = str(uuid.uuid4())
             s.run("""
                 MATCH (p:Person {id: $pid, user_id: $uid})
                 CREATE (:PersonFact {id: $id, user_id: $uid, field: $field, text: $text, status: 'confirmed',
                                      corrected: true, created_at: datetime()})-[:ABOUT]->(p)
-            """, pid=person_id, uid=uid, id=str(uuid.uuid4()), field=req.field, text=text)
+            """, pid=person_id, uid=uid, id=fact_id, field=req.field, text=text)
+            record_fact_change(s, uid, fact_id, "confirmed", text)
         return {"status": "added"}
 
     @app.put("/people/{person_id}/facts/{fact_id}", tags=["people"])
     def review(person_id: str, fact_id: str, req: ReviewIn, user: dict = Depends(get_current_user)):
-        text = (req.text or "").strip()[:300]
-        if not text and req.action not in ("confirm", "reject"):
-            raise HTTPException(status_code=422, detail="Send confirm, reject or your wording")
+        uid, text = user["user_id"], (req.text or "").strip()[:300]
+        if not text and req.action not in ("confirm", "reject", "retire"):
+            raise HTTPException(status_code=422, detail="Send confirm, reject, retire or your wording")
+        status = "confirmed" if text or req.action == "confirm" else \
+                 "retired" if req.action == "retire" else "rejected"
         with driver.session() as s:
-            row = s.run("""
+            before = s.run("""
                 MATCH (f:PersonFact {id: $id, user_id: $uid})-[:ABOUT]->(:Person {id: $pid, user_id: $uid})
+                RETURN f.status AS status, f.text AS text, toString(f.created_at) AS created_at,
+                       COUNT { (f)-[:CHANGED]->() } AS changes
+            """, id=fact_id, pid=person_id, uid=uid).single()
+            if not before:
+                raise HTTPException(status_code=404, detail="Not found")
+            was_confirmed = before["status"] == "confirmed"
+            if status == "retired" and not was_confirmed:
+                raise HTTPException(status_code=422, detail="Only a confirmed line can stop being true")
+            if was_confirmed and not before["changes"]:
+                record_fact_change(s, uid, fact_id, "confirmed", before["text"], before["created_at"])
+            s.run("""
+                MATCH (f:PersonFact {id: $id, user_id: $uid})
                 SET f.status = $status, f.text = CASE WHEN $text = '' THEN f.text ELSE $text END,
                     f.corrected = coalesce(f.corrected, false) OR $text <> ''
-                RETURN f.id AS id
-            """, id=fact_id, pid=person_id, uid=user["user_id"], text=text,
-                 status="confirmed" if text or req.action == "confirm" else "rejected").single()
-        if not row:
-            raise HTTPException(status_code=404, detail="Not found")
+            """, id=fact_id, uid=uid, status=status, text=text)
+            new_text = text or before["text"]
+            if status == "confirmed" and not was_confirmed:
+                record_fact_change(s, uid, fact_id, "confirmed", new_text)
+            elif status == "confirmed" and new_text != before["text"]:
+                record_fact_change(s, uid, fact_id, "reworded", new_text)
+            elif status == "retired":
+                record_fact_change(s, uid, fact_id, "retired", new_text)
         return {"status": "updated"}
 
     @app.delete("/people/{person_id}/facts/{fact_id}", tags=["people"])
@@ -242,23 +307,11 @@ def register_people_routes(app, driver, claude):
         with driver.session() as s:
             s.run("""
                 MATCH (f:PersonFact {id: $id, user_id: $uid})-[:ABOUT]->(:Person {id: $pid, user_id: $uid})
+                OPTIONAL MATCH (f)-[:CHANGED]->(c:PersonChange)
+                WITH f, collect(c) AS changes
+                FOREACH (c IN changes | DETACH DELETE c)
                 DETACH DELETE f
             """, id=fact_id, pid=person_id, uid=user["user_id"])
-        return {"status": "deleted"}
-
-    @app.delete("/people/{person_id}/profile", tags=["people"])
-    def clear(person_id: str, user: dict = Depends(get_current_user)):
-        """Delete everything recorded about the relationship. The user's entries stay."""
-        uid = user["user_id"]
-        with driver.session() as s:
-            find(s, uid, person_id)
-            s.run("""
-                MATCH (p:Person {id: $pid, user_id: $uid})
-                OPTIONAL MATCH (f:PersonFact)-[:ABOUT]->(p)
-                WITH p, collect(f) AS facts
-                FOREACH (f IN facts | DETACH DELETE f)
-                REMOVE p.role, p.closeness, p.status, p.added_by_user
-            """, pid=person_id, uid=uid)
         return {"status": "deleted"}
 
     @app.post("/people/{person_id}/suggest", tags=["people"])

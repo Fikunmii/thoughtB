@@ -167,7 +167,15 @@ with TestClient(api.app) as client:
         check("draft rests on the confirmed statement", "Family first, always." in draft.get("statements", []))
         about = call(client, "POST", "/identity/ask", json={"question": "Addy is sad. What do I say?"})
         check("the person's profile is used", any(x.startswith("About Ada") for x in about.get("statements", [])))
+        line = call(client, "GET", f"/people/{ada}")["facts"][0]
+        call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
+        call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
+        told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
+        check("profile changes are in history",
+              any(t.startswith("About Ada:") for t in told) and "About Ada: you have grown distant" in told)
         call(client, "DELETE", f"/people/{ada}/profile")
+        told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
+        check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
         check("profile can be deleted", call(client, "GET", f"/people/{ada}").get("facts", []) == [])
 
         call(client, "PUT", path, json={"action": "retire"})
