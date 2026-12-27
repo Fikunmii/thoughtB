@@ -176,7 +176,8 @@ with TestClient(api.app) as client:
         call(client, "DELETE", f"/people/{ada}/profile")
         told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
         check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
-        check("profile can be deleted", all(x["id"] != ada for x in call(client, "GET", "/people").get("people", [])))
+        cleared = call(client, "GET", f"/people/{ada}")
+        check("profile can be deleted", cleared.get("facts") == [] and cleared["person"]["role"] == "")
 
         call(client, "PUT", path, json={"action": "retire"})
         days = call(client, "GET", "/identity/history").get("days", [])
