@@ -127,6 +127,34 @@ with TestClient(api.app) as client:
     if found:
         path = f"/identity/statements/{found[0]['id']}"
         call(client, "PUT", path, json={"text": "Family first, always."})
+        ada = call(client, "POST", "/people", json={"name": "Ada"}).get("id")
+        addy = call(client, "POST", "/people", json={"name": "Addy"}).get("id")
+        evidence.insert_entry(api.driver, UID, "Ada was upset so I just listened.", "journal")
+
+        class Suggester:
+            def create(self, system, messages, **_):
+                import json
+                content = messages[0]["content"]
+                if "CANDIDATES:" in content:
+                    reply = "[0]"
+                else:
+                    first = json.loads(content.split("ENTRIES:\n")[1])[0]
+                    reply = json.dumps([{"type": "support", "text": "You listen before advising.",
+                                         "evidence": [{"entry_id": first["id"], "quote": "I just listened"}]}])
+                return type("R", (), {"content": [type("B", (), {"text": reply})()]})()
+
+        api.claude.messages = Suggester()
+        check("a line about a person is suggested", call(client, "POST", f"/people/{ada}/suggest").get("added") == 1)
+        facts = call(client, "GET", f"/people/{ada}").get("facts", [])
+        if facts:
+            call(client, "PUT", f"/people/{ada}/facts/{facts[0]['id']}", json={"action": "confirm"})
+        call(client, "POST", f"/people/{addy}/facts", json={"field": "tone", "text": "You tease her."})
+        call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "current"})
+        call(client, "POST", f"/people/{ada}/merge", json={"other_id": addy})
+        profile = call(client, "GET", f"/people/{ada}")
+        check("merged lines move across", len(profile.get("facts", [])) == 2
+              and profile["person"]["aliases"] == ["Addy"])
+
         class Drafter:
             def create(self, messages, **_):
                 import json
@@ -136,7 +164,11 @@ with TestClient(api.app) as client:
 
         api.claude.messages = Drafter()
         draft = call(client, "POST", "/identity/ask", json={"question": "What matters most?"})
-        check("draft rests on the confirmed statement", draft.get("statements") == ["Family first, always."])
+        check("draft rests on the confirmed statement", "Family first, always." in draft.get("statements", []))
+        about = call(client, "POST", "/identity/ask", json={"question": "Addy is sad. What do I say?"})
+        check("the person's profile is used", any(x.startswith("About Ada") for x in about.get("statements", [])))
+        call(client, "DELETE", f"/people/{ada}/profile")
+        check("profile can be deleted", call(client, "GET", f"/people/{ada}").get("facts", []) == [])
 
         call(client, "PUT", path, json={"action": "retire"})
         days = call(client, "GET", "/identity/history").get("days", [])

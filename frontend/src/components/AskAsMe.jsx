@@ -12,7 +12,7 @@ const REASONS = {
 };
 
 /** A draft of what the user might say. It is shown, never saved or sent. */
-export default function AskAsMe({ onNavigate }) {
+export default function AskAsMe({ onNavigate, personId, personName }) {
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState("");
@@ -25,7 +25,7 @@ export default function AskAsMe({ onNavigate }) {
     try {
       const res = await authFetch(`${API}/identity/ask`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, person_id: personId }),
       });
       if (res.status === 402) return setStatus("");
       if (!res.ok) throw new Error();
@@ -42,11 +42,11 @@ export default function AskAsMe({ onNavigate }) {
   return (
     <Card className="mb-8">
       <CardHeader>
-        <CardTitle>What would I say?</CardTitle>
+        <CardTitle>{personName ? `What would I say to ${personName}?` : "What would I say?"}</CardTitle>
         <CardDescription>A draft in your voice, from what you’ve confirmed and written. Only you see it.</CardDescription>
       </CardHeader>
       <Textarea aria-label="Your question" rows={2} maxLength={600} value={question}
-        placeholder="My brother asks whether he should take the job. What would I tell him?"
+        placeholder={personName ? `${personName} has had a hard week.` : "My brother asks whether he should take the job. What would I tell him?"}
         onChange={e => setQuestion(e.target.value)} />
       <Button type="button" variant="outline" className="self-start max-md:min-h-11"
         disabled={busy || !question.trim()} onClick={ask}>

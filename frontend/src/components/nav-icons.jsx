@@ -15,6 +15,7 @@ const ICONS = {
   home: House,
   journal: NotebookPen,
   chat: MessageSquare,
+  people: Users,
   graph: Network,
   influence: GitBranch,
   temporal: History,

@@ -68,6 +68,17 @@ def build_json_export(user_id: str) -> dict:
             """, uid=user_id)
         ]
 
+        relationships = [
+            {"name": r["name"], "role": r["role"], "status": r["status"], "other_names": r["aliases"], "lines": r["lines"]}
+            for r in session.run("""
+                MATCH (p:Person {user_id: $uid})
+                OPTIONAL MATCH (f:PersonFact {user_id: $uid})-[:ABOUT]->(p)
+                WITH p, [x IN collect({about: f.field, text: f.text, status: f.status}) WHERE x.text IS NOT NULL] AS lines
+                WHERE size(lines) > 0 OR p.role IS NOT NULL
+                RETURN p.name AS name, p.role AS role, p.status AS status, p.aliases AS aliases, lines
+            """, uid=user_id)
+        ]
+
         versions = [
             {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
             for r in session.run("""
@@ -119,6 +130,7 @@ def build_json_export(user_id: str) -> dict:
         "entry_versions": versions,
         "identity_statements": identity_statements,
         "identity_history": identity_history,
+        "relationships": relationships,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,

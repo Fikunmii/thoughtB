@@ -24,6 +24,8 @@ Rules:
 - Match the way they write in ENTRIES. Plain and short, under 150 words.
 - Never grant permission, promise or commit to anything on their behalf, and give no medical, legal or money instructions.
 - If someone may be in danger or thinking of self-harm, do not imitate them: say to contact emergency services or someone they trust now.
+- PEOPLE describes relationships in the question. Speak to that person as the user would. If a status is
+  "passed" or "ended", never write as though things are unchanged.
 - If there is not enough to go on, set "enough" to false and leave "answer" empty.
 
 Return only JSON: {"enough": true, "answer": "...", "statements": ["id"], "entries": ["id"]}
@@ -43,12 +45,14 @@ def parse(text: str, statements: dict, entries: dict) -> dict:
 
 class AskRequest(BaseModel):
     question: str
+    person_id: str | None = None
 
 
 def register_ask_routes(app, driver, claude):
     # Imported here so the parsing above can be tested without app settings
     from auth import require_subscription
     from identity import MODEL, list_statements
+    from people import all_people, list_facts, names_in, own_entries_about
 
     @app.post("/identity/ask", tags=["identity"])
     def ask(req: AskRequest, current_user: dict = Depends(require_subscription)):
@@ -59,6 +63,16 @@ def register_ask_routes(app, driver, claude):
         with driver.session() as s:
             statements = {x["id"]: x["text"] for x in list_statements(s, uid)
                           if x["status"] == "confirmed"}
+            everyone = all_people(s, uid)
+            chosen = [p for p in everyone if p["id"] == req.person_id] or names_in(question, everyone)
+            about, their_entries = {}, {}
+            for person in chosen[:3]:
+                about[person["name"]] = {k: person[k] for k in ("role", "closeness", "status") if person[k]}
+                for fact in list_facts(s, uid, person["id"]):
+                    if fact["status"] == "confirmed":
+                        statements[fact["id"]] = f"About {person['name']} ({fact['field']}): {fact['text']}"
+                for e in own_entries_about(s, uid, person, 6):
+                    their_entries[e["id"]] = {"id": e["id"], "excerpt": e["text"][:600]}
         if not statements:
             return {"answer": None, "reason": "confirm_first"}
         try:
@@ -68,7 +82,8 @@ def register_ask_routes(app, driver, claude):
             rows = []
         entries = {r["id"]: {"id": r["id"], "excerpt": r["content"][:600]}
                    for r in rows if r["authorship"] == "self" and readable(r["content"])}
-        material = json.dumps({"STATEMENTS": statements,
+        entries = {**their_entries, **entries}
+        material = json.dumps({"STATEMENTS": statements, "PEOPLE": about,
                                "ENTRIES": {i: e["excerpt"] for i, e in entries.items()}}, ensure_ascii=False)
         try:
             response = claude.messages.create(

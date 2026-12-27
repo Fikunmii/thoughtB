@@ -14,6 +14,7 @@ import { WORKSPACE_TABS, isAdminRole } from "./components/workspace-tabs";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ThoughtBiography = lazy(() => import("./views/ThoughtBiography"));
+const People = lazy(() => import("./views/People"));
 const ThoughtGraph = lazy(() => import("./views/ThoughtGraph"));
 const ContradictionWorkflow = lazy(() => import("./views/ContradictionWorkflow"));
 const ConceptDriftTimeline = lazy(() => import("./views/ConceptDriftTimeline"));
@@ -99,6 +100,7 @@ const NAV = [
   { id: "billing", label: "Upgrade", icon: "upgrade", shortcut: "U", group: "account" },
   { id: "journal", label: "Journal", icon: "journal", shortcut: "J", group: "main" },
   { id: "chat", label: "Chat", icon: "chat", shortcut: "K", group: "main" },
+  { id: "people", label: "People", icon: "people", shortcut: "P", group: "main" },
   { id: "graph", label: "Graph", icon: "graph", shortcut: "G", group: "explore" },
   { id: "influence", label: "Influence Trees", icon: "influence", shortcut: "I", group: "explore" },
   { id: "temporal", label: "Time Travel", icon: "temporal", shortcut: "T", group: "explore" },
@@ -160,6 +162,9 @@ function ViewRouter({ view, user, onNavigate, team, teamOnly, params }) {
 
     case "chat":
       return <ChatPage {...props} />;
+
+    case "people":
+      return <People {...props} />;
 
     case "graph":
       return <ThoughtGraph {...props} />;

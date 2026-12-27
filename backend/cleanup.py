@@ -74,6 +74,11 @@ def remove_entries(driver, uid: str, ids: list) -> int:
                     AND NOT EXISTS { MATCH (s)-[:SUPPORTED_BY]->(:Entry) }
                   OPTIONAL MATCH (s)-[:CHANGED]->(c:StatementChange)
                   DETACH DELETE c, s""", uid=uid)
+        # a suggested line about someone goes with the last entry behind it
+        tx.run("""MATCH (f:PersonFact {user_id: $uid})
+                  WHERE f.status <> 'rejected' AND NOT coalesce(f.corrected, false)
+                    AND NOT EXISTS { MATCH (f)-[:SUPPORTED_BY]->(:Entry) }
+                  DETACH DELETE f""", uid=uid)
         # concepts: drop orphans, recount the rest and clear their now-stale drift assessment
         tx.run("""
             MATCH (c:Concept {user_id: $uid}) WHERE c.label IN $labels
@@ -87,6 +92,7 @@ def remove_entries(driver, uid: str, ids: list) -> int:
         tx.run("""
             MATCH (p {user_id: $uid}) WHERE elementId(p) IN $people AND (p:Person OR p:Source)
               AND NOT EXISTS { MATCH (p)--() }
+              AND p.role IS NULL AND NOT coalesce(p.added_by_user, false)
             DELETE p
         """, uid=uid, people=found["people"])
         return len(found["ids"])

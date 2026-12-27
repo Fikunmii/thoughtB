@@ -1,0 +1,203 @@
+import { useEffect, useState } from "react";
+import { authFetch } from "../auth/authService";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const TOUCH = "max-md:min-h-11";
+const SELECT = "h-9 max-md:h-11 rounded-input border border-input bg-background px-2 text-sm text-foreground";
+const FIELDS = [
+  ["bond", "What they are to you", n => `Who is ${n} to you?`],
+  ["owe", "What you owe them", n => `What do you owe ${n}?`],
+  ["expect", "What you expect from them", n => `What do you expect from ${n}?`],
+  ["around", "Who you are with them", n => `How are you different when you’re with ${n}?`],
+  ["tone", "How you talk to them", n => `How do you talk to ${n}?`],
+  ["support", "How you support them", n => `When ${n} is upset, what do they need from you?`],
+  ["trust", "What you trust them with", n => `What would you trust ${n} with, and what not?`],
+  ["limits", "What you won’t say or do", n => `What would you never say or do to ${n}?`],
+];
+const EMPTY = {
+  review_first: "Review the ones above first.",
+  no_writing: "Write about them in your journal first.",
+  nothing_new: "Nothing new is well supported yet.",
+};
+
+async function send(path, method, body) {
+  const res = await authFetch(`${API}/people/${path}`, {
+    method, headers: { "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (res.status === 402) return null;
+  if (!res.ok) throw new Error();
+  return res.json();
+}
+
+function Line({ fact, base, run, onNavigate }) {
+  const [draft, setDraft] = useState(null);
+  const confirmed = fact.status === "confirmed";
+  const act = (label, onClick, variant = "ghost") => (
+    <Button type="button" variant={variant} size="sm" className={TOUCH} onClick={onClick}>{label}</Button>
+  );
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      {!confirmed && <Badge variant="outline">Unconfirmed</Badge>}
+      {draft === null
+        ? <p className="text-base text-foreground">{fact.text}</p>
+        : <Textarea aria-label="Your wording" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} />}
+      {fact.evidence.map(ev => (
+        <button key={ev.entry_id} type="button" onClick={() => onNavigate?.("journal", { entryId: ev.entry_id })}
+          className="min-h-11 text-left font-editorial italic text-muted-foreground hover:text-foreground">
+          “{ev.quote}”
+        </button>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {draft !== null ? (
+          <>
+            {act("Save", () => run(() => send(`${base}/${fact.id}`, "PUT", { text: draft })).then(ok => ok && setDraft(null)), "outline")}
+            {act("Cancel", () => setDraft(null))}
+          </>
+        ) : (
+          <>
+            {!confirmed && act("Confirm", () => run(() => send(`${base}/${fact.id}`, "PUT", { action: "confirm" })), "outline")}
+            {act("Correct", () => setDraft(fact.text))}
+            {!confirmed && act("Reject", () => run(() => send(`${base}/${fact.id}`, "PUT", { action: "reject" })))}
+            {confirmed && act("Delete", () => run(() => send(`${base}/${fact.id}`, "DELETE")))}
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export default function PersonProfile({ person, people, onChanged, onNavigate }) {
+  const [facts, setFacts] = useState(null);
+  const [form, setForm] = useState({ role: person.role, closeness: person.closeness, status: person.status });
+  const [answer, setAnswer] = useState("");
+  const [field, setField] = useState("");
+  const [other, setOther] = useState("");
+  const [confirming, setConfirming] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    authFetch(`${API}/people/${person.id}`)
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setFacts(data.facts || []))
+      .catch(() => setStatus("Couldn’t load this profile. Try again."));
+  }, [person.id, version]);
+
+  /** Run one change, then reload. Returns true if it worked. */
+  async function run(change, done = "") {
+    setBusy(true);
+    try {
+      const data = await change();
+      if (data === null) return false;
+      setStatus(EMPTY[data.reason] || done);
+      setVersion(v => v + 1);
+      onChanged();
+      return true;
+    } catch {
+      setStatus("That didn’t work. Try again.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const base = `${person.id}/facts`;
+  // One question at a time: the first thing with nothing recorded, unless another is picked
+  const next = FIELDS.find(([key]) => !facts?.some(f => f.field === key));
+  const asking = FIELDS.find(([key]) => key === field) || next || FIELDS[0];
+  const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }));
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle>{person.name}</CardTitle>
+        {person.aliases.length > 0 && <p className="text-sm text-muted-foreground">Also: {person.aliases.join(", ")}</p>}
+      </CardHeader>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">Your role with them
+          <Input className="max-md:h-11" placeholder="Friend, brother, boss…" value={form.role} maxLength={80} onChange={set("role")} /></label>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">Closeness
+          <select className={SELECT} value={form.closeness} onChange={set("closeness")}>
+            <option value="">Not set</option><option value="close">Close</option><option value="friendly">Friendly</option>
+            <option value="formal">Formal</option><option value="strained">Strained</option>
+          </select></label>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">Status
+          <select className={SELECT} value={form.status} onChange={set("status")}>
+            <option value="current">Current</option><option value="distant">Distant</option>
+            <option value="ended">Ended</option><option value="passed">Passed away</option>
+          </select></label>
+      </div>
+      <Button type="button" variant="outline" className={`self-start ${TOUCH}`} disabled={busy}
+        onClick={() => run(() => send(person.id, "PUT", form), "Saved")}>Save</Button>
+
+      <div className="flex flex-col gap-2">
+        <label className="text-base text-foreground" htmlFor="person-answer">{asking[2](person.name)}</label>
+        <Textarea id="person-answer" rows={2} maxLength={300} value={answer} onChange={e => setAnswer(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" className={TOUCH} disabled={busy || !answer.trim()}
+            onClick={() => run(() => send(base, "POST", { field: asking[0], text: answer }), "Added")
+              .then(ok => { if (ok) { setAnswer(""); setField(""); } })}>Add answer</Button>
+          <select aria-label="Choose another question" className={SELECT} value={asking[0]} onChange={e => setField(e.target.value)}>
+            {FIELDS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+          <Button type="button" variant="ghost" className={TOUCH} disabled={busy}
+            onClick={() => { setStatus("Reading your entries…"); run(() => send(`${person.id}/suggest`, "POST")); }}>
+            Suggest from my writing
+          </Button>
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">{status}</p>
+      </div>
+
+      {FIELDS.map(([key, label]) => {
+        const lines = facts?.filter(f => f.field === key) || [];
+        return lines.length > 0 && (
+          <section key={key}>
+            <h2 className="font-sans text-sm font-medium text-muted-foreground">{label}</h2>
+            <ul className="divide-y divide-border">
+              {lines.map(f => <Line key={f.id} fact={f} base={base} run={run} onNavigate={onNavigate} />)}
+            </ul>
+          </section>
+        );
+      })}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+        {people.length > 1 && (
+          <>
+            <select aria-label="Same person under another name" className={SELECT} value={other}
+              onChange={e => { setOther(e.target.value); setConfirming(""); }}>
+              <option value="">Also known as…</option>
+              {people.filter(p => p.id !== person.id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            {other && confirming !== "merge" && (
+              <Button type="button" variant="ghost" className={TOUCH} onClick={() => setConfirming("merge")}>Merge</Button>
+            )}
+            {confirming === "merge" && (
+              <Button type="button" variant="outline" className={TOUCH} disabled={busy}
+                onClick={() => run(() => send(`${person.id}/merge`, "POST", { other_id: other }), "Merged")
+                  .then(() => { setOther(""); setConfirming(""); })}>
+                Yes, merge for good
+              </Button>
+            )}
+          </>
+        )}
+        {confirming === "delete" ? (
+          <Button type="button" variant="destructive" className={TOUCH} disabled={busy}
+            onClick={() => run(() => send(`${person.id}/profile`, "DELETE"), "Profile deleted")
+              .then(() => { setForm({ role: "", closeness: "", status: "current" }); setConfirming(""); })}>
+            Yes, delete this profile
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" className={TOUCH} onClick={() => setConfirming("delete")}>Delete profile</Button>
+        )}
+      </div>
+    </Card>
+  );
+}
