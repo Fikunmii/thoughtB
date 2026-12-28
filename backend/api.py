@@ -62,6 +62,7 @@ from dotenv import load_dotenv
 from identity import register_identity_routes
 from ask_self import register_ask_routes
 from people import register_people_routes
+from later import register_later_routes
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
                       insert_entry, legacy_sources_filter, own_concept, parse_date,
@@ -244,6 +245,7 @@ register_folder_routes(app)
 register_identity_routes(app, driver, claude)
 register_ask_routes(app, driver, claude)
 register_people_routes(app, driver, claude)
+register_later_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes

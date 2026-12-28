@@ -171,6 +171,24 @@ with TestClient(api.app) as client:
              json={"field": "story", "text": "We met at school.", "happened_on": "2019-09"})
         told = call(client, "GET", f"/people/{ada}").get("facts", [])
         check("a dated memory keeps its date", any(f["happened_on"] == "2019-09" for f in told))
+        words = call(client, "POST", f"/people/{ada}/later", json={"text": "PRIVATE-WORDS be kind to yourself"})
+        call(client, "PUT", f"/people/{ada}/later/{words.get('id')}", json={"text": "PRIVATE-WORDS edited"})
+        kept = call(client, "GET", f"/people/{ada}/later").get("messages", [])
+        check("words for later are kept", [m["text"] for m in kept] == ["PRIVATE-WORDS edited"])
+
+        sent_to_ai = []
+
+        class Recorder(Drafter):
+            def create(self, messages, **kwargs):
+                sent_to_ai.append(messages[0]["content"])
+                return super().create(messages=messages, **kwargs)
+
+        previous = api.claude.messages
+        api.claude.messages = Recorder()
+        call(client, "POST", "/identity/ask", json={"question": "What would I say to Ada?"})
+        check("words for later never reach the AI", bool(sent_to_ai) and "PRIVATE-WORDS" not in sent_to_ai[0])
+        api.claude.messages = previous
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
@@ -180,6 +198,7 @@ with TestClient(api.app) as client:
         call(client, "DELETE", f"/people/{ada}/profile")
         told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
         check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
+        check("its words for later are deleted too", call(client, "GET", f"/people/{ada}/later").get("messages") == [])
         cleared = call(client, "GET", f"/people/{ada}")
         check("profile can be deleted", cleared.get("facts") == [] and cleared["person"]["role"] == "")
 

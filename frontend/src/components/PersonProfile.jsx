@@ -23,6 +23,8 @@ const FIELDS = [
   ["friction", "Friction", n => `What do you and ${n} keep clashing over?`],
   ["repair", "How you make up", n => `After a quarrel, how do you and ${n} make up?`],
   ["hope", "What you want it to become", n => `What do you want things with ${n} to be like?`],
+  ["cares", "What matters to them", n => `What has ${n} said they hope for or worry about?`],
+  ["dates", "Important dates", n => `Which dates matter with ${n}, and why?`],
 ];
 const DATED = ["story", "friction", "repair"];
 /** "2024", "2024-03" or "2024-03-15" in plain words. */
@@ -218,7 +220,7 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
           <Button type="button" variant="destructive" className={TOUCH} disabled={busy}
             onClick={() => run(() => send(`${person.id}/profile`, "DELETE"), "Profile deleted")
               .then(() => { setForm({ role: "", closeness: "", status: "current" }); setConfirming(""); })}>
-            Yes, delete this profile
+            Yes, delete profile and saved words
           </Button>
         ) : (
           <Button type="button" variant="ghost" className={TOUCH} onClick={() => setConfirming("delete")}>Delete profile</Button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { authFetch } from "../auth/authService";
 import AskAsMe from "@/components/AskAsMe";
 import PersonProfile from "@/components/PersonProfile";
+import WordsForLater from "@/components/WordsForLater";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +50,7 @@ export default function People({ onNavigate }) {
           </Button>
           <PersonProfile key={open.id} person={open} people={people} onChanged={refresh} onNavigate={onNavigate} />
           <AskAsMe key={`ask-${open.id}`} onNavigate={onNavigate} personId={open.id} personName={open.name} />
+          <WordsForLater key={`later-${open.id}`} personId={open.id} name={open.name} />
         </>
       ) : (
         <>
