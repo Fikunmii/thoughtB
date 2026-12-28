@@ -17,7 +17,7 @@ const C = {
   bg: "var(--background)",
   gold: "var(--primary)",
   goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
-  goldMuted: "color-mix(in srgb, var(--primary) 50%, transparent)",
+  goldMuted: "var(--muted-foreground)",
   text: "var(--foreground)",
   textMuted: "var(--muted-foreground)",
   border: "var(--border)",
@@ -29,7 +29,7 @@ const css = `
   @keyframes chat-blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
   .chat-bubble { animation: chat-fade 0.2s ease; }
   .chat-session:hover { background: color-mix(in srgb, var(--primary) 6%, transparent) !important; }
-  .chat-composer textarea::placeholder { color: color-mix(in srgb, var(--foreground) 30%, transparent); }
+  .chat-composer textarea::placeholder { color: var(--muted-foreground); }
   .chat-cursor { animation: chat-blink 1s step-end infinite; }
   .chat-layout { width:100%; min-width:0; min-height:0; overflow:hidden; }
   .chat-sidebar { min-width:0; }
@@ -319,7 +319,7 @@ export default function ChatPage({ onNavigate }) {
   return (
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
       {/* ── Conversation ─────────────────────────────────────────────────── */}
-      <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <div className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <TopbarTitle isMobile={isMobile} mobileStyle={{ minHeight: 58, padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -496,7 +496,7 @@ export default function ChatPage({ onNavigate }) {
             </div>
           </form>
         )}
-      </main>
+      </div>
       <RenameDialog
         open={!!renameTarget}
         onOpenChange={(open) => {

@@ -8,8 +8,8 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
   bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
+  goldMuted: "var(--muted-foreground)", text: "#e8dcc8",
+  textMuted: "var(--muted-foreground)", border: "rgba(180,140,80,0.18)",
   surface: "rgba(22,20,15,0.98)",
 };
 

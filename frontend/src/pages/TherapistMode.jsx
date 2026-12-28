@@ -6,8 +6,8 @@ import { requestTrialPrompt } from "../components/plans";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.08)", goldMuted: "rgba(200,169,110,0.5)",
-  text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
+  gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.08)", goldMuted: "var(--muted-foreground)",
+  text: "#e8dcc8", textMuted: "var(--muted-foreground)",
   border: "rgba(180,140,80,0.18)", surface: "rgba(22,20,15,0.98)",
   teal: "#6aacb8", tealFaint: "rgba(106,172,184,0.1)",
 };
@@ -177,7 +177,7 @@ function OwnerView({ shares, limit, isPro, subscribed, notice, onCreateShare, on
               title="Copy link">{copied === s.id ? "✓ Copied" : "⎘ Copy"}</button>
             <button
               onClick={() => onRevokeShare(s.id)}
-              style={{ ...smallBtn, color: "rgba(224,112,112,0.7)" }}
+              style={{ ...smallBtn, color: "var(--destructive)" }}
               title="Revoke">Revoke</button>
           </div>
         </div>

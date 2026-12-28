@@ -6,7 +6,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const C = {
   bg: "var(--background)", gold: "var(--primary)", goldMuted: "var(--muted-foreground)",
   goldFaint: "color-mix(in srgb, var(--primary) 6%, transparent)", border: "color-mix(in srgb, var(--primary) 15%, transparent)",
-  text: "var(--foreground)", textMuted: "color-mix(in srgb, var(--foreground) 50%, transparent)",
+  text: "var(--foreground)", textMuted: "var(--muted-foreground)",
 };
 
 const PLANS = [

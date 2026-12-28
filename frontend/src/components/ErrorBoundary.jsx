@@ -6,9 +6,9 @@ const parchment = {
   surface: "rgba(20,18,14,0.95)",
   gold: "#c8a96e",
   goldFaint: "rgba(200,169,110,0.2)",
-  goldMuted: "rgba(200,169,110,0.45)",
+  goldMuted: "var(--muted-foreground)",
   text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
+  textMuted: "var(--muted-foreground)",
   border: "rgba(180,140,80,0.2)",
   error: "rgba(180,60,60,0.15)",
   errorBorder: "rgba(180,60,60,0.35)",
@@ -193,7 +193,7 @@ export function ErrorMessage({ title = "Something went wrong", detail, onRetry }
         {title}
       </div>
       {detail && (
-        <div style={{ color: "rgba(224,112,112,0.75)", fontSize: 13, lineHeight: 1.6, marginBottom: 12 }}>
+        <div style={{ color: "var(--destructive)", fontSize: 13, lineHeight: 1.6, marginBottom: 12 }}>
           {detail}
         </div>
       )}

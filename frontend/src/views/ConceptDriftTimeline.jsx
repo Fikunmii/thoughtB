@@ -8,7 +8,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const C = {
   bg: "var(--background)", gold: "var(--primary)", goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
   goldMuted: "var(--muted-foreground)", text: "var(--foreground)",
-  textMuted: "color-mix(in srgb, var(--foreground) 50%, transparent)", border: "color-mix(in srgb, var(--primary) 18%, transparent)",
+  textMuted: "var(--muted-foreground)", border: "color-mix(in srgb, var(--primary) 18%, transparent)",
   surface: "var(--card)",
   stable: "var(--success)", shifting: "var(--primary)", transforming: "var(--destructive)",
 };

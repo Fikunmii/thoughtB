@@ -14,8 +14,17 @@
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Fonts load without blocking the first paint -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@400;500;600;700&display=swap" /></noscript>
     <title>Thought Biography</title>
+    <meta name="description" content="Thought Biography is a private AI journal that builds your digital self, learning from years of your thinking so it can one day speak, reason and act as you." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://thoughtbiography.site/" />
+    <meta property="og:title" content="Thought Biography" />
+    <meta property="og:description" content="Thought Biography is a private AI journal that builds your digital self, learning from years of your thinking so it can one day speak, reason and act as you." />
+    <meta property="og:image" content="https://thoughtbiography.site/icons/icon-512.png" />
   </head>
   <body>
     <div id="root"></div>

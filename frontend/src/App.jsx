@@ -580,7 +580,7 @@ export default function App() {
 
               <div
                 style={{
-                  color: "rgba(200,169,110,0.35)",
+                  color: "var(--muted-foreground)",
                   fontSize: 10,
                   letterSpacing: "0.1em",
                   marginTop: 2,
@@ -603,7 +603,7 @@ export default function App() {
             style={{
               background: "none",
               border: "none",
-              color: "rgba(200,169,110,0.4)",
+              color: "var(--muted-foreground)",
               fontSize: isMobile ? 20 : 14,
               cursor: "pointer",
               padding: "4px 6px",
@@ -643,7 +643,7 @@ export default function App() {
                   <div
                     style={{
                       padding: "10px 18px 4px",
-                      color: "rgba(200,169,110,0.3)",
+                      color: "var(--muted-foreground)",
                       fontSize: 9,
                       letterSpacing: "0.18em",
                       textTransform: "uppercase",
@@ -692,7 +692,7 @@ export default function App() {
                           : "2px solid transparent",
                         color: active
                           ? "#c8a96e"
-                          : "rgba(200,169,110,0.5)",
+                          : "var(--muted-foreground)",
                         fontSize: sidebarCollapsed ? 15 : 13,
                         cursor: "pointer",
                         fontFamily: "inherit",
@@ -713,7 +713,7 @@ export default function App() {
                               style={{
                                 fontSize: 9,
                                 letterSpacing: "0.1em",
-                                color: "rgba(200,169,110,0.2)",
+                                color: "var(--muted-foreground)",
                                 border: "1px solid rgba(180,140,80,0.15)",
                                 padding: "1px 4px",
                                 borderRadius: 2,
@@ -776,7 +776,7 @@ export default function App() {
 
                       <div
                         style={{
-                          color: "rgba(200,169,110,0.4)",
+                          color: "var(--muted-foreground)",
                           fontSize: 9,
                           letterSpacing: "0.1em",
                           textTransform: "uppercase",
@@ -808,7 +808,7 @@ export default function App() {
 
                 <span
                   style={{
-                    color: "rgba(200,169,110,0.4)",
+                    color: "var(--muted-foreground)",
                     fontSize: 10,
                   }}
                 >
@@ -1048,7 +1048,7 @@ export default function App() {
                     color:
                       view === n.id
                         ? "#c8a96e"
-                        : "rgba(200,169,110,0.3)",
+                        : "var(--muted-foreground)",
                     fontSize: 12,
                     cursor: "pointer",
                     fontFamily: "inherit",
@@ -1124,7 +1124,7 @@ export default function App() {
 
         {/* View content */}
 
-        <div
+        <main
           style={{
             flex: 1,
             overflow: "auto",
@@ -1219,7 +1219,7 @@ export default function App() {
               </TopbarSlotContext.Provider>
             </Suspense>
           </ErrorBoundary>
-        </div>
+        </main>
       </div>
 
       </SplitPane>

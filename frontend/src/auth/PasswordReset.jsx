@@ -34,7 +34,7 @@ export default function PasswordReset({ token, onBack }) {
   }
 
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "var(--background)", color: "var(--foreground)" }}>
+    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "var(--background)", color: "var(--foreground)" }}>
       <form onSubmit={submit} style={{ width: "100%", maxWidth: 360, display: "grid", gap: 12 }}>
         <h1 className="font-editorial text-xl italic leading-snug">{token ? "Choose a new password" : "Reset your password"}</h1>
         {done ? (
@@ -52,6 +52,6 @@ export default function PasswordReset({ token, onBack }) {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="button" variant="ghost" className="h-11" onClick={onBack}>Back to sign in</Button>
       </form>
-    </div>
+    </main>
   );
 }
