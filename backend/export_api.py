@@ -88,6 +88,14 @@ def build_json_export(user_id: str) -> dict:
             """, uid=user_id)
         ]
 
+        words_for_later = [
+            {"to": r["name"], "text": r["text"], "updated_at": r["updated_at"]}
+            for r in session.run("""
+                MATCH (m:LaterMessage {user_id: $uid})-[:FOR]->(p:Person {user_id: $uid})
+                RETURN p.name AS name, m.text AS text, toString(m.updated_at) AS updated_at ORDER BY m.created_at
+            """, uid=user_id)
+        ]
+
         versions = [
             {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
             for r in session.run("""
@@ -141,6 +149,7 @@ def build_json_export(user_id: str) -> dict:
         "identity_history": identity_history,
         "relationships": relationships,
         "relationship_history": relationship_history,
+        "words_for_later": words_for_later,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,

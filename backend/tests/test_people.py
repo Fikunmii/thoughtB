@@ -33,3 +33,17 @@ def test_partial_dates_are_accepted(value):
 def test_bad_or_future_dates_are_refused(value):
     with pytest.raises(ValueError):
         clean_when(value)
+
+
+def test_words_for_later_routes_exist():
+    from fastapi import FastAPI
+
+    from later import register_later_routes
+
+    app = FastAPI()
+    register_later_routes(app, None)
+    found = {(method, route.path) for route in app.routes for method in getattr(route, "methods", [])}
+    base = "/people/{person_id}/later"
+    for method, path in (("GET", base), ("POST", base), ("PUT", base + "/{message_id}"),
+                         ("DELETE", base + "/{message_id}")):
+        assert (method, path) in found
