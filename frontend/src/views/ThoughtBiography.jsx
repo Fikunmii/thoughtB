@@ -18,6 +18,7 @@ import {
 import EntryRow from "./journal/EntryRow";
 import EntryDetails from "@/components/EntryDetails";
 import EntryText from "@/components/EntryText";
+import PeopleLinks from "@/components/PeopleLinks";
 import TopbarTitle from "@/components/TopbarTitle";
 import RenameDialog from "@/components/RenameDialog";
 import { C, fmtDate, groupJournalEntries } from "./journal/shared";
@@ -390,7 +391,7 @@ async function patchEntry(id, body) {
   }
 }
 
-export default function ThoughtBiography({ params }) {
+export default function ThoughtBiography({ params, onNavigate }) {
   injectStyles();
   const voiceRef = useRef(null);
   const [editingId, setEditingId] = useState(null);
@@ -1321,6 +1322,7 @@ export default function ThoughtBiography({ params }) {
           <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
             <EntryDetails key={openedEntry.id} entry={openedEntry}
               onSaved={next => { setOpenedEntry(next); patchLocalEntry(next.id, next); }} />
+            <PeopleLinks key={`people-${openedEntry.id}`} entryId={openedEntry.id} onNavigate={onNavigate} />
             <EntryText key={`text-${openedEntry.id}`} entry={openedEntry}
               editing={editingId === openedEntry.id}
               onClose={() => setEditingId(null)}

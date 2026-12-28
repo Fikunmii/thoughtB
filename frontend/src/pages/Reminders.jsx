@@ -4,6 +4,7 @@ import { Spinner, EmptyState } from "../components/ErrorBoundary";
 import { useIsMobile } from "../hooks/useIsMobile";
 import DataState from "../components/DataState";
 
+import DateReminders from "@/components/DateReminders";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -168,6 +169,8 @@ export default function Reminders({ onNavigate }) {
             </div>
           </div>
         )}
+
+        <DateReminders />
 
         {/* Prompts header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>

@@ -5,6 +5,7 @@ import { DashboardSkeleton, EmptyState, ErrorMessage } from "../components/Error
 import { useIsMobile } from "../hooks/useIsMobile";
 import IdentityReview from "@/components/IdentityReview";
 import AskAsMe from "@/components/AskAsMe";
+import DateReminders from "@/components/DateReminders";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -241,6 +242,7 @@ export default function Dashboard({ onNavigate, user }) {
         <StatCard label="Influences"     value={d.stats.influences}   sub="people & sources"    icon="→" delay={180} />
       </div>
 
+      <DateReminders soonOnly />
       <IdentityReview onNavigate={onNavigate} />
       <AskAsMe onNavigate={onNavigate} />
 

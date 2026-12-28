@@ -223,7 +223,7 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
           <Button type="button" variant="destructive" className={TOUCH} disabled={busy}
             onClick={() => run(() => send(`${person.id}/profile`, "DELETE"), "Profile deleted")
               .then(() => { setForm({ role: "", closeness: "", status: "current" }); setConfirming(""); })}>
-            Yes, delete profile and saved words
+            Yes, delete profile, saved words and dates
           </Button>
         ) : (
           <Button type="button" variant="ghost" className={TOUCH} onClick={() => setConfirming("delete")}>Delete profile</Button>
