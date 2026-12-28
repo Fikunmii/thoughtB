@@ -195,6 +195,20 @@ with TestClient(api.app) as client:
             notes = people.relationship_notes(s, UID, "Tell me about Addy")
         check("chat is told about the person", "She taught you patience." in notes and "PRIVATE-WORDS" not in notes)
 
+        import dates
+        import mailer
+        today = dates.today_utc().isoformat()
+        call(client, "POST", "/dates", json={"title": "Ada’s birthday", "date": today, "email": True, "person_id": ada})
+        listed = call(client, "GET", "/dates").get("dates", [])
+        check("a date is listed as due today", [(d["days"], d["person"]) for d in listed] == [(0, "Ada")])
+        mails = []
+        mailer.send_email = lambda to, subject, text: mails.append(text) or True
+        dates.send_due(api.driver)
+        dates.send_due(api.driver)
+        check("the reminder email is sent once", len(mails) == 1 and "birthday" in mails[0])
+        call(client, "GET", "/people-mentioned", params={"concept": "Freedom"})
+        call(client, "GET", "/people-mentioned", params={"entry": entry})
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
@@ -205,6 +219,7 @@ with TestClient(api.app) as client:
         told = [c["text"] for d in call(client, "GET", "/identity/history").get("days", []) for c in d["changes"]]
         check("a deleted profile leaves history", not any(t.startswith("About Ada:") for t in told))
         check("its words for later are deleted too", call(client, "GET", f"/people/{ada}/later").get("messages") == [])
+        check("and its dates", call(client, "GET", "/dates").get("dates") == [])
         cleared = call(client, "GET", f"/people/{ada}")
         check("profile can be deleted", cleared.get("facts") == [] and cleared["person"]["role"] == "")
 

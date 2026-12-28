@@ -96,6 +96,15 @@ def build_json_export(user_id: str) -> dict:
             """, uid=user_id)
         ]
 
+        date_reminders = [
+            {k: neo4j_val(v) for k, v in dict(r["d"]).items()} | {"person": r["person"]}
+            for r in session.run("""
+                MATCH (d:DateReminder {user_id: $uid})
+                OPTIONAL MATCH (d)-[:FOR_PERSON]->(p:Person {user_id: $uid})
+                RETURN d, p.name AS person ORDER BY d.date
+            """, uid=user_id)
+        ]
+
         versions = [
             {k: neo4j_val(v) for k, v in dict(r["v"]).items()} | {"entry_id": r["entry_id"]}
             for r in session.run("""
@@ -150,6 +159,7 @@ def build_json_export(user_id: str) -> dict:
         "relationships": relationships,
         "relationship_history": relationship_history,
         "words_for_later": words_for_later,
+        "date_reminders": date_reminders,
         "concepts": concepts,
         "relationships": relationships,
         "influences": influences,

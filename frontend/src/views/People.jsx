@@ -3,15 +3,16 @@ import { authFetch } from "../auth/authService";
 import AskAsMe from "@/components/AskAsMe";
 import PersonProfile from "@/components/PersonProfile";
 import WordsForLater from "@/components/WordsForLater";
+import DateReminders from "@/components/DateReminders";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-export default function People({ onNavigate }) {
+export default function People({ onNavigate, params }) {
   const [people, setPeople] = useState(null);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(params?.personId || null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -51,6 +52,7 @@ export default function People({ onNavigate }) {
           <PersonProfile key={open.id} person={open} people={people} onChanged={refresh} onNavigate={onNavigate} />
           <AskAsMe key={`ask-${open.id}`} onNavigate={onNavigate} personId={open.id} personName={open.name} />
           <WordsForLater key={`later-${open.id}`} personId={open.id} name={open.name} />
+          <DateReminders key={`dates-${open.id}`} personId={open.id} />
         </>
       ) : (
         <>

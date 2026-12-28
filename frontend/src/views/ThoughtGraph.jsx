@@ -13,6 +13,7 @@ import { drag } from "d3-drag";
 import { authFetch } from "../auth/authService";
 import { GraphSkeleton, ErrorMessage } from "../components/ErrorBoundary";
 
+import PeopleLinks from "@/components/PeopleLinks";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -175,6 +176,8 @@ function ConceptPanel({ concept, onClose, onNavigate }) {
               })}
             </div>
           )}
+
+          <PeopleLinks key={concept.label} concept={concept.label} onNavigate={onNavigate} />
 
           {/* Influences */}
           {detail.entries?.length > 0 && (

@@ -91,6 +91,7 @@ def all_people(session, uid: str) -> list:
              sum(CASE WHEN f.status = 'unreviewed' THEN 1 ELSE 0 END) AS waiting
         WHERE mentions > 0 OR confirmed > 0 OR waiting > 0 OR p.role IS NOT NULL OR p.added_by_user = true
               OR EXISTS { MATCH (:LaterMessage)-[:FOR]->(p) }
+              OR EXISTS { MATCH (:DateReminder)-[:FOR_PERSON]->(p) }
         RETURN p.id AS id, coalesce(p.name, p.email) AS name, coalesce(p.aliases, []) AS aliases,
                coalesce(p.role, '') AS role, coalesce(p.closeness, '') AS closeness,
                coalesce(p.status, 'current') AS status, mentions, confirmed, waiting
@@ -284,6 +285,7 @@ def register_people_routes(app, driver, claude):
                            "ON CREATE SET n = properties(r) DELETE r", **ids)
                 tx.run(match + "MATCH (f:PersonFact)-[r:ABOUT]->(g) CREATE (f)-[:ABOUT]->(k) DELETE r", **ids)
                 tx.run(match + "MATCH (m:LaterMessage)-[r:FOR]->(g) CREATE (m)-[:FOR]->(k) DELETE r", **ids)
+                tx.run(match + "MATCH (d:DateReminder)-[r:FOR_PERSON]->(g) CREATE (d)-[:FOR_PERSON]->(k) DELETE r", **ids)
                 tx.run(match + """
                     SET k.aliases = [x IN coalesce(k.aliases, []) + coalesce(g.aliases, []) + [g.name]
                                      WHERE x IS NOT NULL AND x <> k.name]
@@ -380,6 +382,10 @@ def register_people_routes(app, driver, claude):
             s.run("""
                 MATCH (m:LaterMessage {user_id: $uid})-[:FOR]->(:Person {id: $pid, user_id: $uid})
                 DETACH DELETE m
+            """, pid=person_id, uid=uid)
+            s.run("""
+                MATCH (d:DateReminder {user_id: $uid})-[:FOR_PERSON]->(:Person {id: $pid, user_id: $uid})
+                DETACH DELETE d
             """, pid=person_id, uid=uid)
         return {"status": "deleted"}
 

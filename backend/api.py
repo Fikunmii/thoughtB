@@ -63,6 +63,7 @@ from identity import register_identity_routes
 from ask_self import register_ask_routes
 from people import register_people_routes
 from later import register_later_routes
+from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
                       insert_entry, legacy_sources_filter, own_concept, parse_date,
@@ -154,6 +155,7 @@ async def lifespan(app: FastAPI):
         try:
             start_retry_scheduler(driver)
             start_index_scheduler(driver)
+            start_date_scheduler(driver)
         except Exception as exc:
             print(f"⚠ retry scheduler not started: {exc}")
         if _start_digest_scheduler is not None:
@@ -246,6 +248,7 @@ register_identity_routes(app, driver, claude)
 register_ask_routes(app, driver, claude)
 register_people_routes(app, driver, claude)
 register_later_routes(app, driver)
+register_date_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes
