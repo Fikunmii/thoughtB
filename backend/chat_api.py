@@ -33,6 +33,7 @@ from itertools import zip_longest
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from people import relationship_notes
 from embeddings import similar_entries
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -184,7 +185,8 @@ Rules:
 2. Cite inline as [Entry · YYYY-MM-DD] using each excerpt's date.
 3. If the excerpts don't contain the answer, say so plainly and suggest what the user could journal about — do not answer from general knowledge as if it were their life.
 4. You may notice patterns, drift, and tensions across excerpts — name them. Be warm but direct.
-5. Keep answers focused: 2-6 paragraphs unless the user asks for depth."""
+5. Keep answers focused: 2-6 paragraphs unless the user asks for depth.
+6. Notes about people are lines the user confirmed. Use them as fact about the user's side only, say they come from the user's notes, and never guess the other person's feelings or motives. A dated line describes that time. If a status is "passed" or "ended", never write as though things are unchanged."""
 
 
 def _build_context_block(ctx: dict) -> str:
@@ -412,6 +414,15 @@ def register_chat_routes(app):
 
         history = _get_history(sid)
         ctx = retrieve_context(uid, question)
+        # A follow-up may say "she", so look for names in the last few things the user said too
+        said = " ".join([h["content"] for h in history if h["role"] == "user"][-2:] + [question])
+        try:
+            with driver.session() as s:
+                notes = relationship_notes(s, uid, said)
+        except Exception as exc:   # chat still answers from entries
+            log.warning("relationship notes unavailable: %s", exc)
+            notes = ""
+        about = f"\n\nNotes about people the user mentioned:\n{notes}" if notes else ""
         _save_message(sid, "user", question)
 
         def generate():
@@ -420,7 +431,7 @@ def register_chat_routes(app):
                 with claude.messages.stream(
                     model=CHAT_MODEL,
                     max_tokens=1024,
-                    system=f"{SYSTEM_PROMPT}\n\nJournal excerpts for grounding:\n{_build_context_block(ctx)}",
+                    system=f"{SYSTEM_PROMPT}\n\nJournal excerpts for grounding:\n{_build_context_block(ctx)}{about}",
                     messages=[{"role": h["role"], "content": h["content"]} for h in history]
                     + [{"role": "user", "content": question}],
                 ) as stream:

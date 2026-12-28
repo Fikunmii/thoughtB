@@ -189,6 +189,12 @@ with TestClient(api.app) as client:
         check("words for later never reach the AI", bool(sent_to_ai) and "PRIVATE-WORDS" not in sent_to_ai[0])
         api.claude.messages = previous
 
+        call(client, "POST", f"/people/{ada}/facts", json={"field": "shaped", "text": "She taught you patience."})
+        import people
+        with api.driver.session() as s:
+            notes = people.relationship_notes(s, UID, "Tell me about Addy")
+        check("chat is told about the person", "She taught you patience." in notes and "PRIVATE-WORDS" not in notes)
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
