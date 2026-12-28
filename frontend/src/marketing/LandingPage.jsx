@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SiteFooter from "./SiteFooter";
 
 // ── Fonts injected via Google Fonts ──────────────────────────────────────────
 const FONTS = `
@@ -28,7 +29,7 @@ const T = {
 // ── Global styles ─────────────────────────────────────────────────────────────
 const GLOBAL_CSS = `
   ${FONTS}
-  .lp-root, .lp-root *, .lp-root *::before, .lp-root *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  @layer base { .lp-root, .lp-root *, .lp-root *::before, .lp-root *::after { box-sizing: border-box; margin: 0; padding: 0; } }
   html { scroll-behavior: smooth; }
   .lp-root { background: ${T.bg}; color: ${T.cream}; font-family: ${T.body}; }
 
@@ -1098,28 +1099,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
 
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────────────────── */}
-      <footer style={{
-        padding: "20px clamp(20px, 6vw, 48px)",
-        borderTop: `1px solid ${T.border}`,
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-      }}>
-        <div style={{ color: T.gold, fontFamily: T.serif, fontStyle: "italic", fontSize: 16 }}>
-          Thought Biography
-        </div>
-        <div style={{ display: "flex", gap: 28 }}>
-          {["Privacy", "Terms", "Contact"].map(l => (
-            <button key={l} className="lp-nav-link" style={{
-              background: "none", border: "none",
-              color: T.creamMuted, fontSize: 13,
-              cursor: "pointer", fontFamily: T.body,
-            }}>{l}</button>
-          ))}
-        </div>
-        <div style={{ color: T.creamMuted, fontSize: 12 }}>
-          © {new Date().getFullYear()} Thought Biography
-        </div>
-      </footer>
+      <SiteFooter onNavigate={section} onSignIn={onSignIn} onGetStarted={() => onGetStarted()} />
     </div>
   );
 }
