@@ -167,6 +167,10 @@ with TestClient(api.app) as client:
         check("draft rests on the confirmed statement", "Family first, always." in draft.get("statements", []))
         about = call(client, "POST", "/identity/ask", json={"question": "Addy is sad. What do I say?"})
         check("the person's profile is used", any(x.startswith("About Ada") for x in about.get("statements", [])))
+        call(client, "POST", f"/people/{ada}/facts",
+             json={"field": "story", "text": "We met at school.", "happened_on": "2019-09"})
+        told = call(client, "GET", f"/people/{ada}").get("facts", [])
+        check("a dated memory keeps its date", any(f["happened_on"] == "2019-09" for f in told))
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})

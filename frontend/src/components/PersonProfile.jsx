@@ -19,7 +19,20 @@ const FIELDS = [
   ["support", "How you support them", n => `When ${n} is upset, what do they need from you?`],
   ["trust", "What you trust them with", n => `What would you trust ${n} with, and what not?`],
   ["limits", "What you won’t say or do", n => `What would you never say or do to ${n}?`],
+  ["story", "Your story together", n => `What moment with ${n} do you still think about?`],
+  ["friction", "Friction", n => `What do you and ${n} keep clashing over?`],
+  ["repair", "How you make up", n => `After a quarrel, how do you and ${n} make up?`],
+  ["hope", "What you want it to become", n => `What do you want things with ${n} to be like?`],
 ];
+const DATED = ["story", "friction", "repair"];
+/** "2024", "2024-03" or "2024-03-15" in plain words. */
+const whenLabel = value => value.length === 4 ? value : new Date(`${value.length === 7 ? `${value}-01` : value}T12:00:00`)
+  .toLocaleDateString(undefined, value.length === 7 ? { year: "numeric", month: "long" } : { dateStyle: "medium" });
+const WhenInput = ({ value, onChange }) => (
+  <label className="flex flex-col gap-1 text-sm text-muted-foreground">When? (optional)
+    <Input type="month" placeholder="2024-03" className="max-md:h-11" value={value.slice(0, 7)} onChange={e => onChange(e.target.value)} />
+  </label>
+);
 const EMPTY = {
   review_first: "Review the ones above first.",
   no_writing: "Write about them in your journal first.",
@@ -39,6 +52,8 @@ async function send(path, method, body) {
 function Line({ fact, base, run, onNavigate }) {
   const [draft, setDraft] = useState(null);
   const [retiring, setRetiring] = useState(false);
+  const [when, setWhen] = useState(fact.happened_on || "");
+  const dated = DATED.includes(fact.field);
   const confirmed = fact.status === "confirmed";
   const act = (label, onClick, variant = "ghost") => (
     <Button type="button" variant={variant} size="sm" className={TOUCH} onClick={onClick}>{label}</Button>
@@ -46,6 +61,8 @@ function Line({ fact, base, run, onNavigate }) {
   return (
     <li className="flex flex-col gap-2 py-3">
       {!confirmed && <Badge variant="outline">Unconfirmed</Badge>}
+      {fact.happened_on && draft === null && <p className="text-xs text-muted-foreground">{whenLabel(fact.happened_on)}</p>}
+      {dated && draft !== null && <WhenInput value={when} onChange={setWhen} />}
       {draft === null
         ? <p className={fact.corrected ? "font-editorial text-lg leading-relaxed text-foreground" : "text-base text-foreground"}>{fact.text}</p>
         : <Textarea aria-label="Your wording" className="font-editorial" value={draft} maxLength={300} onChange={e => setDraft(e.target.value)} />}
@@ -55,7 +72,7 @@ function Line({ fact, base, run, onNavigate }) {
       <div className="flex flex-wrap gap-2">
         {draft !== null ? (
           <>
-            {act("Save", () => run(() => send(`${base}/${fact.id}`, "PUT", { text: draft })).then(ok => ok && setDraft(null)), "outline")}
+            {act("Save", () => run(() => send(`${base}/${fact.id}`, "PUT", { text: draft, ...(dated ? { happened_on: when } : {}) })).then(ok => ok && setDraft(null)), "outline")}
             {act("Cancel", () => setDraft(null))}
           </>
         ) : retiring ? (
@@ -83,6 +100,7 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
   const [form, setForm] = useState({ role: person.role, closeness: person.closeness, status: person.status });
   const [answer, setAnswer] = useState("");
   const [field, setField] = useState("");
+  const [when, setWhen] = useState("");
   const [other, setOther] = useState("");
   const [confirming, setConfirming] = useState("");
   const [status, setStatus] = useState("");
@@ -147,10 +165,11 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
       <div className="flex flex-col gap-2">
         <label className="text-base text-foreground" htmlFor="person-answer">{asking[2](person.name)}</label>
         <Textarea id="person-answer" className="font-editorial" rows={2} maxLength={300} value={answer} onChange={e => setAnswer(e.target.value)} />
+        {DATED.includes(asking[0]) && <WhenInput value={when} onChange={setWhen} />}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" className={TOUCH} disabled={busy || !answer.trim()}
-            onClick={() => run(() => send(base, "POST", { field: asking[0], text: answer }), "Added")
-              .then(ok => { if (ok) { setAnswer(""); setField(""); } })}>Add answer</Button>
+            onClick={() => run(() => send(base, "POST", { field: asking[0], text: answer, happened_on: DATED.includes(asking[0]) ? when : "" }), "Added")
+              .then(ok => { if (ok) { setAnswer(""); setField(""); setWhen(""); } })}>Add answer</Button>
           <select aria-label="Choose another question" className={SELECT} value={asking[0]} onChange={e => setField(e.target.value)}>
             {FIELDS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
@@ -163,7 +182,8 @@ export default function PersonProfile({ person, people, onChanged, onNavigate })
       </div>
 
       {FIELDS.map(([key, label]) => {
-        const lines = facts?.filter(f => f.field === key) || [];
+        const lines = (facts?.filter(f => f.field === key) || [])
+          .sort((a, b) => (b.happened_on || "").localeCompare(a.happened_on || ""));
         return lines.length > 0 && (
           <section key={key}>
             <h2 className="font-sans text-sm font-medium text-muted-foreground">{label}</h2>
