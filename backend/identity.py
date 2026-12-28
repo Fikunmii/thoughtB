@@ -13,7 +13,6 @@ import uuid
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from auth import get_current_user, require_subscription
 from readable import readable
 
 log = logging.getLogger("identity")
@@ -160,6 +159,8 @@ class ReviewRequest(BaseModel):
 
 
 def register_identity_routes(app, driver, claude):
+    # Imported here so the logic above can be tested without app settings
+    from auth import get_current_user, require_subscription
 
     @app.get("/identity/statements", tags=["identity"])
     def statements(current_user: dict = Depends(get_current_user)):

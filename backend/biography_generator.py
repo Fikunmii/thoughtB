@@ -4,6 +4,8 @@ Works with any amount of data: 5 entries minimum, no LifeContext or core concept
 """
 
 from ai_model import CLAUDE_MODEL
+from biography_about import prompts as about_prompts, write as write_about
+from boundaries import RULE
 import os
 import asyncio
 from typing import AsyncGenerator, Dict, Any
@@ -57,11 +59,11 @@ def _pick_top_concepts(nodes: list, limit: int = 6) -> list:
     return sorted(concepts, key=lambda n: n.get("frequency", 0), reverse=True)[:limit]
 
 
-async def _stream_section(prompt: str, max_tokens: int = 700) -> AsyncGenerator[str, None]:
+async def _stream_section(prompt: str, max_tokens: int = 700, rules: str = "") -> AsyncGenerator[str, None]:
     with claude.messages.stream(
         model=CLAUDE_MODEL,
         max_tokens=max_tokens,
-        system=WRITER_SYSTEM,
+        system=WRITER_SYSTEM + rules,
         messages=[{"role": "user", "content": prompt}]
     ) as stream:
         for text in stream.text_stream:
@@ -89,6 +91,9 @@ async def generate_biography(graph_data: dict) -> AsyncGenerator[Dict[str, Any],
     mid = len(entries) // 2
     spread = entries[:3] + entries[max(0, mid-1):mid+2] + entries[-3:]
     spread = list({e.get("created_at"): e for e in spread}.values())  # deduplicate
+
+    about = graph_data.get("about") or {"statements": [], "people": [], "limits": []}
+    rules = (RULE + "\nBOUNDARIES:\n" + "\n".join(f"- {line}" for line in about["limits"])) if about["limits"] else ""
 
     # ── PASS 1: Opening ──────────────────────────────────────────────────────
     concept_labels   = [n["id"] for n in top_concepts]
@@ -126,7 +131,7 @@ Just begin. Make the first sentence earn its place.
 
     yield {"section": "opening", "text": "", "status": "generating"}
     opening_text = ""
-    async for text in _stream_section(opening_prompt, max_tokens=750):
+    async for text in _stream_section(opening_prompt, max_tokens=750, rules=rules):
         opening_text += text
         yield {"section": "opening", "text": text, "status": "streaming"}
     sections["opening"] = opening_text
@@ -159,7 +164,7 @@ Must:
 
         yield {"section": f"era_{era}", "text": "", "status": "generating"}
         era_text = ""
-        async for text in _stream_section(era_prompt, max_tokens=550):
+        async for text in _stream_section(era_prompt, max_tokens=550, rules=rules):
             era_text += text
             yield {"section": f"era_{era}", "text": text, "status": "streaming"}
         sections[f"era_{era}"] = era_text
@@ -203,7 +208,7 @@ Must:
 
         yield {"section": f"concept_{label}", "text": "", "status": "generating"}
         concept_text = ""
-        async for text in _stream_section(concept_prompt, max_tokens=500):
+        async for text in _stream_section(concept_prompt, max_tokens=500, rules=rules):
             concept_text += text
             yield {"section": f"concept_{label}", "text": text, "status": "streaming"}
         sections[f"concept_{label}"] = concept_text
@@ -248,7 +253,7 @@ Must:
 
         yield {"section": key, "text": "", "status": "generating"}
         contra_text = ""
-        async for text in _stream_section(contra_prompt, max_tokens=450):
+        async for text in _stream_section(contra_prompt, max_tokens=450, rules=rules):
             contra_text += text
             yield {"section": key, "text": text, "status": "streaming"}
         sections[key] = contra_text
@@ -281,11 +286,19 @@ Must:
 
         yield {"section": "influences", "text": "", "status": "generating"}
         influence_text = ""
-        async for text in _stream_section(influence_prompt, max_tokens=450):
+        async for text in _stream_section(influence_prompt, max_tokens=450, rules=rules):
             influence_text += text
             yield {"section": "influences", "text": text, "status": "streaming"}
         sections["influences"] = influence_text
         yield {"section": "influences", "text": "", "status": "complete"}
+
+    # ── Confirmed statements and chosen people ───────────────────────────────
+    for name, heading, request in about_prompts(about):
+        yield {"section": name, "text": "", "status": "generating"}
+        text = write_about(claude, CLAUDE_MODEL, WRITER_SYSTEM, request, about["limits"])
+        sections[name] = f"## {heading}\n\n{text}"
+        yield {"section": name, "text": text, "status": "streaming"}
+        yield {"section": name, "text": "", "status": "complete"}
 
     # ── PASS 6: Closing ───────────────────────────────────────────────────────
     recent = sorted(entries, key=lambda e: e.get("created_at") or "", reverse=True)[:5]
@@ -317,7 +330,7 @@ This is the last thing they will read. Make it land.
 
     yield {"section": "closing", "text": "", "status": "generating"}
     closing_text = ""
-    async for text in _stream_section(closing_prompt, max_tokens=550):
+    async for text in _stream_section(closing_prompt, max_tokens=550, rules=rules):
         closing_text += text
         yield {"section": "closing", "text": text, "status": "streaming"}
     sections["closing"] = closing_text
@@ -347,7 +360,7 @@ Return only the revised opening. Nothing else.
 
     yield {"section": "opening_revised", "text": "", "status": "generating"}
     revised_opening = ""
-    async for text in _stream_section(synthesis_prompt, max_tokens=750):
+    async for text in _stream_section(synthesis_prompt, max_tokens=750, rules=rules):
         revised_opening += text
         yield {"section": "opening_revised", "text": text, "status": "streaming"}
     sections["opening"] = revised_opening
@@ -384,6 +397,11 @@ def assemble_document(sections: dict) -> str:
 
     if sections.get("opening"):
         parts.append(sections["opening"])
+
+    for key in ("about", "relationships"):
+        if sections.get(key):
+            parts.append("\n---\n")
+            parts.append(sections[key])
 
     era_keys = sorted([k for k in sections if k.startswith("era_")])
     if era_keys:

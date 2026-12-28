@@ -3,6 +3,7 @@ import { authFetch, AuthStorage } from "../auth/authService";
 import { useIsMobile } from "../hooks/useIsMobile";
 
 import IdentityHistory from "@/components/IdentityHistory";
+import BiographyPeople from "@/components/BiographyPeople";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -86,10 +87,11 @@ function SectionStatus({ label, status }) {
 }
 
 function GeneratePanel({ onGenerate, generating, sectionStatuses, status, readiness }) {
+  const [chosen, setChosen] = useState([]);
   const [style, setStyle] = useState("literary");
 
   function submit() {
-    onGenerate({ style });
+    onGenerate({ style, people: chosen });
   }
 
   const hasEnough = !readiness || readiness.ready;
@@ -143,6 +145,7 @@ function GeneratePanel({ onGenerate, generating, sectionStatuses, status, readin
         <div style={{ marginBottom: 10, color: C.textMuted, fontSize: 12, fontStyle: "italic" }}>{status}</div>
       )}
 
+      <BiographyPeople chosen={chosen} onChange={setChosen} />
       <button
         className="bd-btn"
         onClick={submit}
@@ -303,6 +306,7 @@ export default function BiographyDocument({ user }) {
     try {
       let token = AuthStorage.getAccess() || "";
       const qs = new URLSearchParams({ style: params.style || "literary" });
+      if (params.people?.length) qs.set("people", params.people.join(","));
       let res = await fetch(`${API}/biography/stream?${qs}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
