@@ -8,6 +8,7 @@ Registers:
 from ai_model import CLAUDE_MODEL
 from neo4j import GraphDatabase
 from mailer import send_email
+from evidence import own_concept
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
 from neo4j import GraphDatabase
@@ -353,7 +354,7 @@ def view_shared_graph(share_token: str):
 
         core_concepts = [dict(r) for r in session.run("""
             MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid})
-            WHERE c.is_core = true OR c.frequency >= 3
+            WHERE (c.is_core = true OR c.frequency >= 3) AND """ + own_concept("c") + """
             RETURN c.label AS label, coalesce(c.frequency, 0) AS frequency,
                    c.stability_score AS stability
             ORDER BY c.frequency DESC LIMIT 20
@@ -362,6 +363,7 @@ def view_shared_graph(share_token: str):
         contradictions = [dict(r) for r in session.run("""
             MATCH (c1:Concept)-[r:CONTRADICTS]->(c2:Concept)
             WHERE r.user_id = $uid AND coalesce(r.resolved, false) = false AND c1.label <> c2.label AND coalesce(r.status,'unreviewed') <> 'rejected'
+              AND """ + own_concept("c1") + " AND " + own_concept("c2") + """
             RETURN c1.label AS c1, c2.label AS c2, coalesce(r.tension_score, 0.0) AS tension_score
             ORDER BY r.tension_score DESC LIMIT 5
         """, uid=uid)]
@@ -374,7 +376,8 @@ def view_shared_graph(share_token: str):
             """, token=share_token))
         ]
 
-        n_count = session.run("MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid}) RETURN count(c) AS n", uid=uid).single()["n"]
+        n_count = session.run("MATCH (c:Concept)-[:BELONGS_TO]->(:User {id: $uid}) WHERE "
+                              + own_concept("c") + " RETURN count(c) AS n", uid=uid).single()["n"]
         e_count = session.run("MATCH ()-[r {user_id: $uid}]->() RETURN count(r) AS n", uid=uid).single()["n"]
 
         result = {
@@ -394,6 +397,7 @@ def view_shared_graph(share_token: str):
                 {"excerpt": r["excerpt"], "date": _dt(r["date"]), "tone": r["tone"]}
                 for r in session.run("""
                     MATCH (e:Entry)-[:BELONGS_TO]->(:User {id: $uid})
+                    WHERE coalesce(e.authorship, 'self') = 'self'
                     RETURN substring(e.content, 0, 200) AS excerpt, e.created_at AS date,
                            e.emotional_tone AS tone
                     ORDER BY e.created_at DESC LIMIT 10
