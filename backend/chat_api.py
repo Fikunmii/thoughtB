@@ -33,6 +33,8 @@ from itertools import zip_longest
 from datetime import datetime, timezone
 from typing import List, Optional
 
+from boundaries import HELD, RULE, boundary_lines, breaks, mentioned
+from people import all_people
 from people import relationship_notes
 from embeddings import similar_entries
 from fastapi import Depends, HTTPException
@@ -423,6 +425,10 @@ def register_chat_routes(app):
             log.warning("relationship notes unavailable: %s", exc)
             notes = ""
         about = f"\n\nNotes about people the user mentioned:\n{notes}" if notes else ""
+        with driver.session() as s:
+            limits = boundary_lines(s, uid, mentioned(said, all_people(s, uid)))
+        if limits:
+            about += RULE + "\nBOUNDARIES:\n" + "\n".join(f"- {line}" for line in limits)
         _save_message(sid, "user", question)
 
         def generate():
@@ -437,8 +443,16 @@ def register_chat_routes(app):
                 ) as stream:
                     for chunk in stream.text_stream:
                         full.append(chunk)
-                        yield chunk
+                        if not limits:
+                            yield chunk
+                # With a limit in play, nothing is shown until the whole reply has been checked
+                if limits:
+                    if breaks(claude, CHAT_MODEL, limits, question, "".join(full)):
+                        full[:] = [HELD]
+                    yield "".join(full)
             except Exception as e:  # keep the stream alive; error surfaces in the reply
+                if limits:
+                    full.clear()   # unchecked text is neither shown nor saved
                 yield f"\n\n[error] {e}"
             finally:
                 _save_message(sid, "assistant", "".join(full), citations=[e["id"] for e in ctx["excerpts"]])
