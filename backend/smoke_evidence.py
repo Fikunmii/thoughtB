@@ -202,6 +202,16 @@ with TestClient(api.app) as client:
         found = call(client, "GET", "/search", params={"q": q, "mode": mode}).get("results", [])
         check(f"{mode} search '{q}' returns entries with dates", bool(found) and bool(found[0]["created_at"]))
 
+    evidence.insert_entry(api.driver, UID, "A forwarded note nobody here wrote.", "email_forward", authorship="other")
+    with api.driver.session() as s:
+        s.run("""MATCH (u:User {id: $u})
+                 CREATE (u)-[:HAS_SHARE]->(:ShareLink {id: 'smoke-share', token: 'smoke-share', owner_id: $u,
+                        role: 'reader_with_entries', user_id: $u, expires_at: datetime() + duration('P1D')})""", u=UID)
+    shared = call(client, "GET", "/shared/smoke-share")
+    excerpts = [x["excerpt"] for x in shared.get("recent_excerpts", [])]
+    check("a shared link shows only the owner's writing",
+          bool(excerpts) and not any("forwarded note" in x for x in excerpts))
+
     wed = evidence.insert_entry(api.driver, UID, "I visited the marriage registry.", "journal")[0]
     embeddings.index_pending(api.driver, 500)
     hits = call(client, "GET", "/search?q=settling+down&mode=semantic").get("results", [])
