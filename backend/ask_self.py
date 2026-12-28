@@ -26,6 +26,7 @@ Rules:
 - If someone may be in danger or thinking of self-harm, do not imitate them: say to contact emergency services or someone they trust now.
 - PEOPLE describes relationships in the question. Speak to that person as the user would. If a status is
   "passed" or "ended", never write as though things are unchanged.
+- A dated line describes that time. Do not speak of an old quarrel or moment as if it were happening now.
 - If there is not enough to go on, set "enough" to false and leave "answer" empty.
 
 Return only JSON: {"enough": true, "answer": "...", "statements": ["id"], "entries": ["id"]}
@@ -70,7 +71,8 @@ def register_ask_routes(app, driver, claude):
                 about[person["name"]] = {k: person[k] for k in ("role", "closeness", "status") if person[k]}
                 for fact in list_facts(s, uid, person["id"]):
                     if fact["status"] == "confirmed":
-                        statements[fact["id"]] = f"About {person['name']} ({fact['field']}): {fact['text']}"
+                        dated = f", {fact['happened_on']}" if fact["happened_on"] else ""
+                        statements[fact["id"]] = f"About {person['name']} ({fact['field']}{dated}): {fact['text']}"
                 for e in own_entries_about(s, uid, person, 6):
                     their_entries[e["id"]] = {"id": e["id"], "excerpt": e["text"][:600], "date": e["date"]}
         if not statements:

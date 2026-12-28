@@ -73,7 +73,7 @@ def build_json_export(user_id: str) -> dict:
             for r in session.run("""
                 MATCH (p:Person {user_id: $uid})
                 OPTIONAL MATCH (f:PersonFact {user_id: $uid})-[:ABOUT]->(p)
-                WITH p, [x IN collect({about: f.field, text: f.text, status: f.status}) WHERE x.text IS NOT NULL] AS lines
+                WITH p, [x IN collect({about: f.field, text: f.text, status: f.status, happened_on: f.happened_on}) WHERE x.text IS NOT NULL] AS lines
                 WHERE size(lines) > 0 OR p.role IS NOT NULL
                 RETURN p.name AS name, p.role AS role, p.status AS status, p.aliases AS aliases, lines
             """, uid=user_id)

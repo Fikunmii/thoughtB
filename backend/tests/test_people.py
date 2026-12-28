@@ -1,4 +1,6 @@
-from people import names_in, register_people_routes
+import pytest
+
+from people import clean_when, names_in, register_people_routes
 
 ADA = {"name": "Ada", "aliases": ["Addy"]}
 
@@ -20,3 +22,14 @@ def test_every_people_route_is_registered():
                          ("PUT", "/{person_id}/facts/{fact_id}"), ("DELETE", "/{person_id}/facts/{fact_id}"),
                          ("DELETE", "/{person_id}/profile"), ("POST", "/{person_id}/suggest")):
         assert (method, "/people" + path) in found
+
+
+@pytest.mark.parametrize("value", ["", "2024", "2024-03", "2024-03-15"])
+def test_partial_dates_are_accepted(value):
+    assert clean_when(value) == value
+
+
+@pytest.mark.parametrize("value", ["March 2024", "2024-13", "2999", "24"])
+def test_bad_or_future_dates_are_refused(value):
+    with pytest.raises(ValueError):
+        clean_when(value)
