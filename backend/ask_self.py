@@ -55,7 +55,8 @@ def register_ask_routes(app, driver, claude):
     # Imported here so the parsing above can be tested without app settings
     from auth import require_subscription
     from identity import MODEL, list_statements
-    from people import all_people, list_facts, names_in, own_entries_about
+    from boundaries import RULE, all_boundaries, boundary_lines, breaks, mentioned
+    from people import all_people, list_facts, own_entries_about
 
     @app.post("/identity/ask", tags=["identity"])
     def ask(req: AskRequest, current_user: dict = Depends(require_subscription)):
@@ -67,7 +68,9 @@ def register_ask_routes(app, driver, claude):
             statements = {x["id"]: x["text"] for x in list_statements(s, uid)
                           if x["status"] == "confirmed"}
             everyone = all_people(s, uid)
-            chosen = [p for p in everyone if p["id"] == req.person_id] or names_in(question, everyone)
+            chosen = [p for p in everyone if p["id"] == req.person_id] or mentioned(question, everyone)
+            # If we can't tell who is meant, every limit applies
+            limits = boundary_lines(s, uid, chosen) if chosen else all_boundaries(s, uid)
             about, their_entries = {}, {}
             for person in chosen[:3]:
                 about[person["name"]] = {k: person[k] for k in ("role", "closeness", "status") if person[k]}
@@ -88,13 +91,16 @@ def register_ask_routes(app, driver, claude):
                               "date": None if r["date_source"] == "unknown" else str(r["created_at"])[:10]}
                    for r in rows if r["authorship"] == "self" and readable(r["content"])}
         entries = {**their_entries, **entries}
-        material = json.dumps({"STATEMENTS": statements, "PEOPLE": about,
+        material = json.dumps({"STATEMENTS": statements, "PEOPLE": about, "BOUNDARIES": limits,
                                "ENTRIES": {i: e["excerpt"] for i, e in entries.items()}}, ensure_ascii=False)
         try:
             response = claude.messages.create(
-                model=MODEL, max_tokens=800, system=PROMPT,
+                model=MODEL, max_tokens=800, system=PROMPT + RULE,
                 messages=[{"role": "user", "content": f"{material}\n\nQUESTION: {question}"}])
-            return parse(response.content[0].text, statements, entries)
+            result = parse(response.content[0].text, statements, entries)
         except Exception as exc:
             log.warning("draft failed: %s", exc)
             raise HTTPException(status_code=502, detail="Couldn't draft an answer. Try again.")
+        if result["answer"] and breaks(claude, MODEL, limits, question, result["answer"]):
+            return {"answer": None, "reason": "boundary"}
+        return result

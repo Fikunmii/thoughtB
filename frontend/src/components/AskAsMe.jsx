@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const REASONS = {
   confirm_first: "Confirm at least one statement about yourself first.",
+  boundary: "I held that draft back because it would cross a limit you set. Review your limits under People.",
   not_enough: "I don’t know what you’d say to this yet. Write about it, then ask again.",
 };
 

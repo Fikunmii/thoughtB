@@ -209,6 +209,26 @@ with TestClient(api.app) as client:
         call(client, "GET", "/people-mentioned", params={"concept": "Freedom"})
         call(client, "GET", "/people-mentioned", params={"entry": entry})
 
+        call(client, "POST", f"/people/{ada}/facts", json={"field": "limits", "text": "You never compare her."})
+
+        class Judge:
+            def create(self, system, messages, **_):
+                import json
+                if "check a draft" in system:
+                    reply = json.dumps({"breaks": True})
+                else:
+                    material = json.loads(messages[0]["content"].split("\n\nQUESTION:")[0])
+                    reply = json.dumps({"enough": bool(material["BOUNDARIES"]), "answer": "Be like your sister.",
+                                        "statements": list(material["STATEMENTS"])})
+                return type("R", (), {"content": [type("B", (), {"text": reply})()]})()
+
+        previous = api.claude.messages
+        api.claude.messages = Judge()
+        held = call(client, "POST", "/identity/ask", json={"question": "Addy is sad. What do I say?"})
+        check("a draft that crosses a limit is held back",
+              held.get("answer") is None and held.get("reason") == "boundary")
+        api.claude.messages = previous
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})
