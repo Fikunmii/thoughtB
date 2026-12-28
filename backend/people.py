@@ -18,7 +18,8 @@ from readable import readable
 log = logging.getLogger("people")
 
 FIELDS = ("bond", "owe", "expect", "around", "tone", "support", "trust", "limits",
-          "story", "friction", "repair", "hope", "cares", "dates")
+          "story", "friction", "repair", "hope", "cares", "dates",
+          "mixed", "unsaid", "shaped")
 DATED = ("story", "friction", "repair")   # things that happened at a time
 _WHEN = re.compile(r"(19|20)\d\d(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?")
 
@@ -45,7 +46,9 @@ around (who they are around PERSON), tone (how they talk to PERSON), support (ho
 trust (what they do or don't trust PERSON with), limits (what they won't say or do),
 story (a moment or turning point they shared), friction (something that causes trouble between them),
 repair (how they make up), hope (what they want the relationship to become),
-cares (hopes or worries PERSON has voiced, as the writer recorded them), dates (an important date the writer names).
+cares (hopes or worries PERSON has voiced, as the writer recorded them), dates (an important date the writer names),
+mixed (two opposite things the writer says they feel about PERSON; keep both), unsaid (something the writer says
+they have wanted to tell PERSON and have not), shaped (what the writer says they learned or picked up from PERSON).
 
 Rules:
 - Only what the entries plainly support, and only the writer's side of the relationship.
@@ -162,6 +165,18 @@ def own_entries_about(session, uid: str, person: dict, limit: int = 30) -> list:
     # A short name can sit inside another word, so unlinked matches need a whole-word check
     keep = [r for r in rows if readable(r["text"]) and (r["linked"] or names_in(r["text"], [person]))]
     return [{"id": r["id"], "text": r["text"], "date": r["date"]} for r in keep[:limit]]
+
+
+def relationship_notes(session, uid: str, text: str) -> str:
+    """What the user confirmed about the people named in the text, for chat. Empty if nobody is named."""
+    blocks = []
+    for person in names_in(text, all_people(session, uid))[:3]:
+        lines = [f"- {f['field']}{', ' + f['happened_on'] if f['happened_on'] else ''}: {f['text']}"
+                 for f in list_facts(session, uid, person["id"]) if f["status"] == "confirmed"]
+        about = ", ".join(x for x in (person["role"], person["closeness"], person["status"]) if x)
+        also = f" (also called {', '.join(person['aliases'])})" if person["aliases"] else ""
+        blocks.append(f"{person['name']}{also}: {about}\n" + "\n".join(lines))
+    return "\n\n".join(blocks)
 
 
 class PersonIn(BaseModel):

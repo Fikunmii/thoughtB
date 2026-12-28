@@ -25,6 +25,9 @@ const FIELDS = [
   ["hope", "What you want it to become", n => `What do you want things with ${n} to be like?`],
   ["cares", "What matters to them", n => `What has ${n} said they hope for or worry about?`],
   ["dates", "Important dates", n => `Which dates matter with ${n}, and why?`],
+  ["mixed", "Mixed feelings", n => `What do you feel two ways about with ${n}?`],
+  ["unsaid", "Things left unsaid", n => `What have you wanted to tell ${n} and haven’t?`],
+  ["shaped", "How they’ve shaped you", n => `What did you learn or pick up from ${n}?`],
 ];
 const DATED = ["story", "friction", "repair"];
 /** "2024", "2024-03" or "2024-03-15" in plain words. */

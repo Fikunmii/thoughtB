@@ -27,6 +27,8 @@ Rules:
 - PEOPLE describes relationships in the question. Speak to that person as the user would. If a status is
   "passed" or "ended", never write as though things are unchanged.
 - A dated line describes that time. Do not speak of an old quarrel or moment as if it were happening now.
+- Lines marked "unsaid" or "mixed" are private. Never put them in words addressed to that person unless the
+  question asks for exactly that.
 - If there is not enough to go on, set "enough" to false and leave "answer" empty.
 
 Return only JSON: {"enough": true, "answer": "...", "statements": ["id"], "entries": ["id"]}

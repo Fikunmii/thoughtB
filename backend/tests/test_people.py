@@ -1,5 +1,6 @@
 import pytest
 
+import people
 from people import clean_when, names_in, register_people_routes
 
 ADA = {"name": "Ada", "aliases": ["Addy"]}
@@ -47,3 +48,14 @@ def test_words_for_later_routes_exist():
     for method, path in (("GET", base), ("POST", base), ("PUT", base + "/{message_id}"),
                          ("DELETE", base + "/{message_id}")):
         assert (method, path) in found
+
+
+def test_chat_notes_use_only_confirmed_lines(monkeypatch):
+    monkeypatch.setattr(people, "all_people", lambda *_: [
+        {**ADA, "id": "a", "role": "Friend", "closeness": "", "status": "current"}])
+    monkeypatch.setattr(people, "list_facts", lambda *_: [
+        {"field": "tone", "text": "You tease her.", "status": "confirmed", "happened_on": ""},
+        {"field": "mixed", "text": "Guess.", "status": "unreviewed", "happened_on": ""}])
+    notes = people.relationship_notes(None, "u", "How is Addy?")
+    assert "You tease her." in notes and "Guess." not in notes
+    assert people.relationship_notes(None, "u", "How is work?") == ""
