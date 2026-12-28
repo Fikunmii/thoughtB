@@ -42,7 +42,7 @@ export default function JoinTeam({ onDone }) {
   }
 
   return (
-    <div style={{ minHeight:"100dvh", display:"flex", alignItems:"center", justifyContent:"center", background:"#0d0d0d", padding:24 }}>
+    <main style={{ minHeight:"100dvh", display:"flex", alignItems:"center", justifyContent:"center", background:"#0d0d0d", padding:24 }}>
       <div style={{ textAlign:"center", maxWidth:400 }}>
         {status === "joining" ? (
           <p style={{ color:"#888", fontSize:15 }}>Joining workspace…</p>
@@ -58,6 +58,6 @@ export default function JoinTeam({ onDone }) {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

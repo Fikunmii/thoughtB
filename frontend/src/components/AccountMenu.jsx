@@ -5,8 +5,8 @@ import { createPortal } from "react-dom";
 const PLAN_LABELS = { personal: "Personal", professional: "Professional", team: "Team" };
 
 const GOLD = "#c8a96e";
-const MUTED = "rgba(200,169,110,0.55)";
-const FAINT = "rgba(200,169,110,0.35)";
+const MUTED = "var(--muted-foreground)";
+const FAINT = "var(--muted-foreground)";
 
 function initialOf(name) {
   return (name || "?").trim().charAt(0).toUpperCase() || "?";

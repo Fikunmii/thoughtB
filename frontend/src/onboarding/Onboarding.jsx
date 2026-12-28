@@ -8,9 +8,9 @@ const T = {
   surface:   "rgba(18,16,12,0.97)",
   gold:      "#c8a96e",
   goldFaint: "rgba(200,169,110,0.1)",
-  goldMuted: "rgba(200,169,110,0.45)",
+  goldMuted: "var(--muted-foreground)",
   cream:     "#e8dcc8",
-  creamMuted:"rgba(232,220,200,0.5)",
+  creamMuted:"var(--muted-foreground)",
   border:    "rgba(180,140,80,0.18)",
   serif:     "'Cormorant Garamond', 'EB Garamond', Georgia, serif",
   body:      "'Lora', 'EB Garamond', Georgia, serif",
@@ -652,7 +652,7 @@ export default function Onboarding({ user, onComplete }) {
   }, []);
 
   return (
-    <div style={{
+    <main style={{
       minHeight: "100dvh",
       boxSizing: "border-box",
       background: T.bg,
@@ -691,17 +691,17 @@ export default function Onboarding({ user, onComplete }) {
         <button onClick={onComplete} style={{
           position: "fixed", bottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
           background: "none", border: "none",
-          color: "rgba(200,169,110,0.25)", fontSize: 12,
+          color: "var(--muted-foreground)", fontSize: 12,
           cursor: "pointer", fontFamily: T.body,
           letterSpacing: "0.08em", minHeight: 44, padding: "8px 12px", whiteSpace: "nowrap",
           transition: "color 0.2s",
         }}
         onMouseEnter={e => e.target.style.color = T.goldMuted}
-        onMouseLeave={e => e.target.style.color = "rgba(200,169,110,0.25)"}
+        onMouseLeave={e => e.target.style.color = "var(--muted-foreground)"}
         >
           Skip onboarding →
         </button>
       )}
-    </div>
+    </main>
   );
 }

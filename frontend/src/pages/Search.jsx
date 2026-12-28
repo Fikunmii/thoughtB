@@ -8,9 +8,9 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const C = {
   gold: "#c8a96e",
   goldFaint: "rgba(200,169,110,0.1)",
-  goldMuted: "rgba(200,169,110,0.5)",
+  goldMuted: "var(--muted-foreground)",
   text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
+  textMuted: "var(--muted-foreground)",
   border: "rgba(180,140,80,0.18)",
   surface: "rgba(22,20,15,0.98)",
   highlight: "rgba(200,169,110,0.25)",
@@ -187,7 +187,7 @@ export default function Search() {
               mode === "semantic"  ? "Describe an idea you wrote about..." :
               "Search entries by concept..."
             }
-            className="h-12 rounded-[4px] border-[rgba(180,140,80,0.18)] bg-[rgba(255,255,255,0.03)] py-1 pl-11 pr-4 text-base text-[#e8dcc8] shadow-none transition-colors placeholder:text-[rgba(232,220,200,0.5)] focus:border-[rgba(180,140,80,0.45)] focus-visible:border-[rgba(180,140,80,0.45)] focus-visible:ring-0"
+            className="h-12 rounded-[4px] border-[rgba(180,140,80,0.18)] bg-[rgba(255,255,255,0.03)] py-1 pl-11 pr-4 text-base text-[#e8dcc8] shadow-none transition-colors placeholder:text-placeholder focus:border-[rgba(180,140,80,0.45)] focus-visible:border-[rgba(180,140,80,0.45)] focus-visible:ring-0"
           />
         </div>
 

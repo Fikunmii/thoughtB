@@ -13,9 +13,9 @@ const T = {
   gold:       "#c8a96e",
   goldLight:  "#d9bc8a",
   goldFaint:  "rgba(200,169,110,0.09)",
-  goldMuted:  "rgba(200,169,110,0.45)",
+  goldMuted:  "var(--muted-foreground)",
   cream:      "#e8dcc8",
-  creamMuted: "rgba(232,220,200,0.5)",
+  creamMuted: "var(--muted-foreground)",
   creamFaint: "rgba(232,220,200,0.15)",
   border:     "rgba(180,140,80,0.18)",
   borderHov:  "rgba(180,140,80,0.38)",
@@ -343,7 +343,7 @@ function InfluenceMock() {
           />
           <circle cx={inf.x} cy={inf.y} r="8" fill={`${inf.color}18`} stroke={`${inf.color}70`} strokeWidth="0.8" />
           <text x={inf.x} y={inf.y + 3} textAnchor="middle" fill={inf.color} fontSize="5.5" fontFamily="'Cormorant Garamond',serif" fontStyle="italic">{inf.label}</text>
-          <text x={inf.x} y={inf.y + 18} textAnchor="middle" fill={`${inf.color}80`} fontSize="4.5" fontFamily="'Cormorant Garamond',serif">{inf.concepts} concepts</text>
+          <text x={inf.x} y={inf.y + 18} textAnchor="middle" fill={inf.color} fontSize="4.5" fontFamily="'Cormorant Garamond',serif">{inf.concepts} concepts</text>
         </g>
       ))}
     </svg>
@@ -633,6 +633,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         </div>
       )}
 
+      <main>
       {/* ── Hero ───────────────────────────────────────────────────────────── */}
       <section style={{
         minHeight: "100dvh",
@@ -781,7 +782,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
                 marginTop: 16, padding: "10px 12px",
                 background: "rgba(180,60,60,0.06)", border: "1px solid rgba(180,60,60,0.2)",
                 borderRadius: 2,
-                color: "rgba(224,112,112,0.7)", fontSize: 12, fontStyle: "italic",
+                color: "var(--destructive)", fontSize: 12, fontStyle: "italic",
               }}>
                 Four entries across six years. No visible thread. No map.
               </div>
@@ -885,7 +886,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
                   borderBottom: i < 2 ? `1px solid ${T.border}` : "none",
                 }}>
                   <div style={{
-                    color: "rgba(200,169,110,0.15)",
+                    color: "var(--muted-foreground)",
                     fontFamily: T.serif, fontSize: isMobile ? 30 : 52,
                     fontStyle: "italic", fontWeight: 300,
                     lineHeight: 1, paddingTop: 4,
@@ -1094,6 +1095,8 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
           </div>
         </FadeIn>
       </section>
+
+      </main>
 
       {/* ── Footer ─────────────────────────────────────────────────────────── */}
       <footer style={{

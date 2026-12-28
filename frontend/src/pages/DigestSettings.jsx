@@ -6,8 +6,8 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
   bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
+  goldMuted: "var(--muted-foreground)", text: "#e8dcc8",
+  textMuted: "var(--muted-foreground)", border: "rgba(180,140,80,0.18)",
   surface: "rgba(22,20,15,0.98)",
 };
 
@@ -62,7 +62,7 @@ function SignalSection({ title, items }) {
                 <span style={{ color: C.textMuted, marginLeft: "auto", fontSize: 10 }}>tension {item.score}</span>
               )}
               {item.delta !== undefined && (
-                <span style={{ color: item.delta > 0 ? "#c0392b" : "#27ae60", marginLeft: "auto", fontSize: 10 }}>
+                <span style={{ color: item.delta > 0 ? "var(--destructive)" : "#27ae60", marginLeft: "auto", fontSize: 10 }}>
                   {item.delta > 0 ? "↑" : "↓"} {Math.abs(item.delta)} pts
                 </span>
               )}
@@ -336,7 +336,7 @@ export default function DigestSettings({ user }) {
                     background: settings.day_of_week === day ? C.goldFaint : "none",
                     border: `1px solid ${settings.day_of_week === day ? C.gold : C.border}`,
                     borderRadius: 3,
-                    color: settings.day_of_week === day ? C.gold : settings.enabled ? C.textMuted : "rgba(200,169,110,0.2)",
+                    color: settings.day_of_week === day ? C.gold : settings.enabled ? C.textMuted : "var(--muted-foreground)",
                     fontSize: 11, cursor: settings.enabled ? "pointer" : "default",
                     fontFamily: "inherit", letterSpacing: "0.06em",
                     textTransform: "capitalize", transition: "all 0.15s",

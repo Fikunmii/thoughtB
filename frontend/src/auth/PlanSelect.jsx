@@ -2,8 +2,8 @@ import { useState } from "react";
 import { PLANS, TRIAL_FINE_PRINT, startCheckout } from "../components/plans";
 
 const C = {
-  bg: "#0f0d0a", gold: "#c8a96e", goldMuted: "rgba(200,169,110,0.6)",
-  border: "rgba(200,169,110,0.15)", text: "#e8dcc8", textMuted: "rgba(232,220,200,0.5)",
+  bg: "#0f0d0a", gold: "#c8a96e", goldMuted: "var(--muted-foreground)",
+  border: "rgba(200,169,110,0.15)", text: "#e8dcc8", textMuted: "var(--muted-foreground)",
 };
 
 /**
@@ -27,7 +27,7 @@ export default function PlanSelect({ onSkip }) {
   }
 
   return (
-    <div style={{
+    <main style={{
       minHeight: "100dvh", background: C.bg, padding: "clamp(28px,6vw,48px) clamp(16px,4vw,24px)",
       fontFamily: "var(--font-sans)",
     }}>
@@ -104,11 +104,11 @@ export default function PlanSelect({ onSkip }) {
           }}>
             Skip for now
           </button>
-          <div style={{ color: C.textMuted, fontSize: 11, marginTop: 6, opacity: 0.7 }}>
+          <div style={{ color: C.textMuted, fontSize: 11, marginTop: 6 }}>
             Without a trial you can look around, but you can't write or use AI features.
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -2,7 +2,7 @@
 export const C = {
   bg: "var(--background)", gold: "var(--primary)",
   goldFaint: "color-mix(in srgb, var(--primary) 10%, transparent)",
-  goldMuted: "color-mix(in srgb, var(--primary) 50%, transparent)",
+  goldMuted: "var(--muted-foreground)",
   text: "var(--foreground)", textMuted: "var(--muted-foreground)",
   border: "var(--border)", surface: "var(--card)",
   red: "var(--destructive)", green: "var(--success)",

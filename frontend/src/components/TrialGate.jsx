@@ -5,8 +5,8 @@ import { PLANS, TRIAL_FINE_PRINT, startCheckout, openBillingPortal, upgradeToPro
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
-  surface: "#161310", gold: "#c8a96e", goldMuted: "rgba(200,169,110,0.6)",
-  border: "rgba(200,169,110,0.2)", text: "#e8dcc8", textMuted: "rgba(232,220,200,0.55)",
+  surface: "#161310", gold: "#c8a96e", goldMuted: "var(--muted-foreground)",
+  border: "rgba(200,169,110,0.2)", text: "#e8dcc8", textMuted: "var(--muted-foreground)",
 };
 
 /**

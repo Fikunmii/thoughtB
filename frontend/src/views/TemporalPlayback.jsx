@@ -314,7 +314,7 @@ export default function TemporalPlayback() {
 const btnStyle = {
   padding: "8px 14px", background: "none",
   border: `1px solid color-mix(in srgb, var(--primary) 20%, transparent)`,
-  borderRadius: 3, color: "color-mix(in srgb, var(--primary) 60%, transparent)",
+  borderRadius: 3, color: "var(--muted-foreground)",
   fontSize: 14, cursor: "pointer", fontFamily: "var(--font-sans)",
   transition: "all 0.15s",
 };

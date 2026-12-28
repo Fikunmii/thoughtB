@@ -7,9 +7,9 @@ const C = {
   bg:        "#0f0e0b",
   gold:      "#c8a96e",
   goldFaint: "rgba(200,169,110,0.08)",
-  goldMid:   "rgba(200,169,110,0.35)",
+  goldMid:   "var(--muted-foreground)",
   text:      "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.45)",
+  textMuted: "var(--muted-foreground)",
   border:    "rgba(200,169,110,0.15)",
   error:     "#e07070",
   success:   "rgba(200,169,110,0.7)",
@@ -118,7 +118,7 @@ export default function CapturePage({ onOpenApp }) {
   }[status];
 
   return (
-    <div style={{
+    <main style={{
       minHeight:      "100dvh",
       background:     C.bg,
       display:        "flex",
@@ -254,7 +254,7 @@ export default function CapturePage({ onOpenApp }) {
           Offline — entries will sync when you reconnect
         </div>
       )}
-    </div>
+    </main>
   );
 }
 

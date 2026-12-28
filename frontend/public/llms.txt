@@ -1,0 +1,33 @@
+# Thought Biography
+
+> Thought Biography is building a high-fidelity digital self: an AI that learns from years of your actual thinking and can eventually speak, reason and act as you would.
+
+Today it is a private journal. You write, speak or import entries, and AI extracts the concepts, people, sources and tensions in them into a personal knowledge graph. Speaking and acting on your behalf is the long-term direction, not a finished feature.
+
+## Features
+
+- Journal: typed and voice entries, plus imports
+- Knowledge graph: the ideas in your entries and how they connect
+- Concept drift: how the meaning of an idea changes over time
+- Contradictions: beliefs that are in tension, with the entries behind them
+- Influence trees: the people and books that shaped your thinking
+- Chat: questions answered from your own entries, with citations
+- Biography: a written account of how your thinking has developed
+- Search, reminders, sharing, team workspaces and data export
+
+## Plans
+
+Both individual plans start with a 14-day free trial, with no card needed to start.
+
+- Personal: $15.99 per month
+- Professional: $49.99 per month
+
+## Public pages
+
+- [Home](https://thoughtbiography.site/): product overview, pricing and sign-up
+- [Privacy Policy](https://thoughtbiography.site/privacy.html): what is collected, which services process it and your choices
+- [Terms and Conditions](https://app.notion.com/p/Terms-and-Privacy-4408b406c41280a59cb8d293997023f3): terms of use
+
+## Contact
+
+- [hello@thoughtbiography.site](mailto:hello@thoughtbiography.site)

@@ -5,10 +5,10 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
   bg: "#0f0e0b", gold: "#c8a96e", goldFaint: "rgba(200,169,110,0.10)",
-  goldMuted: "rgba(200,169,110,0.5)", text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)", border: "rgba(180,140,80,0.18)",
+  goldMuted: "var(--muted-foreground)", text: "#e8dcc8",
+  textMuted: "var(--muted-foreground)", border: "rgba(180,140,80,0.18)",
   surface: "rgba(22,20,15,0.98)",
-  green: "#27ae60", red: "#c0392b",
+  green: "#27ae60", red: "#e07070",
 };
 
 const css = `
@@ -18,7 +18,7 @@ const css = `
   .ih-drop { transition: all 0.2s; }
   .ih-drop.over { border-color: #c8a96e !important; background: rgba(200,169,110,0.06) !important; }
   .ih-btn:hover { border-color: rgba(200,169,110,0.6) !important; color: #c8a96e !important; }
-  .ih-del:hover { border-color: rgba(192,57,43,0.5) !important; color: rgba(192,57,43,0.8) !important; }
+  .ih-del:hover { border-color: rgba(192,57,43,0.5) !important; color: var(--destructive) !important; }
 `;
 
 function inject() {
@@ -263,7 +263,7 @@ function HistoryRow({ imp, onDelete }) {
         style={{
           padding: "3px 7px", background: "none",
           border: `1px solid ${C.border}`, borderRadius: 3,
-          color: "rgba(192,57,43,0.4)", fontSize: 11, cursor: "pointer",
+          color: "var(--destructive)", fontSize: 11, cursor: "pointer",
           fontFamily: "inherit", transition: "all 0.2s",
         }}
       >✕</button>

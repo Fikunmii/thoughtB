@@ -13,7 +13,7 @@ colors:
   text-primary-foreground: "#17130b"
   text-foreground: "#e8dcc8"
   text-muted-foreground: "#9c8b6e"
-  text-placeholder: "#7d6f55"
+  text-placeholder: "#948366"
   border-border: "rgba(180,140,80,0.18)"
   border-input: "rgba(180,140,80,0.25)"
   ring: "#c8a96e"
@@ -176,7 +176,7 @@ Surfaces step up in this order: background < sidebar < card < popover < muted.
 
 ### Text
 
-- **`foreground`** `#e8dcc8` for body text. **`muted-foreground`** `#9c8b6e` for secondary text, a solid color chosen to keep at least 4.5:1 contrast. **`placeholder`** `#7d6f55` for placeholders.
+- **`foreground`** `#e8dcc8` for body text. **`muted-foreground`** `#9c8b6e` for secondary text, a solid color chosen to keep at least 4.5:1 contrast. **`placeholder`** `#948366` for placeholders.
 
 ### State
 

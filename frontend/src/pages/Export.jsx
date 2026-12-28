@@ -6,9 +6,9 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const C = {
   gold: "#c8a96e",
   goldFaint: "rgba(200,169,110,0.08)",
-  goldMuted: "rgba(200,169,110,0.5)",
+  goldMuted: "var(--muted-foreground)",
   text: "#e8dcc8",
-  textMuted: "rgba(232,220,200,0.5)",
+  textMuted: "var(--muted-foreground)",
   border: "rgba(180,140,80,0.18)",
   surface: "rgba(22,20,15,0.98)",
 };
@@ -153,7 +153,7 @@ export default function Export() {
         <div style={{
           marginBottom: 24, padding: "10px 16px",
           background: "rgba(180,60,60,0.08)", border: "1px solid rgba(180,60,60,0.2)",
-          borderRadius: 3, color: "rgba(224,112,112,0.8)", fontSize: 13,
+          borderRadius: 3, color: "var(--destructive)", fontSize: 13,
         }}>{error}</div>
       )}
 

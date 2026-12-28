@@ -1,0 +1,8 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Thought Biography",
+    "documentationUrl": "https://thoughtbiography.site/llms.txt"
+  },
+  "entries": []
+}
