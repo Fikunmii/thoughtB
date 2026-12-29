@@ -229,6 +229,13 @@ with TestClient(api.app) as client:
               held.get("answer") is None and held.get("reason") == "boundary")
         api.claude.messages = previous
 
+        import biography_about
+        with api.driver.session() as s:
+            about = biography_about.gather(s, UID, [ada])
+        check("biography gets the chosen person without private lines",
+              [p["name"] for p in about["people"]] == ["Ada"]
+              and not any("compare" in x for x in about["people"][0]["lines"]))
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})

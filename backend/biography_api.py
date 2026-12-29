@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 from fastapi import FastAPI, Depends
+from biography_about import gather as gather_about
 from auth import get_current_user, require_subscription
 from fastapi.responses import StreamingResponse, JSONResponse, Response
 from dotenv import load_dotenv
@@ -254,11 +255,14 @@ async def get_biography_latest(current_user: dict = Depends(get_current_user)):
     return {"text": None, "updated": None, "ready": False, "entry_count": 0, "min_required": 5, "entries_needed": 5}
 
 
-async def generate_biography_stream(current_user: dict = Depends(get_current_user)):
+async def generate_biography_stream(people: str = "", current_user: dict = Depends(get_current_user)):
     """GET /biography/generate — SSE stream of biography generation."""
     uid = current_user["user_id"]
     try:
         graph_data = assemble_biography_data(uid)
+        with driver.session() as s:
+            # Only the people the user ticked are written about
+            graph_data["about"] = gather_about(s, uid, [i for i in people.split(",") if i][:12])
         return StreamingResponse(
             biography_sse_stream(graph_data),
             media_type="text/event-stream",
