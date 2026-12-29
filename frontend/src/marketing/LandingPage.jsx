@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
 import SiteFooter from "./SiteFooter";
+import lockup from "@/assets/brand/lockup-light.svg";
 
 // ── Fonts injected via Google Fonts ──────────────────────────────────────────
 const FONTS = `
@@ -573,9 +574,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         backdropFilter: (scrolled || menuOpen) ? "blur(12px)" : "none",
         transition: "all 0.3s",
       }}>
-        <div style={{ color: T.gold, fontFamily: T.serif, fontSize: isMobile ? 16 : 18, fontStyle: "italic", letterSpacing: "0.04em" }}>
-          Thought Biography
-        </div>
+        <img src={lockup} alt="ThoughtBiography" style={{ height: isMobile ? 20 : 24, width: "auto" }} />
         {isMobile ? (
           <button onClick={() => setMenuOpen(o => !o)} aria-label="Menu" aria-expanded={menuOpen} style={{
             background: "none", border: `1px solid ${T.border}`, borderRadius: 3,

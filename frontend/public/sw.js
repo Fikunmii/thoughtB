@@ -20,7 +20,7 @@
  *     Fonts don't change. Cache forever.
  */
 
-const CACHE_VERSION   = "tb-v5";
+const CACHE_VERSION   = "tb-v6";
 const SHELL_CACHE     = `${CACHE_VERSION}-shell`;
 const API_CACHE       = `${CACHE_VERSION}-api`;
 const FONT_CACHE      = `${CACHE_VERSION}-fonts`;
