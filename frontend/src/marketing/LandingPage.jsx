@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useIsMobile } from "../hooks/useIsMobile";
+import SiteFooter from "./SiteFooter";
+import lockup from "@/assets/brand/lockup-light.svg";
 
 // ── Fonts injected via Google Fonts ──────────────────────────────────────────
 const FONTS = `
@@ -28,7 +30,7 @@ const T = {
 // ── Global styles ─────────────────────────────────────────────────────────────
 const GLOBAL_CSS = `
   ${FONTS}
-  .lp-root, .lp-root *, .lp-root *::before, .lp-root *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  @layer base { .lp-root, .lp-root *, .lp-root *::before, .lp-root *::after { box-sizing: border-box; margin: 0; padding: 0; } }
   html { scroll-behavior: smooth; }
   .lp-root { background: ${T.bg}; color: ${T.cream}; font-family: ${T.body}; }
 
@@ -572,9 +574,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         backdropFilter: (scrolled || menuOpen) ? "blur(12px)" : "none",
         transition: "all 0.3s",
       }}>
-        <div style={{ color: T.gold, fontFamily: T.serif, fontSize: isMobile ? 16 : 18, fontStyle: "italic", letterSpacing: "0.04em" }}>
-          Thought Biography
-        </div>
+        <img src={lockup} alt="ThoughtBiography" style={{ height: isMobile ? 20 : 24, width: "auto" }} />
         {isMobile ? (
           <button onClick={() => setMenuOpen(o => !o)} aria-label="Menu" aria-expanded={menuOpen} style={{
             background: "none", border: `1px solid ${T.border}`, borderRadius: 3,
@@ -1098,28 +1098,7 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
 
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────────────────── */}
-      <footer style={{
-        padding: "20px clamp(20px, 6vw, 48px)",
-        borderTop: `1px solid ${T.border}`,
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-      }}>
-        <div style={{ color: T.gold, fontFamily: T.serif, fontStyle: "italic", fontSize: 16 }}>
-          Thought Biography
-        </div>
-        <div style={{ display: "flex", gap: 28 }}>
-          {["Privacy", "Terms", "Contact"].map(l => (
-            <button key={l} className="lp-nav-link" style={{
-              background: "none", border: "none",
-              color: T.creamMuted, fontSize: 13,
-              cursor: "pointer", fontFamily: T.body,
-            }}>{l}</button>
-          ))}
-        </div>
-        <div style={{ color: T.creamMuted, fontSize: 12 }}>
-          © {new Date().getFullYear()} Thought Biography
-        </div>
-      </footer>
+      <SiteFooter onNavigate={section} onSignIn={onSignIn} onGetStarted={() => onGetStarted()} />
     </div>
   );
 }
