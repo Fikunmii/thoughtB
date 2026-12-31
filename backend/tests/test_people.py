@@ -59,3 +59,10 @@ def test_chat_notes_use_only_confirmed_lines(monkeypatch):
     notes = people.relationship_notes(None, "u", "How is Addy?")
     assert "You tease her." in notes and "Guess." not in notes
     assert people.relationship_notes(None, "u", "How is work?") == ""
+
+
+def test_a_date_shows_only_what_was_held_by_then():
+    days = [{"date": "2026-03-01", "held": ["new"]}, {"date": "2026-01-01", "held": ["old"]}]
+    assert people.held_on(days, "2026-02-15") == ["old"]
+    assert people.held_on(days, "2026-03-01") == ["new"]
+    assert people.held_on(days, "2025-12-31") == []

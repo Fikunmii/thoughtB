@@ -236,6 +236,10 @@ with TestClient(api.app) as client:
               [p["name"] for p in about["people"]] == ["Ada"]
               and not any("compare" in x for x in about["people"][0]["lines"]))
 
+        now = call(client, "GET", f"/people/{ada}/as-of", params={"date": "2999-01-01"}).get("lines", [])
+        before = call(client, "GET", f"/people/{ada}/as-of", params={"date": "2000-01-01"}).get("lines")
+        check("time travel shows what was held on a date", "She taught you patience." in now and before == [])
+
         line = call(client, "GET", f"/people/{ada}")["facts"][0]
         call(client, "PUT", f"/people/{ada}/facts/{line['id']}", json={"action": "retire"})
         call(client, "PUT", f"/people/{ada}", json={"role": "Friend", "closeness": "close", "status": "distant"})

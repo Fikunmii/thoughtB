@@ -147,11 +147,21 @@ def history_items(session, uid: str) -> list:
         of = lambda fact_id: [{"kind": c["kind"], "text": label + c["text"], "at": c["at"]}
                               for c in changes if c["fact_id"] == fact_id]
         for fact in list_facts(session, uid, person["id"], include_retired=True):
-            items.append({"id": fact["id"], "status": fact["status"], "text": label + fact["text"],
+            items.append({"id": fact["id"], "person_id": person["id"], "status": fact["status"],
+                          "text": label + fact["text"],
                           "reviewed_at": fact["created_at"], "changes": of(fact["id"])})
         if of(None):
-            items.append({"id": f"status:{person['id']}", "status": "confirmed", "text": "", "changes": of(None)})
+            items.append({"id": f"status:{person['id']}", "person_id": person["id"], "status": "confirmed",
+                          "text": "", "changes": of(None)})
     return items
+
+
+def held_on(days: list, day: str) -> list:
+    """What was held true at the end of a date, from snapshots listed newest first."""
+    for snapshot in days:
+        if snapshot["date"] <= day:
+            return snapshot["held"]
+    return []
 
 
 def own_entries_about(session, uid: str, person: dict, limit: int = 30) -> list:
@@ -246,6 +256,17 @@ def register_people_routes(app, driver, claude):
         uid = user["user_id"]
         with driver.session() as s:
             return {"person": find(s, uid, person_id), "facts": list_facts(s, uid, person_id)}
+
+    @app.get("/people/{person_id}/as-of", tags=["people"])
+    def as_of(person_id: str, date: str, user: dict = Depends(get_current_user)):
+        """What the user had confirmed about someone by a given day."""
+        from identity import build_history
+        uid = user["user_id"]
+        with driver.session() as s:
+            person = find(s, uid, person_id)
+            items = [i for i in history_items(s, uid) if i["person_id"] == person_id]
+        label = f"About {person['name']}: "
+        return {"lines": [t.removeprefix(label) for t in held_on(build_history(items), date[:10])]}
 
     @app.put("/people/{person_id}", tags=["people"])
     def update(person_id: str, req: ProfileIn, user: dict = Depends(get_current_user)):
