@@ -319,7 +319,7 @@ export default function ChatPage({ onNavigate }) {
   return (
     <div className="chat-layout" style={{ display: "flex", height: "100%", fontFamily: "var(--font-sans)" }}>
       {/* ── Conversation ─────────────────────────────────────────────────── */}
-      <main className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <div className="chat-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <TopbarTitle isMobile={isMobile} mobileStyle={{ minHeight: 58, padding: "8px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -496,7 +496,7 @@ export default function ChatPage({ onNavigate }) {
             </div>
           </form>
         )}
-      </main>
+      </div>
       <RenameDialog
         open={!!renameTarget}
         onOpenChange={(open) => {

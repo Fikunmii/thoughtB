@@ -22,7 +22,7 @@ export default function RenameDialog({
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-5">
           <div className="grid gap-2">
-            <div className="flex items-baseline justify-between text-[11px] tracking-wide" style={{ color: "rgba(200,169,110,0.55)" }}>
+            <div className="flex items-baseline justify-between text-[11px] tracking-wide" style={{ color: "var(--muted-foreground)" }}>
               <label htmlFor="tb-rename-title" className="uppercase tracking-[0.1em]">{label}</label>
               <span aria-hidden="true">{value.length}/{maxLength}</span>
             </div>

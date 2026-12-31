@@ -1,0 +1,26 @@
+# Thought Biography
+
+> A journal that learns how you think. The long-term goal is a high-fidelity digital self: an AI that learns from years of your actual thinking and can eventually speak, reason and act as you would.
+
+That long-term goal is a direction, not a current feature. Today you write or speak journal entries, and AI turns them into a map of your ideas that you can explore and correct.
+
+## Features
+
+- Journal: written and voice entries, plus imports.
+- Concept graph: the ideas in your entries and how they connect.
+- Concept drift and time travel: how the meaning of an idea changes over time.
+- Contradictions: tensions between beliefs, for you to examine and resolve.
+- Influence trees: people and sources that shaped your thinking.
+- Identity statements: the app proposes what it has learned about you; nothing counts until you confirm it.
+- Chat: questions answered from your own entries.
+- Biography: a written account built from your entries.
+
+## Public pages
+
+- [Home](https://thoughtbiography.site/): product overview, pricing and sign-up.
+- [Privacy Policy](https://thoughtbiography.site/privacy.html): what is collected and how it is processed.
+- [Terms & Conditions](https://app.notion.com/p/Terms-and-Privacy-4408b406c41280a59cb8d293997023f3): terms of use.
+
+## Contact
+
+- hello@thoughtbiography.site

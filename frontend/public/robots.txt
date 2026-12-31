@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Agentmap: https://thoughtbiography.site/.well-known/ard.json

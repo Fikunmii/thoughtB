@@ -580,7 +580,7 @@ export default function App() {
 
               <div
                 style={{
-                  color: "rgba(200,169,110,0.35)",
+                  color: "var(--muted-foreground)",
                   fontSize: 10,
                   letterSpacing: "0.1em",
                   marginTop: 2,
@@ -603,7 +603,7 @@ export default function App() {
             style={{
               background: "none",
               border: "none",
-              color: "rgba(200,169,110,0.4)",
+              color: "var(--muted-foreground)",
               fontSize: isMobile ? 20 : 14,
               cursor: "pointer",
               padding: "4px 6px",
@@ -643,7 +643,7 @@ export default function App() {
                   <div
                     style={{
                       padding: "10px 18px 4px",
-                      color: "rgba(200,169,110,0.3)",
+                      color: "var(--muted-foreground)",
                       fontSize: 9,
                       letterSpacing: "0.18em",
                       textTransform: "uppercase",
@@ -713,7 +713,7 @@ export default function App() {
                               style={{
                                 fontSize: 9,
                                 letterSpacing: "0.1em",
-                                color: "rgba(200,169,110,0.2)",
+                                color: "var(--muted-foreground)",
                                 border: "1px solid rgba(180,140,80,0.15)",
                                 padding: "1px 4px",
                                 borderRadius: 2,
@@ -776,7 +776,7 @@ export default function App() {
 
                       <div
                         style={{
-                          color: "rgba(200,169,110,0.4)",
+                          color: "var(--muted-foreground)",
                           fontSize: 9,
                           letterSpacing: "0.1em",
                           textTransform: "uppercase",
@@ -808,7 +808,7 @@ export default function App() {
 
                 <span
                   style={{
-                    color: "rgba(200,169,110,0.4)",
+                    color: "var(--muted-foreground)",
                     fontSize: 10,
                   }}
                 >
@@ -1194,6 +1194,7 @@ export default function App() {
               }
             >
               <TopbarSlotContext.Provider value={topbarSlot}>
+              <main className="contents">
               <ViewRouter
                 view={view}
                 teamOnly={teamOnly}
@@ -1216,6 +1217,7 @@ export default function App() {
                     setWorkspaces((prev) => (prev || []).filter((w) => w.id !== id)),
                 }}
               />
+              </main>
               </TopbarSlotContext.Provider>
             </Suspense>
           </ErrorBoundary>

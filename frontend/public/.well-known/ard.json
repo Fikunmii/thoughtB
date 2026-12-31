@@ -1,0 +1,17 @@
+{
+  "specVersion": "1.0",
+  "host": { "displayName": "Thought Biography" },
+  "entries": [
+    {
+      "identifier": "urn:air:thoughtbiography.site:docs:llms-txt",
+      "displayName": "Thought Biography site overview",
+      "description": "Plain-text summary of the product, its features and public pages.",
+      "type": "application/vnd.thoughtbiography.overview+markdown",
+      "representativeQueries": [
+        "What is Thought Biography?",
+        "A journal that tracks how my ideas change over time"
+      ],
+      "url": "https://thoughtbiography.site/llms.txt"
+    }
+  ]
+}

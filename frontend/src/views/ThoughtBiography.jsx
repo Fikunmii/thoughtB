@@ -51,7 +51,7 @@ const css = `
   .tb-journal-title-trigger span {
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
-  .tb-journal-title-trigger svg { flex-shrink:0; color:color-mix(in srgb, var(--foreground) 55%, transparent); }
+  .tb-journal-title-trigger svg { flex-shrink:0; color:var(--muted-foreground); }
   .tb-journal-title-menu {
     width:min(340px,calc(100vw - 24px));
     max-height:none; overflow:hidden; padding:0;
@@ -73,7 +73,7 @@ const css = `
   }
   .tb-journal-recent-title {
     display:block; padding:9px 9px 5px;
-    color:color-mix(in srgb, var(--foreground) 42%, transparent); font-size:11px;
+    color:var(--muted-foreground); font-size:11px;
     letter-spacing:.07em; text-transform:uppercase;
   }
   .tb-journal-recent-name {
@@ -292,11 +292,11 @@ function FolderPill({ label, count, active, onClick, onRename, onDelete, editabl
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
           <span
             onClick={e => { e.stopPropagation(); setEditing(true); }}
-            style={{ fontSize: 11, color: "color-mix(in srgb, var(--foreground) 25%, transparent)" }}
+            style={{ fontSize: 11, color: "var(--muted-foreground)" }}
           >✎</span>
           <span
             onClick={e => { e.stopPropagation(); onDelete?.(); }}
-            style={{ fontSize: 12, color: "color-mix(in srgb, var(--foreground) 25%, transparent)" }}
+            style={{ fontSize: 12, color: "var(--muted-foreground)" }}
           >×</span>
         </span>
       )}
@@ -1047,7 +1047,7 @@ export default function ThoughtBiography({ params }) {
                 event.currentTarget.focus();
               }}
             >
-              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid color-mix(in srgb, var(--primary) 12%, transparent)", color: "color-mix(in srgb, var(--primary) 55%, transparent)", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--muted-foreground)", fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase" }}>
                 Browse your journal
               </div>
               <div className="tb-journal-list" style={{

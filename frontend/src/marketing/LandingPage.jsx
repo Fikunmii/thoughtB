@@ -13,9 +13,9 @@ const T = {
   gold:       "#c8a96e",
   goldLight:  "#d9bc8a",
   goldFaint:  "rgba(200,169,110,0.09)",
-  goldMuted:  "rgba(200,169,110,0.45)",
+  goldMuted:  "var(--muted-foreground)",
   cream:      "#e8dcc8",
-  creamMuted: "rgba(232,220,200,0.5)",
+  creamMuted: "var(--muted-foreground)",
   creamFaint: "rgba(232,220,200,0.15)",
   border:     "rgba(180,140,80,0.18)",
   borderHov:  "rgba(180,140,80,0.38)",
@@ -606,6 +606,8 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
         )}
       </nav>
 
+      <main>
+
       {/* ── Mobile nav menu (slides down under the navbar) ──────────────────── */}
       {isMobile && menuOpen && (
         <div style={{
@@ -1096,6 +1098,8 @@ export default function LandingPage({ onSignIn, onGetStarted }) {
       </section>
 
       {/* ── Footer ─────────────────────────────────────────────────────────── */}
+      </main>
+
       <footer style={{
         padding: "20px clamp(20px, 6vw, 48px)",
         borderTop: `1px solid ${T.border}`,
