@@ -13,6 +13,7 @@ import { authFetch } from "../auth/authService";
 import { GraphSkeleton } from "../components/ErrorBoundary";
 import DataState from "../components/DataState";
 
+import PersonOnDate from "@/components/PersonOnDate";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -41,14 +42,14 @@ function inject() {
   }
 }
 
-export default function TemporalPlayback() {
+export default function TemporalPlayback({ onNavigate }) {
   useEffect(() => { inject(); }, []);
   const svgRef        = useRef(null);
   const simRef        = useRef(null);
   const [allData,     setAllData]     = useState(null);
   const [loading,     setLoading]     = useState(true);
   const [sliderVal,   setSliderVal]   = useState(100);  // 0–100 pct of timeline
-  const [currentDate] = useState(null);
+  const [picked, setPicked] = useState(null); // a person node
   const [playing,     setPlaying]     = useState(false);
   const [speed,       setSpeed]       = useState(1);    // 1x, 2x, 5x
   const playRef = useRef(null);
@@ -142,6 +143,10 @@ export default function TemporalPlayback() {
         .on("end",   (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; })
       );
 
+    nodeG.filter(d => d.type === "Person")
+      .style("cursor", "pointer")
+      .on("click", (_, d) => setPicked({ id: d.id, name: d.label || d.name }));
+
     nodeG.append("circle")
       .attr("r", d => d.type === "Concept" ? 6 + (d.frequency || 1) * 2 : 8)
       .style("fill", d => `color-mix(in srgb, ${C.nodeTypes[d.type] || C.gold} 20%, transparent)`)
@@ -188,8 +193,11 @@ export default function TemporalPlayback() {
     return <DataState title="Nothing to replay yet">Time travel replays how your graph grew, entry by entry. Write a few entries and come back.</DataState>;
   }
 
-  const totalNodes = allData?.nodes?.length || 0;
-  const snapshot = { nodes: [], edges: [] };
+  const isConcept = n => n.type === "Concept";
+  const totalNodes = allData.nodes.filter(isConcept).length;
+  const snapshot = getSnapshot(sliderVal);
+  const dates = [...allData.all_dates].sort();
+  const currentDate = dates[Math.max(0, Math.min(dates.length - 1, Math.floor(sliderVal / 100 * (dates.length - 1))))];
 
   return (
     <div style={{
@@ -214,13 +222,17 @@ export default function TemporalPlayback() {
           </div>
           {currentDate && (
             <div style={{ color: C.gold, fontSize: 14 }}>
-              {new Date(currentDate).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              {new Date(currentDate).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </div>
           )}
           <div style={{ color: C.textMuted, fontSize: 12, marginTop: 4 }}>
-            {snapshot.nodes.length} of {totalNodes} concepts · {snapshot.edges.length} connections
+            {snapshot.nodes.filter(isConcept).length} of {totalNodes} concepts · {snapshot.edges.length} connections
           </div>
         </div>
+
+        {picked && currentDate && (
+          <PersonOnDate person={picked} date={currentDate.slice(0, 10)} onClose={() => setPicked(null)} onNavigate={onNavigate} />
+        )}
 
         {/* Legend */}
         <div style={{

@@ -8,6 +8,7 @@ import { GraphSkeleton, EmptyState } from "../components/ErrorBoundary";
 import DataState from "../components/DataState";
 import { useIsMobile } from "../hooks/useIsMobile";
 
+import PersonMatch from "@/components/PersonMatch";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -37,7 +38,7 @@ const css = `
   .inf-link { transition: opacity 0.2s; }
 `;
 
-export default function InfluenceTrees() {
+export default function InfluenceTrees({ onNavigate }) {
   const isMobile = useIsMobile();
   const svgRef  = useRef(null);
   const [data,    setData]    = useState(null);
@@ -340,6 +341,12 @@ export default function InfluenceTrees() {
                   color: C.text, fontSize: 12,
                 }}>{c.label}</div>
               ))}
+            </div>
+          )}
+
+          {selected.type === "Person" && (
+            <div style={{ marginBottom: 10 }}>
+              <PersonMatch text={selected.name} fields={["shaped"]} onNavigate={onNavigate} />
             </div>
           )}
 

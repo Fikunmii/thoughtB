@@ -3,6 +3,7 @@ import { authFetch } from "../auth/authService";
 import { SearchSkeleton, EmptyState, ErrorMessage } from "../components/ErrorBoundary";
 import { Input } from "@/components/ui/input";
 
+import PersonMatch from "@/components/PersonMatch";
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const C = {
@@ -106,7 +107,7 @@ function ResultCard({ entry, query, mode, onClick }) {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
-export default function Search() {
+export default function Search({ onNavigate }) {
   inject();
   const [query,   setQuery]   = useState("");
   const [mode,    setMode]    = useState("fulltext"); // fulltext | semantic | concept
@@ -223,6 +224,7 @@ export default function Search() {
             Demo results — the search API is unavailable in this development session.
           </div>
         )}
+        <PersonMatch text={query} onNavigate={onNavigate} />
         {loading ? (
           <SearchSkeleton />
         ) : error ? (
