@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { authFetch } from "../auth/authService";
+import Consolidation from "@/components/Consolidation";
 import EvidenceQuote from "@/components/EvidenceQuote";
 import { Badge } from "@/components/ui/badge";
 
@@ -58,6 +59,7 @@ export default function Memory({ onNavigate }) {
             ))}
           </ul>
         </section>
+        <Consolidation onOpen={open} />
       </div>
     </div>
   );
