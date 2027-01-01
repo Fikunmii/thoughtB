@@ -64,6 +64,7 @@ from ask_self import register_ask_routes
 from people import register_people_routes
 from later import register_later_routes
 from memory import invalidate, register_memory_routes, start_memory_scheduler
+from consolidate import apply_aliases, register_consolidation_routes
 from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
@@ -252,6 +253,7 @@ register_people_routes(app, driver, claude)
 register_later_routes(app, driver)
 register_date_routes(app, driver)
 register_memory_routes(app, driver)
+register_consolidation_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes
@@ -1348,6 +1350,8 @@ def write_extraction_to_graph(user_id: str, entry_id: str, extraction: dict):
              sig=extraction.get("significance_score", 0.5),
              tone=extraction.get("emotional_tone", ""),
              oq=extraction.get("open_question"))
+
+        apply_aliases(s, user_id, extraction)   # concepts the user merged
 
         # Create/update concept nodes and SURFACES edges
         for concept in extraction.get("concepts", []):
