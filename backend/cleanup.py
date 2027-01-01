@@ -4,7 +4,7 @@ from memory import invalidate
 # Rejections are final (LAWS/TRUST.md), so rejected edges and their concepts are always kept.
 _STEPS = [
     # relationship evidence (ids and quotes are parallel lists)
-    """MATCH (:Concept {user_id: $uid})-[r:CONTRADICTS|REINFORCES]->(:Concept {user_id: $uid})
+    """MATCH (:Concept {user_id: $uid})-[r:CONTRADICTS|REINFORCES|MERGED_LINK]->(:Concept {user_id: $uid})
        WHERE any(x IN coalesce(r.evidence_entry_ids, []) WHERE x IN $ids)
        WITH r, [i IN range(0, size(r.evidence_entry_ids) - 1) WHERE NOT r.evidence_entry_ids[i] IN $ids] AS keep
        SET r.evidence_quotes = [i IN keep | coalesce(r.evidence_quotes[i], '')],

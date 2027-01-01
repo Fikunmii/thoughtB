@@ -5,6 +5,7 @@ Generates JSON, Markdown, and graph topology exports from Neo4j.
 from neo4j import GraphDatabase
 from embeddings import public
 from memory import current_summaries
+from consolidate import merges, recurring_ideas
 from fastapi import APIRouter, Query, Depends
 from fastapi.responses import Response
 from neo4j import GraphDatabase
@@ -151,9 +152,13 @@ def build_json_export(user_id: str) -> dict:
 
     with driver.session() as session:
         memory_summaries = current_summaries(session, user_id)
+        concept_merges = merges(session, user_id)
+        ideas = recurring_ideas(session, user_id)
 
     return {
         "memory_summaries": memory_summaries,
+        "concept_merges": concept_merges,
+        "recurring_ideas": ideas,
         "export_version": "1.0",
         "exported_at": datetime.utcnow().isoformat(),
         "user_id": user_id,
@@ -193,6 +198,8 @@ def build_markdown_export(user_id: str) -> str:
 
     with driver.session() as session:
         summaries = current_summaries(session, user_id)
+        concept_merges = merges(session, user_id)
+        ideas = recurring_ideas(session, user_id)
 
     lines = [
         "# Thought Biography",
@@ -236,6 +243,17 @@ def build_markdown_export(user_id: str) -> str:
                 lines += [f"  - “{ev['quote']}” ({ev['date'] or 'date unknown'}, entry {ev['entry_id']})"
                           for ev in s["evidence"]]
             lines.append("")
+
+    if ideas:
+        lines += ["# Recurring ideas (grouped automatically, unreviewed)", ""]
+        for idea in ideas:
+            lines += [f"- “{e['quote']}” ({e['date'] or 'date unknown'}, entry {e['entry_id']})"
+                      for e in idea["entries"]]
+            lines.append("")
+    if concept_merges:
+        lines += ["# Concept merges", ""]
+        lines += [f"- {m['a']} / {m['b']}: {m['status']}" + (f", kept {m['kept']}" if m["kept"] else "")
+                  for m in concept_merges]
 
     return "\n".join(lines)
 
