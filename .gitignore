@@ -30,3 +30,5 @@ backend/.voice-encryption.env
 
 # Local Netlify folder
 .netlify
+
+.venv/
