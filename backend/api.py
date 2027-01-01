@@ -63,6 +63,7 @@ from identity import register_identity_routes
 from ask_self import register_ask_routes
 from people import register_people_routes
 from later import register_later_routes
+from memory import invalidate, register_memory_routes, start_memory_scheduler
 from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
@@ -156,6 +157,7 @@ async def lifespan(app: FastAPI):
             start_retry_scheduler(driver)
             start_index_scheduler(driver)
             start_date_scheduler(driver)
+            start_memory_scheduler(driver, claude)
         except Exception as exc:
             print(f"⚠ retry scheduler not started: {exc}")
         if _start_digest_scheduler is not None:
@@ -249,6 +251,7 @@ register_ask_routes(app, driver, claude)
 register_people_routes(app, driver, claude)
 register_later_routes(app, driver)
 register_date_routes(app, driver)
+register_memory_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes
@@ -512,6 +515,7 @@ def set_imported_authorship(req: BulkAuthorship, background: BackgroundTasks,
                 e.extraction_attempts = 0, e.last_attempt_at = datetime()
             RETURN e.id AS id
         """, uid=uid, authorship=req.authorship)]
+        invalidate(s, uid, ids)
     if ids:
         background.add_task(reprocess_many, driver, uid, ids)
     return {"updated": len(ids)}
@@ -607,6 +611,9 @@ def update_entry(
             """, id=entry_id, uid=uid, when=parse_date(written_at))
 
     changed_author = props.get("authorship") not in (None, current["authorship"])
+    if edited or changed_author or written_at is not None:
+        with driver.session() as s:
+            invalidate(s, uid, [entry_id])
     if edited or changed_author or written_at is not None:
         background.add_task(reprocess, driver, uid, entry_id)
     return {"status": "updated", "reprocessing": bool(edited or changed_author or written_at)}

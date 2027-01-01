@@ -1,4 +1,5 @@
 """Delete entries together with the graph data only they supported."""
+from memory import invalidate
 
 # Rejections are final (LAWS/TRUST.md), so rejected edges and their concepts are always kept.
 _STEPS = [
@@ -68,6 +69,7 @@ def remove_entries(driver, uid: str, ids: list) -> int:
         tx.run("""MATCH (e:Entry {user_id: $uid}) WHERE e.id IN $ids
                   OPTIONAL MATCH (e)-[:HAS_VERSION]->(v:EntryVersion)
                   DETACH DELETE v, e""", uid=uid, ids=found["ids"])
+        invalidate(tx, uid, found["ids"])   # deleted text must not survive in a summary
         # A statement goes with the last entry behind it. Rejections and corrections stay.
         tx.run("""MATCH (s:IdentityStatement {user_id: $uid})
                   WHERE s.status <> 'rejected' AND NOT coalesce(s.corrected, false)

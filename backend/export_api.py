@@ -4,6 +4,7 @@ Generates JSON, Markdown, and graph topology exports from Neo4j.
 """
 from neo4j import GraphDatabase
 from embeddings import public
+from memory import current_summaries
 from fastapi import APIRouter, Query, Depends
 from fastapi.responses import Response
 from neo4j import GraphDatabase
@@ -148,7 +149,11 @@ def build_json_export(user_id: str) -> dict:
         """, uid=user_id)
         influences = [{k: neo4j_val(v) for k, v in dict(r["p"]).items()} for r in influences_r]
 
+    with driver.session() as session:
+        memory_summaries = current_summaries(session, user_id)
+
     return {
+        "memory_summaries": memory_summaries,
         "export_version": "1.0",
         "exported_at": datetime.utcnow().isoformat(),
         "user_id": user_id,
@@ -186,6 +191,9 @@ def build_markdown_export(user_id: str) -> str:
                 "open_question": e.get("open_question", ""),
             })
 
+    with driver.session() as session:
+        summaries = current_summaries(session, user_id)
+
     lines = [
         "# Thought Biography",
         f"*Exported {datetime.utcnow().strftime('%B %d, %Y')}*",
@@ -218,6 +226,16 @@ def build_markdown_export(user_id: str) -> str:
         lines.append("")
         lines.append("---")
         lines.append("")
+
+    if summaries:
+        lines += ["# Summaries (machine-written, unreviewed)", ""]
+        for m in summaries:
+            lines += [f"## {m['kind'].title()}: {m['key']}", ""]
+            for s in m["sentences"]:
+                lines.append(f"- {s['text']}")
+                lines += [f"  - “{ev['quote']}” ({ev['date'] or 'date unknown'}, entry {ev['entry_id']})"
+                          for ev in s["evidence"]]
+            lines.append("")
 
     return "\n".join(lines)
 

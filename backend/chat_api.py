@@ -36,6 +36,7 @@ from typing import List, Optional
 from boundaries import HELD, RULE, boundary_lines, breaks, mentioned
 from people import all_people
 from people import relationship_notes
+from memory import chat_context
 from embeddings import similar_entries
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -159,6 +160,17 @@ def retrieve_context(uid: str, question: str) -> dict:
                     **_provenance(r, serialize_dt),
                 })
 
+        summaries = ""
+        try:
+            summaries, behind = chat_context(s, uid, question)
+            have = {e["id"] for e in excerpts}   # so every summary claim has an entry to cite
+            excerpts += [{"id": r["id"], **_provenance(
+                {"date_source": "unknown" if r["day"] is None else "stated", "created_at": r["at"],
+                 "content": r["content"], "authorship": "self"}, serialize_dt)}
+                for r in behind if r["id"] not in have]
+        except Exception as exc:   # chat still answers from entries
+            log.warning("summaries unavailable: %s", type(exc).__name__)
+
         entry_ids = [e["id"] for e in excerpts]
         if entry_ids:
             res = s.run(
@@ -177,7 +189,7 @@ def retrieve_context(uid: str, question: str) -> dict:
             )
             tensions = [{"c1": r["c1"], "c2": r["c2"]} for r in res]
 
-    return {"excerpts": excerpts, "tensions": tensions}
+    return {"excerpts": excerpts, "tensions": tensions, "summaries": summaries}
 
 
 SYSTEM_PROMPT = """You are the ThoughtB assistant — an AI that helps the user explore their own journal. You are given excerpts from their entries and concept-graph context.
@@ -197,7 +209,7 @@ def _build_context_block(ctx: dict) -> str:
     if ctx["tensions"]:
         t = "; ".join(f"{x['c1']} ↔ {x['c2']}" for x in ctx["tensions"])
         block += f"\n\n---\n\nActive tensions in the user's concept graph: {t}"
-    return block or "(no journal excerpts found)"
+    return (block or "(no journal excerpts found)") + ctx.get("summaries", "")
 
 
 # ── Persistence ───────────────────────────────────────────────────────────────
