@@ -3,7 +3,7 @@ import {
   TrendingUp, BookText, Search, Bell, Upload, Download, Share2, Users, AtSign, Mail,
   CreditCard, Sparkles, LogOut, Plus, Check, LayoutDashboard, FileText, CircleCheck,
   ClipboardList, Settings, ShieldCheck, Building2, X, Menu, PanelLeftClose,
-  PanelLeftOpen, ChevronsUpDown,
+  PanelLeftOpen, ChevronsUpDown, Layers,
 } from "lucide-react";
 
 /**
@@ -22,6 +22,7 @@ const ICONS = {
   contradictions: ArrowLeftRight,
   drift: TrendingUp,
   biography: BookText,
+  memory: Layers,
   search: Search,
   reminders: Bell,
   export: Upload,
