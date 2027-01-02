@@ -3,10 +3,10 @@ from api import driver
 
 def seed(uid, n=20):
     with driver.session() as s:
-        s.run("""UNWIND range(1, $n) AS i
-                 CREATE (:Entry {id: $uid + '-' + toString(i), user_id: $uid, authorship: 'self',
+        s.run("""MATCH (u:User {id: $uid}) UNWIND range(1, $n) AS i
+                 CREATE (u)<-[:BELONGS_TO]-(:Entry {id: $uid + '-' + toString(i), user_id: $uid, authorship: 'self',
                    input_mode: 'typed', created_at: datetime(),
-                   content: 'I will be honest with you, this was day ' + toString(i) + ' of the garden.'})""",
+                   content: 'I will be honest with you, this was day ' + toString(i) + ' of the garden.', word_count: 12})""",
               uid=uid, n=n)
 
 
@@ -16,7 +16,7 @@ def test_profile_lifecycle(client, users, calls):
     build = lambda u: client.post("/fidelity/style/build", headers=u["headers"]).json()
     assert build(a)["built"] is False
     with driver.session() as s:
-        s.run("MATCH (e:Entry {user_id: $uid}) DELETE e", uid=a["uid"])
+        s.run("MATCH (e:Entry {user_id: $uid}) DETACH DELETE e", uid=a["uid"])
     seed(a["uid"])
     profile = build(a)
     trait = next(i for i in profile["items"] if i["key"] == "trait:directness")
