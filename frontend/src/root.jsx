@@ -31,6 +31,9 @@ const CapturePage = lazy(() => import("./views/CapturePage"));
 // Team invites
 const JoinTeam = lazy(() => import("./pages/JoinTeam"));
 
+// Blind testers: no account
+const Tester = lazy(() => import("./pages/Tester"));
+
 // ── Loading fallback ─────────────────────────────────────────────────────────
 
 function LoadingFallback() {
@@ -372,5 +375,8 @@ function Scenes() {
 }
 export default function Root() {
   const [token, setToken] = useState(resetToken);
+  if (window.location.pathname === "/tester") {
+    return <Suspense fallback={<LoadingFallback />}><Tester /></Suspense>;
+  }
   return token ? <PasswordReset token={token} onBack={() => setToken(null)} /> : <Scenes />;
 }

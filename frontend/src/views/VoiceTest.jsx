@@ -1,9 +1,10 @@
 import { createElement } from "react";
 import SelfTest from "@/components/fidelity/SelfTest";
 import Style from "@/components/fidelity/Style";
+import Testers from "@/components/fidelity/Testers";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const TABS = [["test", "Self-test", SelfTest], ["style", "Style", Style]];
+const TABS = [["test", "Self-test", SelfTest], ["style", "Style", Style], ["testers", "Testers", Testers]];
 
 /** How close drafts come to the user. It reports, and unlocks nothing. */
 export default function VoiceTest() {

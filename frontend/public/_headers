@@ -1,3 +1,7 @@
 /.well-known/ard.json
   Content-Type: application/ai-catalog+json; charset=utf-8
   Access-Control-Allow-Origin: *
+
+/tester
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

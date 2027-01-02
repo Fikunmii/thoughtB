@@ -13,10 +13,13 @@ createRoot(document.getElementById("root")).render(
 
 
 
-initializeTelemetry();
+// A tester gets no analytics and no offline cache
+const isTester = window.location.pathname === "/tester";
+
+if (!isTester) initializeTelemetry();
 
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if (!isTester && "serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register(

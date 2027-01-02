@@ -68,6 +68,7 @@ from consolidate import apply_aliases, register_consolidation_routes
 from fidelity import register_fidelity_routes
 from selftest import register_selftest_routes
 from style import register_style_routes
+from testers import register_tester_routes
 from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
@@ -178,12 +179,25 @@ async def lifespan(app: FastAPI):
 
 # ── Sentry ────────────────────────────────────────────────────────────────────
 _sentry_dsn = os.getenv("SENTRY_DSN")
+def _scrub_tester(event, _hint):
+    """Tester requests carry the invite token in their body. Keep it out of error reports."""
+    request = event.get("request") or {}
+    if "/fidelity/tester" in str(request.get("url", "")):
+        request.pop("data", None)
+        for frame in (f for v in (event.get("exception") or {}).get("values", [])
+                      for f in (v.get("stacktrace") or {}).get("frames", [])):
+            frame.pop("vars", None)
+    return event
+
+
 if _sentry_dsn:
     import sentry_sdk
     from sentry_sdk.integrations.fastapi import FastApiIntegration
 
     sentry_sdk.init(
         dsn=_sentry_dsn,
+        before_send=_scrub_tester,
+        before_send_transaction=_scrub_tester,
         integrations=[FastApiIntegration()],
         traces_sample_rate=0.1,
         environment=os.getenv("ENVIRONMENT", "production"),
@@ -260,6 +274,7 @@ register_consolidation_routes(app, driver)
 register_fidelity_routes(app, driver)
 register_selftest_routes(app, driver, claude)
 register_style_routes(app, driver, claude)
+register_tester_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes
