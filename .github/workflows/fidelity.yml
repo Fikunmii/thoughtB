@@ -45,4 +45,5 @@ jobs:
           (cd frontend && npx vite preview --port 4173 --strictPort) &
           sleep 12
           set -o pipefail
-          python tests/integration/browser_flow.py 2>&1 | tee /tmp/b.txt || { echo "::error::$(tail -c 3500 /tmp/b.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+          cd backend && python tests/integration/browser_flow.py 2>&1 | tee /tmp/b.txt || { echo "::error::$(tail -c 3500 /tmp/b.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+          echo "::notice::$(grep -E '^[0-9]+px:' /tmp/b.txt | awk '{printf "%s%%0A", $0}')"
