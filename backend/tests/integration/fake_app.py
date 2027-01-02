@@ -75,6 +75,9 @@ import api  # noqa: E402
 import auth  # noqa: E402
 
 app = api.app
+api.setup_indexes()   # normally done at startup, which TestClient does not run here
+with api.driver.session() as _s:
+    _s.run("CALL db.awaitIndexes()").consume()
 
 
 def make_user(client, email: str) -> dict:
