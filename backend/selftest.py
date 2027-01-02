@@ -105,7 +105,8 @@ def register_selftest_routes(app, driver, claude):
                 OPTIONAL MATCH (r:AskRun {user_id: $uid, question_hash: $q})
                 WITH count(r) AS runs
                 OPTIONAL MATCH (p:BlindPair {user_id: $uid, question_hash: $q})
-                RETURN runs + count(p) AS n
+                WITH runs, count(p) AS pairs
+                RETURN runs + pairs AS n
             """, uid=uid, q=digest(question)).single()["n"]
             if seen:
                 raise HTTPException(status_code=409, detail="You've already used this question. Try another.")
