@@ -65,6 +65,7 @@ from people import register_people_routes
 from later import register_later_routes
 from memory import invalidate, register_memory_routes, start_memory_scheduler
 from consolidate import apply_aliases, register_consolidation_routes
+from fidelity import register_fidelity_routes
 from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
@@ -254,6 +255,7 @@ register_later_routes(app, driver)
 register_date_routes(app, driver)
 register_memory_routes(app, driver)
 register_consolidation_routes(app, driver)
+register_fidelity_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes

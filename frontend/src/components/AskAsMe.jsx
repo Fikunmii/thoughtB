@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authFetch } from "../auth/authService";
 import EvidenceQuote from "@/components/EvidenceQuote";
+import RateDraft from "@/components/RateDraft";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +33,7 @@ export default function AskAsMe({ onNavigate, personId, personName }) {
       if (res.status === 402) return setStatus("");
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setResult(data.answer ? data : null);
+      setResult(data.answer ? { ...data, question: question.trim() } : null);
       setStatus(data.answer ? "" : REASONS[data.reason] || REASONS.not_enough);
     } catch {
       setStatus("Couldn’t draft an answer. Try again.");
@@ -67,6 +68,7 @@ export default function AskAsMe({ onNavigate, personId, personName }) {
             <EvidenceQuote key={entry.id} date={entry.date} onOpen={() => onNavigate?.("journal", { entryId: entry.id })}
               quote={`${entry.excerpt.slice(0, 160)}${entry.excerpt.length > 160 ? "…" : ""}`} />
           ))}
+          <RateDraft key={result.run_id} runId={result.run_id} question={result.question} draft={result.answer} />
         </div>
       )}
     </Card>

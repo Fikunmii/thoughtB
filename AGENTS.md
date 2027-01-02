@@ -16,6 +16,7 @@ ThoughtB is building a user's digital self (see `PRODUCT.md`). Today it extracts
 - `backend/*_api.py`: route modules (`search`, `chat`, `biography`, `export`, `team`, `stripe`, `folders`, `reminders_sharing`)
 - `backend/memory.py`: monthly and per-concept summaries (`MemorySummary`); call `invalidate` from any new path that edits, deletes or re-attributes entries
 - `backend/consolidate.py`: recurring ideas and user-confirmed concept merges (`ConceptMerge`); any new concept writer must call `apply_aliases`
+- `backend/fidelity.py`: draft ratings and the label list for deleting and exporting fidelity data. None of it is evidence: never read it for extraction, embeddings, identity, biography, chat or drafting
 - `backend/auth.py`: JWT auth and plan guards (`require_subscription`, `require_team`)
 - `backend/tests/`: pytest suite (`pytest.ini` sets `testpaths = tests`)
 - `backend/backfill_*.py`: one-off data scripts, run by a maintainer from a Codespace (the sandbox cannot reach Neo4j's Bolt port)

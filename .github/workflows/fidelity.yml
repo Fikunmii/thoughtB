@@ -1,0 +1,44 @@
+name: Fidelity checks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      neo4j:
+        image: neo4j:5
+        env:
+          NEO4J_AUTH: neo4j/testpassword   # throwaway database, exists only for this run
+        ports: ["7687:7687"]
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p testpassword 'RETURN 1'"
+          --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest -q
+        working-directory: backend
+      - run: python -m pytest -q tests/integration
+        working-directory: backend
+        env:
+          NEO4J_INTEGRATION: "1"
+      - run: npm ci && npm run lint && npm run build
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://localhost:8000
+      - name: Browser flow
+        run: |
+          [ -f backend/tests/integration/browser_flow.py ] || exit 0
+          pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
+          cd backend && python -m uvicorn tests.integration.fake_app:app --port 8000 &
+          (cd frontend && npx vite preview --port 4173 --strictPort) &
+          sleep 12
+          cd backend && python tests/integration/browser_flow.py
