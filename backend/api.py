@@ -69,6 +69,7 @@ from fidelity import register_fidelity_routes
 from selftest import register_selftest_routes
 from style import register_style_routes
 from testers import register_tester_routes
+from score import register_score_routes
 from dates import register_date_routes, start_date_scheduler
 from embeddings import public, start_index_scheduler
 from evidence import (AUTHORSHIP, DOMAINS, INPUT_MODES, clean_names, content_hash,
@@ -275,6 +276,7 @@ register_fidelity_routes(app, driver)
 register_selftest_routes(app, driver, claude)
 register_style_routes(app, driver, claude)
 register_tester_routes(app, driver)
+register_score_routes(app, driver)
 
 try:
     from stripe_api import register_stripe_routes

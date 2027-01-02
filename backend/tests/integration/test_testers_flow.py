@@ -39,6 +39,10 @@ def test_invite_lifecycle(client, users, calls):
     assert client.post("/fidelity/tester/view", json={"token": token}).status_code == 410
     assert client.post("/fidelity/tester/view", json={"token": "x" * 43}).status_code == 404
 
+    report = client.get("/fidelity/score", headers=a["headers"]).json()
+    assert report["verdict"] == "not_enough_data" and report["overall"]["testers"] == 1
+    assert client.get("/fidelity/score", headers=b["headers"]).json()["overall"]["pairs"] == 0
+
     other = invite(client, a, [pid]).json()
     assert client.delete(f"/fidelity/invites/{other['id']}", headers=b["headers"]).status_code == 404
     client.delete(f"/fidelity/invites/{other['id']}", headers=a["headers"])
