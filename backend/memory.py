@@ -17,6 +17,7 @@ from datetime import date, datetime, timezone
 from fastapi import Depends
 
 from ai_model import CLAUDE_MODEL
+from fidelity import wipe_style
 from identity import norm, parse_json_list
 from readable import readable
 
@@ -184,6 +185,7 @@ def invalidate(runner, uid: str, ids: list):
             WHERE any(x IN m.source_ids WHERE x IN $ids)
             SET m.stale = true, m.sentences = '[]', m.attempted_at = null
         """, uid=uid, ids=list(ids))
+        wipe_style(runner, uid, ids)
 
 
 def stored(session, uid: str) -> list:
