@@ -22,6 +22,7 @@ const BiographyDocument = lazy(() => import("./views/BiographyDocument"));
 
 const Search = lazy(() => import("./pages/Search"));
 const Memory = lazy(() => import("./pages/Memory"));
+const VoiceTest = lazy(() => import("./views/VoiceTest"));
 const Export = lazy(() => import("./pages/Export"));
 
 const InfluenceTrees = lazy(() => import("./views/InfluenceTrees"));
@@ -109,6 +110,7 @@ const NAV = [
   { id: "drift", label: "Concept Drift", icon: "drift", shortcut: "D", group: "reflect" },
   { id: "biography", label: "Biography", icon: "biography", shortcut: "B", group: "reflect" },
   { id: "memory", label: "Memory", icon: "memory", shortcut: "M", group: "reflect" },
+  { id: "voicetest", label: "Voice Test", icon: "voicetest", shortcut: null, group: "reflect" },
   { id: "search", label: "Search", icon: "search", shortcut: "S", group: "tools" },
   { id: "reminders", label: "Reminders", icon: "reminders", shortcut: "R", group: "tools" },
   { id: "export", label: "Export", icon: "export", shortcut: "E", group: "account" },
@@ -191,6 +193,9 @@ function ViewRouter({ view, user, onNavigate, team, teamOnly, params }) {
 
     case "memory":
       return <Memory {...props} />;
+
+    case "voicetest":
+      return <VoiceTest />;
 
     case "reminders":
       return <Reminders {...props} />;
