@@ -53,6 +53,15 @@ def purge(session, uid: str):
         session.run(f"MATCH (n:{label} {{user_id: $uid}}) DETACH DELETE n", uid=uid)
 
 
+def wipe_style(runner, uid: str, ids: list):
+    """An entry behind the style profile changed: its quotes and phrases go at once."""
+    runner.run("""
+        MATCH (p:StyleProfile {user_id: $uid})
+        WHERE any(x IN p.source_ids WHERE x IN $ids)
+        SET p.stale = true, p.items = '[]'
+    """, uid=uid, ids=list(ids))
+
+
 class RatingRequest(BaseModel):
     run_id: str
     question: str = Field(max_length=600)
